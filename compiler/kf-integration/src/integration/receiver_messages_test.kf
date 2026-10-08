@@ -6,8 +6,7 @@ import testing.test
 
 @test
 fun elvis_on_a_result_names_the_written_type(): void {
-    val said = reports("kf_recv_elvis_result", """import alloc.list.*
-pub fun first(xs: Result<List<int32>, int32>): uint64 {
+    val said = reports("kf_recv_elvis_result", """pub fun first(xs: Result<List<int32>, int32>): uint64 {
     val v = xs ?: return 0
     return v.size()
 }
@@ -17,8 +16,7 @@ pub fun first(xs: Result<List<int32>, int32>): uint64 {
 
 @test
 fun elvis_on_a_result_is_not_also_non_exhaustive(): void {
-    val said = reports("kf_recv_elvis_cascade", """import alloc.list.*
-pub fun first(xs: Result<List<int32>, int32>): uint64 {
+    val said = reports("kf_recv_elvis_cascade", """pub fun first(xs: Result<List<int32>, int32>): uint64 {
     val v = xs ?: return 0
     return v.size()
 }
@@ -28,8 +26,7 @@ pub fun first(xs: Result<List<int32>, int32>): uint64 {
 
 @test
 fun elvis_on_a_void_call_names_void(): void {
-    val said = reports("kf_recv_elvis_void", """import alloc.list.*
-pub fun first(xs: &var List<String>): uint64 {
+    val said = reports("kf_recv_elvis_void", """pub fun first(xs: &var List<String>): uint64 {
     val last = xs.pop() ?: return 0
     return last.byte_len()
 }
@@ -39,8 +36,7 @@ pub fun first(xs: &var List<String>): uint64 {
 
 @test
 fun elvis_on_a_void_call_is_not_an_internal_error(): void {
-    val said = reports("kf_recv_elvis_void_use", """import alloc.list.*
-pub fun first(xs: &var List<String>): uint64 {
+    val said = reports("kf_recv_elvis_void_use", """pub fun first(xs: &var List<String>): uint64 {
     val last = xs.pop() ?: return 0
     return last.byte_len()
 }
@@ -59,8 +55,7 @@ fun defaulting_elvis_on_an_integer_names_the_type(): void {
 
 @test
 fun elvis_on_a_void_call_is_not_also_non_exhaustive(): void {
-    val said = reports("kf_recv_elvis_void_cascade", """import alloc.list.*
-pub fun first(xs: &var List<String>): uint64 {
+    val said = reports("kf_recv_elvis_void_cascade", """pub fun first(xs: &var List<String>): uint64 {
     val last = xs.pop() ?: return 0
     return last.byte_len()
 }
@@ -79,8 +74,7 @@ pub fun Opts.bad(): void { self.set(3) }
 
 @test
 fun a_val_field_borrowing_mutably_lends_to_a_mutating_call(): void {
-    val said = reports("kf_recv_val_ref_field", """import alloc.list.*
-pub struct Sink { var items: List<int32> }
+    val said = reports("kf_recv_val_ref_field", """pub struct Sink { var items: List<int32> }
 impl Sink {
     pub mutating fun emit(x: int32): void { self.items.push(x) }
 }
@@ -94,8 +88,7 @@ impl Ctx {
 
 @test
 fun a_val_field_borrowing_mutably_still_needs_a_writable_owner(): void {
-    val said = reports("kf_recv_ref_field_shared", """import alloc.list.*
-pub struct Sink { var items: List<int32> }
+    val said = reports("kf_recv_ref_field_shared", """pub struct Sink { var items: List<int32> }
 impl Sink {
     pub mutating fun emit(x: int32): void { self.items.push(x) }
 }
