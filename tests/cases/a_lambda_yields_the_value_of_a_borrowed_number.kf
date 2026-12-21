@@ -1,0 +1,20 @@
+//! run: exit 0
+//! deps: core, alloc
+// `|x| x` over a lent number is the number: `apply` tests it, not its address.
+
+struct Held { val flag: bool }
+
+impl Held {
+    fun tests<F: Call1<&bool>>(f: F): bool {
+        if f.call(&self.flag) { return true }
+        return false
+    }
+}
+
+fun main(): int32 {
+    val off = Held { flag: false }
+    if off.tests(|x| x) { return 1 }
+    if off.tests(|x| if x { x } else { x }) { return 2 }
+    if !(Held { flag: true }).tests(|x| x) { return 3 }
+    return 0
+}

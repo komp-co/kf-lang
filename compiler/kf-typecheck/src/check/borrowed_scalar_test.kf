@@ -1,0 +1,52 @@
+import core.assert.assert_eq
+
+import kf_core.span.*
+import kf_core.ast.types.*
+import kf_core.ast.expression.*
+import kf_core.intern.intern
+import testing.test
+
+/// A name of type `&inner`.
+fun borrowed(inner: Type): Expr {
+    var name = Expr.new(Span.none(), ExprKind.Variable(intern("x")))
+    name.ty = Type { kind: TypeKind.RefTo(false, type_node(inner)), provenance: Provenance.Inferred(Span.none()) }
+    return name
+}
+
+fun Expr.is_read_through(): bool {
+    return when (self.kind) {
+        Deref(_inner) => true
+        _ => false
+    }
+}
+
+@test fun a_borrowed_number_is_read(): void {
+    var x = borrowed(Type.new_int32(Span.none()))
+    x.read_borrowed_scalar()
+    assert_eq(x.is_read_through(), true, "`*x`")
+}
+
+@test fun a_read_number_has_the_number_s_type(): void {
+    var x = borrowed(Type.new_int32(Span.none()))
+    x.read_borrowed_scalar()
+    assert_eq(is_numeric(x.ty), true, "int32, not &int32")
+}
+
+@test fun a_borrowed_bool_is_read(): void {
+    var x = borrowed(Type.new_bool(Span.none()))
+    x.read_borrowed_scalar()
+    assert_eq(x.is_read_through(), true, "`*x`")
+}
+
+@test fun a_borrowed_struct_stays_a_borrow(): void {
+    var x = borrowed(Type { kind: TypeKind.Struct(intern("Point")), provenance: Provenance.Inferred(Span.none()) })
+    x.read_borrowed_scalar()
+    assert_eq(x.is_read_through(), false, "reading it would copy")
+}
+
+@test fun a_written_borrow_stays_an_address(): void {
+    var x = borrowed(Type.new_int32(Span.none()))
+    x.coerce = Coercion.AddrOf
+    x.read_borrowed_scalar()
+    assert_eq(x.is_read_through(), false, "`&x` asks for the address")
+}
