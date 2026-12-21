@@ -34,6 +34,12 @@ early is not rejected either.
 The rule until then: do not keep a borrow past the point where the owner is
 alive. The borrow checker that closes the rest is [#36].
 
+## A field cannot be moved out of a struct
+
+Reading a field of a struct the function owns copies it, so a field that has a
+`drop` and no `Clone` cannot be returned or passed on by value ([#226]). An
+enum's payload can, through a [`when`](lang/when.md).
+
 ## No overload resolution
 
 Two definitions in one scope may not share a name, whether they differ by
@@ -216,3 +222,4 @@ not agree with it in every case.
 [#188]: https://github.com/komp-co/kf-lang/issues/188
 [#299]: https://github.com/komp-co/komp/issues/299
 [#480]: https://github.com/komp-co/komp/issues/480
+[#226]: https://github.com/komp-co/kf-lang/issues/226

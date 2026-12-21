@@ -1,0 +1,14 @@
+//! run: exit 7
+//! deps: core, alloc
+// The receiver is its first parameter, by value.
+
+struct Name { val text: String }
+
+impl Name {
+    consuming fun length(): int32 { return self.text.byte_len() as int32 }
+}
+
+fun main(): int32 {
+    val f: (Name) -> int32 = Name.length
+    return f(Name { text: "seven c" })
+}

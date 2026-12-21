@@ -50,9 +50,25 @@ fun check_impl_contract(ti: TraitInfo, tname: String, trait_ref: TypeRef, target
             if !trait_has_method(ti, mm.name.as_str()) {
                 emit_trait_err(diags, span, "method `${mm.name.as_string()}` is not a member of trait `${tname}`")
             }
+            mm.check_receiver_matches(&ti, diags)
         }
     }
     check_assoc_types(ti, tname, target, &trait_ref_arg_names(trait_ref), trait_ref_args_key(trait_ref).as_str(), methods, span, diags, sigs)
+}
+
+/// A caller through the bound hands the receiver over exactly when the trait
+/// says so.
+fun TopDecl.check_receiver_matches(ti: &TraitInfo, diags: &var Diagnostics): void {
+    while req in &ti.methods {
+        if req.name.as_str() != self.name.as_str() || req.is_consuming == self.is_consuming { continue }
+        val declared = "`${self.name.as_str()}` is `consuming` in trait `${ti.name}`"
+        val message = if req.is_consuming {
+            "${declared}, so its impl must be too: write `consuming fun`"
+        } else {
+            "`${self.name.as_str()}` is not `consuming` in trait `${ti.name}`, so its impl cannot be"
+        }
+        emit_trait_err(diags, self.decl_name_span(), message)
+    }
 }
 
 /// Every declared associated type bound exactly once, nothing extra, and each

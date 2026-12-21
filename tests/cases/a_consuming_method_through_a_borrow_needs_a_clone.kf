@@ -1,0 +1,16 @@
+//! build: fail
+//! deps: core, alloc
+// The owner behind the borrow keeps its value.
+
+struct Name { val text: String }
+
+impl Name {
+    consuming fun into_text(): String { return self.text }
+}
+
+fun text_of(n: &Name): String { return n.into_text() }
+
+fun main(): int32 {
+    val n = Name { text: "abc" }
+    return text_of(&n).byte_len() as int32
+}

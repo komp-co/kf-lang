@@ -206,6 +206,7 @@ fun emit_interface_methods(owner: &TopDecl, methods: &List<TopDecl>, callable: b
                     object.field_bool("pub", is_pub)
                     object.field_bool("static", is_static)
                     object.field_bool("mutating", is_mutating)
+                    object.field_bool("consuming", method.is_consuming)
                     object.field_raw("params", emit_interface_params(params).as_str())
                     val return_type: TypeRef = unsafe { *ret }
                     object.field_string("ret", return_type.tyref_to_source().as_str())

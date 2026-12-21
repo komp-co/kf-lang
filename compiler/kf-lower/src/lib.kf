@@ -18,6 +18,7 @@ pub mutating fun Module.lower_module(smap: Ptr<SourceMap>, list_name: Sym): List
     self.desugar_when_expr_module()
     // Before move_check and codegen, which both key on names.
     self.alpha_rename_module()
+    self.lower_consuming_module()
     // The diagnostics that are kept, opened before the move check so its
     // registered lints land here.
     var live = Diagnostics.new()

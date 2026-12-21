@@ -293,6 +293,7 @@ fun TopDecl.deep_copy_support_fn(): TopDecl {
             var nd = TopDecl.new(self.span, self.name.as_string(), TopDeclKind.Function(nparams, nret, nbody, is_pub, is_unsafe, is_mutating, is_static))
             nd.crate = self.crate
             nd.linkage = self.linkage
+            nd.is_consuming = self.is_consuming
             return nd
         }
         _ => return TopDecl.new(self.span, "", TopDeclKind.Poison)

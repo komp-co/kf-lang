@@ -26,6 +26,8 @@ pub struct FnSignature {
     pub val is_static: bool
     // A `mutating fun`: needs a mutable receiver.
     pub val is_mutating: bool
+    // A `consuming fun`: takes its receiver by value.
+    pub val is_consuming: bool
     /// The declaring module (directory).
     pub val owner_module: Sym
     pub val owner_crate: CrateId
@@ -103,6 +105,7 @@ pub struct TraitMethodReq {
     pub val params: List<Type>
     pub val ret: Type
     pub val is_mutating: bool
+    pub val is_consuming: bool
 }
 
 /// A bound on an associated type: `type Iter: Iterator<T>` records

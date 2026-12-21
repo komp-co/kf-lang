@@ -49,7 +49,6 @@ fun check_fn_body(metadata_owner: Ptr<TopDecl>, owner: String, owner_crate: Crat
         ctx.return_ty = ret_tr.resolve_type_ref(&var ctx)
         val is_free = self_name.as_str().equals("")
         if !is_free {
-            ctx.params.push(String.from("self"))
             // Resolved, not assumed a struct: `impl Display for str` has a
             // primitive target.
             var self_ty = Type.new_poison()
@@ -60,6 +59,9 @@ fun check_fn_body(metadata_owner: Ptr<TopDecl>, owner: String, owner_crate: Crat
             } else {
                 self_ty = ctx.self_ty.clone()
             }
+            // A consumed receiver ends with the call, as a local does.
+            val consumed = unsafe { metadata_owner as uint64 != 0 && metadata_owner.is_consuming }
+            if !consumed { ctx.params.push(String.from("self")) }
             if self_mutable {
                 ctx.declare(String.from("self"), self_ty)
             } else {

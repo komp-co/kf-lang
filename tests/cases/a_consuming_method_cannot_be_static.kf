@@ -1,0 +1,11 @@
+//! build: fail
+//! deps: core, alloc
+// A static method has no receiver to consume.
+
+struct Name { val text: String }
+
+impl Name {
+    consuming static fun make(): int32 { return 1 }
+}
+
+fun main(): int32 { return Name.make() }

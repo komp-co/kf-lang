@@ -1,0 +1,27 @@
+//! run: exit 1
+//! deps: core, alloc
+// `T: Closes` moves the receiver exactly as the concrete call would.
+
+// Counts its drops through a pointer the test owns.
+struct Res { val drops: Ptr<int32> }
+impl Drop for Res { fun drop(): void { unsafe { *self.drops = *self.drops + 1 } } }
+
+fun counter(): Ptr<int32> {
+    val drops: Ptr<int32> = unsafe { alloc<int32>() }
+    unsafe { *drops = 0 }
+    return drops
+}
+
+trait Closes { consuming fun close(): int32 }
+
+impl Closes for Res {
+    consuming fun close(): int32 { return 0 }
+}
+
+fun close_it<T: Closes>(t: T): int32 { return t.close() }
+
+fun main(): int32 {
+    val drops = counter()
+    val zero = close_it(Res { drops: drops })
+    return unsafe { *drops } + zero
+}

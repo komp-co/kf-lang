@@ -1,0 +1,59 @@
+// `consuming fun`: a method or extension that takes its receiver by value.
+
+import kf_core.span.*
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.TypeRefKind
+import kf_core.ast.declaration.*
+import kf_parse.parser.*
+
+impl Parser {
+    /// `consuming` is a word only before `fun` or another method modifier, so
+    /// a name `consuming` elsewhere is untouched.
+    fun at_consuming(): bool {
+        if !self.at_word("consuming") { return false }
+        val next = self.peek_at(1)
+        return is_keyword(next, Keyword.Fun) || is_keyword(next, Keyword.Pub) || is_keyword(next, Keyword.Internal) ||
+            is_keyword(next, Keyword.Mutating) || is_keyword(next, Keyword.Static) || is_keyword(next, Keyword.Unsafe)
+    }
+
+    mutating fun mark_consuming(method: &var TopDecl, at: Span, is_mutating: bool, is_static: bool): void {
+        if is_static {
+            self.parse_err(at, "a `static` method has no receiver, so it cannot be `consuming`")
+            return
+        }
+        if is_mutating {
+            self.parse_err(at, "a method takes its receiver by value (`consuming`) or by `&var` (`mutating`), not both")
+            return
+        }
+        method.is_consuming = true
+    }
+
+    /// At top level only an extension has a receiver.
+    mutating fun parse_top_consuming(span: Span, is_pub: bool): TopDecl {
+        self.advance() // consume `consuming`
+        if !is_keyword(self.peek(), Keyword.Fun) { return self.advance_and_poison(self.peek().span) }
+        var decl = self.parse_fun(span, is_pub, false, false)
+        if decl.ext_name.as_str() == "" {
+            val message = "only a method or an extension function (`consuming fun Type.name()`) can be `consuming`"
+            self.parse_err((&decl).decl_name_span(), message)
+            return decl
+        }
+        decl.take_receiver_by_value()
+        return decl
+    }
+}
+
+/// An extension's receiver is its first parameter: `self: &T` becomes
+/// `self: T`.
+mutating fun TopDecl.take_receiver_by_value(): void {
+    when (self.kind) {
+        Function(params, _ret, _body, _pub, _unsafe, _mutating, _static) => {
+            val receiver = params.at_mut(0)
+            when (receiver.ty.kind) {
+                Reference(_mutable, pointee) => *receiver = receiver.retyped(Box.new((*pointee).clone()))
+                _ => { }
+            }
+        }
+        _ => { }
+    }
+}

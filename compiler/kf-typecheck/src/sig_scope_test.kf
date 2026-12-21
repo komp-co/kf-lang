@@ -10,8 +10,9 @@ import testing.test
 fun runtime_println_signature(): FnSignature {
     return FnSignature {
         name: String.from("runtime_println"), params: List.new<Type>(), ret: Type.new_void(Span.none()),
-        generics: List.new<String>(), is_static: false, is_mutating: false, owner_module: intern("core.assert"),
-        owner_crate: CrateId.new("core"), is_pub: false, borrows: 0 - 1, is_prelude: false, is_extern: false
+        generics: List.new<String>(), is_static: false, is_mutating: false, is_consuming: false,
+        owner_module: intern("core.assert"), owner_crate: CrateId.new("core"), is_pub: false,
+        borrows: 0 - 1, is_prelude: false, is_extern: false
     }
 }
 

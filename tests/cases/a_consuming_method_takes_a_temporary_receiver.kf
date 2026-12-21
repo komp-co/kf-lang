@@ -1,0 +1,38 @@
+//! run: exit 1
+//! deps: core, alloc
+// Nobody else owns the call's result, so its payload is dropped once.
+
+// Counts its drops through a pointer the test owns.
+struct Res { val drops: Ptr<int32> }
+impl Drop for Res { fun drop(): void { unsafe { *self.drops = *self.drops + 1 } } }
+
+fun counter(): Ptr<int32> {
+    val drops: Ptr<int32> = unsafe { alloc<int32>() }
+    unsafe { *drops = 0 }
+    return drops
+}
+
+enum Held<T> { Full(T) Empty }
+
+impl Held<T> {
+    consuming fun open(): T {
+        when (self) {
+            Full(v) => { return v }
+            Empty => { }
+        }
+        panic("empty")
+    }
+}
+
+fun held(drops: Ptr<int32>): Held<Res> { return Held.Full<Res>(Res { drops: drops }) }
+
+fun once(drops: Ptr<int32>): void {
+    val res = held(drops).open()
+    unsafe { *res.drops = *res.drops * 10 }
+}
+
+fun main(): int32 {
+    val drops = counter()
+    once(drops)
+    return unsafe { *drops }
+}

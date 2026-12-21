@@ -1,0 +1,11 @@
+//! build: fail
+//! deps: core, alloc
+// It takes the receiver by value or by `&var`, not both.
+
+struct Name { var text: String }
+
+impl Name {
+    consuming mutating fun clear(): void { self.text = "" }
+}
+
+fun main(): int32 { return 0 }

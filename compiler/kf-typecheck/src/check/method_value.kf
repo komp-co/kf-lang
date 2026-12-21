@@ -1,7 +1,8 @@
 // `Type.method` where a value is wanted: the method as a function whose first
-// parameter is its receiver, `&Type`, or `&var Type` for a mutating method. A
-// static method takes no receiver.
+// parameter is its receiver: `&Type`, `&var Type` for a mutating method, `Type`
+// for a consuming one. A static method takes no receiver.
 
+import kf_core.span.Span
 import kf_core.ast.types.*
 import kf_core.ast.expression.Expr
 import kf_core.ast.expression.ExprKind
@@ -35,12 +36,18 @@ pub mutating fun Expr.name_method_value(receiver: &Expr, method: Sym, ctx: &var 
     var params = List.new<Type>()
     var is_receiver = !sig.is_static
     while param in &sig.params {
-        params.push(if is_receiver { owner.borrowed(sig.is_mutating, self.span) } else { param })
+        params.push(if is_receiver { sig.receiver_param(&owner, self.span) } else { param })
         is_receiver = false
     }
     self.ty = Type.new_fn(params, sig.ret, Provenance.Inferred(self.span))
     ctx.note_fn_type(&self.ty)
     return true
+}
+
+/// How the method takes its receiver when called as a function.
+fun FnSignature.receiver_param(owner: &Type, span: Span): Type {
+    if self.is_consuming { return owner.clone() }
+    return owner.borrowed(self.is_mutating, span)
 }
 
 /// `Type_method`, or the one trait impl's `Type_method__Trait`; null when
