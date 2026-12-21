@@ -1,0 +1,13 @@
+//! run: exit 0
+//! deps: core, alloc
+// Nothing reads `view` after `rewrite`.
+
+fun rewrite(text: &var String): void { *text = String.from("another buffer altogether") }
+
+fun main(): int32 {
+    var text = String.from("abc")
+    val view = text.as_str()
+    val before = view.byte_len()
+    rewrite(&var text)
+    return before as int32 - 3
+}

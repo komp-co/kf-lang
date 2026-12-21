@@ -14,6 +14,8 @@ import kf_lower.refcount.always_returns
 struct HeldBorrow {
     val bound: String
     val origin: String
+    /// What it borrows: `origin`, or a field path under it.
+    val place: String
     /// A `drop` reads it at the end of its scope, unless it was handed on.
     val runs_drop: bool
 }
@@ -61,8 +63,9 @@ impl HeldBorrow {
                 while arm in &arms { self.check(&arm.body, 0, after, facts, ptable, diags) }
             }
             _ => {
-                if !after && stmt.reads_before_changing(self.bound, self.origin, facts) { return }
-                if stmt.stmt_disturbs(self.origin, &facts.muts) {
+                if !after && stmt.reads_before_changing(self.bound, self.origin, facts, ptable) { return }
+                if stmt.stmt_disturbs(self.origin, self.place, &facts.muts) ||
+                    stmt.lends_as_var(self.place, ptable) {
                     self.report("changed", stmt, diags)
                 } else if stmt.stmt_moves(self.origin, ptable) {
                     self.report("moved", stmt, diags)
@@ -75,7 +78,7 @@ impl HeldBorrow {
     fun check_operand(operand: &Expr, stmt: &Stmt, after: bool, facts: &LivenessFacts, ptable: Ptr<ParamTable>,
         diags: &var Diagnostics): void {
         if !after && !operand.expr_mentions(self.bound) { return }
-        if operand.expr_mutates(self.origin, &facts.muts) {
+        if operand.expr_mutates(self.origin, &facts.muts) || operand.lends_as_var(self.place, ptable) {
             self.report("changed", stmt, diags)
         } else if expr_moves(operand, self.origin, ptable) {
             self.report("moved", stmt, diags)
@@ -95,15 +98,24 @@ impl HeldBorrow {
 
 /// `origin.change(bound.field)`: the arguments are values worked out from the
 /// borrow before the call runs, so the call may change what it borrowed.
-/// `origin.change(bound)` hands the borrow itself in.
-fun Stmt.reads_before_changing(bound: str, origin: str, facts: &LivenessFacts): bool {
+/// `origin.change(bound)` hands the borrow itself in. `origin = made(bound)`
+/// stores a value of its own, and drops the old one after that.
+fun Stmt.reads_before_changing(bound: str, origin: str, facts: &LivenessFacts, ptable: Ptr<ParamTable>): bool {
     return when (self.kind) {
         Expression(e) => e.reads_before_changing(bound, origin, facts)
         LetVal(_n, _t, init) => init?.reads_before_changing(bound, origin, facts) ?: false
         LetVar(_n, _t, init) => init?.reads_before_changing(bound, origin, facts) ?: false
         Return(e) => e?.reads_before_changing(bound, origin, facts) ?: false
+        Assign(_name, value) => value.is_built_apart(origin, facts, ptable)
+        AssignTo(target, value) => !target.expr_mentions(bound) && value.is_built_apart(origin, facts, ptable)
         _ => false
     }
+}
+
+/// A value holding no borrow, and leaving `origin` alone while it is made.
+fun Expr.is_built_apart(origin: str, facts: &LivenessFacts, ptable: Ptr<ParamTable>): bool {
+    return !self.ty.bl_ty_is_borrow(&facts.views) && !self.expr_mutates(origin, &facts.muts) &&
+        !self.lends_as_var(origin, ptable)
 }
 
 fun Expr.reads_before_changing(bound: str, origin: str, facts: &LivenessFacts): bool {
@@ -112,6 +124,7 @@ fun Expr.reads_before_changing(bound: str, origin: str, facts: &LivenessFacts): 
             !receiver.expr_mentions(bound) && !receiver.expr_mutates(origin, &facts.muts) &&
                 args.only_read(bound, origin, facts)
         }
+        Call(_name, args) => args.only_read(bound, origin, facts)
         _ => false
     }
 }

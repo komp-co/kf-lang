@@ -1,0 +1,85 @@
+// Which expressions lend a place as `&var`: an argument for a `&var`
+// parameter, or a value typed `&var T` that a binding or a field keeps.
+//
+// CONSTRAINT: runs after alpha_rename, so a plain name comparison is exact.
+
+import kf_core.ast.expression.Expr
+import kf_core.ast.statement.Stmt
+import kf_core.ast.types.Type
+
+fun Stmt.lends_as_var(place: str, ptable: Ptr<ParamTable>): bool {
+    return when (self.kind) {
+        Expression(e) => e.lends_as_var(place, ptable)
+        LetVal(_n, _t, init) => init?.keeps_mutable(place, ptable) ?: false
+        LetVar(_n, _t, init) => init?.keeps_mutable(place, ptable) ?: false
+        Assign(_n, value) => value.keeps_mutable(place, ptable)
+        // A raw pointer to it is the author's to look after.
+        AssignTo(target, value) => {
+            value.lends_as_var(place, ptable) ||
+                (!target.ty.is_raw_pointer() && value.keeps_mutable(place, ptable))
+        }
+        Return(e) => e?.lends_as_var(place, ptable) ?: false
+        _ => false
+    }
+}
+
+/// The value is itself a `&var` into `place`, or lends one while it is made.
+fun Expr.keeps_mutable(place: str, ptable: Ptr<ParamTable>): bool {
+    return (self.ty.is_mutable_borrow() && self.reaches(place)) || self.lends_as_var(place, ptable)
+}
+
+fun Expr.lends_as_var(place: str, ptable: Ptr<ParamTable>): bool {
+    return when (self.kind) {
+        Call(name, args) => args.lend_as_var(name.as_str(), place, ptable)
+        CallValue(_callee, args) => args.lend_as_var("", place, ptable)
+        Intrinsic(_intrinsic, args) => args.lend_as_var("", place, ptable)
+        MethodCall(receiver, method, args) => {
+            receiver.lends_as_var(place, ptable) ||
+                args.lend_as_var(receiver.ty.bx_method_key(method.as_str()), place, ptable)
+        }
+        Binary(left, _op, right) => left.lends_as_var(place, ptable) || right.lends_as_var(place, ptable)
+        Unary(_op, inner) => inner.lends_as_var(place, ptable)
+        Deref(inner) => inner.lends_as_var(place, ptable)
+        FieldAccess(base, _field) => base.lends_as_var(place, ptable)
+        Cast(inner, _t) => inner.lends_as_var(place, ptable)
+        DynCoerce(inner, _vtable) => inner.lends_as_var(place, ptable)
+        Retain(inner) => inner.lends_as_var(place, ptable)
+        IfExpr(condition, then_value, else_value) => {
+            condition.lends_as_var(place, ptable) || then_value.lends_as_var(place, ptable) ||
+                else_value.lends_as_var(place, ptable)
+        }
+        StructLit(_name, fields) => {
+            var lent = false
+            while field in &fields { lent = lent || field.value.keeps_mutable(place, ptable) }
+            lent
+        }
+        _ => false
+    }
+}
+
+fun List<Expr>.lend_as_var(callee: str, place: str, ptable: Ptr<ParamTable>): bool {
+    while i in 0..self.size() {
+        val arg = self.at(i)
+        val param = param_lookup(unsafe { &*ptable }, String.from(callee), i)
+        // A `&var` handed to a parameter that only reads it lends no more.
+        if param.found && arg.reaches(place) {
+            if param.is_mut_sink || arg.lends_as_var(place, ptable) { return true }
+            continue
+        }
+        if arg.keeps_mutable(place, ptable) { return true }
+    }
+    return false
+}
+
+/// `self` names a place that holds `place`, or lies inside it.
+fun Expr.reaches(place: str): bool {
+    val path = self.access_path()
+    return path.byte_len() > 0 && paths_overlap(path, place)
+}
+
+fun Type.is_mutable_borrow(): bool {
+    return when (self.kind) {
+        RefTo(is_mutable, _inner) => is_mutable
+        _ => false
+    }
+}

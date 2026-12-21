@@ -1,0 +1,21 @@
+//! run: exit 0
+//! deps: core, alloc
+// Returning `text` moves it out, so the arm owns it.
+
+enum Slot { Full(String) Count(int32) Empty }
+
+struct Shelf { var slot: Slot var moves: int32 }
+
+fun taken(): String {
+    var slot = Slot.Full(String.from("abc"))
+    when (slot) {
+        Full(text) => {
+            slot = Slot.Empty
+            return text
+        }
+        _ => { }
+    }
+    return ""
+}
+
+fun main(): int32 { return taken().byte_len() as int32 - 3 }

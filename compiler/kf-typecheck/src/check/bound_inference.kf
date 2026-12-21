@@ -28,8 +28,8 @@ pub fun infer_from_bounds(callee: str, gnames: &List<String>, inf_tys: &var List
             if bound_at >= inf_tys.size() || inf_tys.at(bound_at).is_poison() { continue }
             val wanted = key_segments(b.trait_args)
             if !mentions_unbound(&wanted, gnames, inf_tys) { continue }
-            val self_ty = inf_tys.at(bound_at)
-            val impl_args = impl_trait_arg_types(self_ty, b.trait_name, &wanted, gnames, inf_tys, span, ctx)
+            val self_ty = inf_tys.at(bound_at).clone()
+            val impl_args = impl_trait_arg_types(&self_ty, b.trait_name, &wanted, gnames, inf_tys, span, ctx)
             if impl_args.size() != wanted.size() { continue }
             while k in 0..wanted.size() {
                 val g = name_index(gnames, wanted.at(k).as_str())

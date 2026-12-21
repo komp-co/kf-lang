@@ -1,0 +1,39 @@
+//! run: exit 0
+//! deps: core, alloc
+// The new value is made from the payload before the old one is dropped, for a
+// variable as for a field.
+
+enum Slot { Full(String) Empty }
+
+struct Shelf { var slot: Slot }
+
+fun longer(text: str): String { return "${text}, with quite some text after it" }
+
+impl Shelf {
+    mutating fun grow(): void {
+        when (self.slot) {
+            Full(text) => { self.slot = Slot.Full(longer(text.as_str())) }
+            Empty => { }
+        }
+    }
+
+    fun holds(wanted: str): bool {
+        return when (self.slot) {
+            Full(text) => text.as_str() == wanted
+            Empty => false
+        }
+    }
+}
+
+fun main(): int32 {
+    val wanted = longer("some text on the heap")
+    var shelf = Shelf { slot: Slot.Full(String.from("some text on the heap")) }
+    shelf.grow()
+    var slot = Slot.Full(String.from("some text on the heap"))
+    when (slot) {
+        Full(text) => { slot = Slot.Full(longer(text.as_str())) }
+        Empty => { }
+    }
+    val moved = Shelf { slot: slot }
+    return if shelf.holds(wanted.as_str()) && moved.holds(wanted.as_str()) { 0 } else { 1 }
+}

@@ -1,0 +1,25 @@
+//! run: exit 0
+//! deps: core, alloc
+// `moves` is no part of the slot `text` views.
+
+enum Slot { Full(String) Count(int32) Empty }
+
+struct Shelf { var slot: Slot var moves: int32 }
+
+impl Shelf {
+    mutating fun read(): uint64 {
+        when (self.slot) {
+            Full(text) => {
+                self.moves = self.moves + 1
+                return text.byte_len()
+            }
+            _ => { }
+        }
+        return 0
+    }
+}
+
+fun main(): int32 {
+    var shelf = Shelf { slot: Slot.Full(String.from("abc")), moves: 0 }
+    return shelf.read() as int32 + shelf.moves - 4
+}

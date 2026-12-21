@@ -1,0 +1,19 @@
+//! build: fail
+//! deps: core, alloc
+// `text` views a payload two patterns deep.
+
+enum Slot { Full(String) Empty }
+
+enum Row { One(Slot) Nothing }
+
+fun main(): int32 {
+    var row = Row.One(Slot.Full(String.from("on the heap")))
+    when (row) {
+        One(Full(text)) => {
+            row = Row.Nothing
+            println(text)
+        }
+        _ => { }
+    }
+    return 0
+}

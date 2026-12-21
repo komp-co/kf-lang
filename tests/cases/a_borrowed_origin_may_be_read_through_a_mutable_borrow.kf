@@ -1,0 +1,16 @@
+//! run: exit 0
+//! deps: core, alloc
+// `length` only reads, so handing it the `&var` leaves `view` valid.
+
+fun length(text: &String): uint64 { return text.byte_len() }
+
+fun measured(text: &var String): uint64 {
+    val view = text.as_str()
+    val whole = length(text)
+    return whole - view.byte_len()
+}
+
+fun main(): int32 {
+    var text = String.from("abc")
+    return measured(&var text) as int32
+}

@@ -1,0 +1,74 @@
+// Borrows that a change to the binding their path starts at cannot reach:
+//
+//     &*ctx.table                // what a raw pointer names
+//     ctx.name().as_str()        // a value the call made
+
+import kf_core.ast.expression.Coercion
+import kf_core.ast.expression.Expr
+import kf_core.ast.statement.Stmt
+import kf_core.ast.types.Type
+
+fun Stmt.binds_detached(views: &List<String>): bool {
+    return when (self.kind) {
+        LetVal(_n, _t, init) => init?.is_detached(views) ?: false
+        LetVar(_n, _t, init) => init?.is_detached(views) ?: false
+        _ => false
+    }
+}
+
+/// `val window = frame.window`, a field that is a reference: what `frame`
+/// borrows matters, but `frame` itself does not. `&*ptr` arrives as `ptr`
+/// typed as the reference.
+fun Stmt.copies_a_reference(): bool {
+    return when (self.kind) {
+        LetVal(_n, _t, init) => init?.is_stored_reference() ?: false
+        LetVar(_n, _t, init) => init?.is_stored_reference() ?: false
+        _ => false
+    }
+}
+
+fun Expr.is_stored_reference(): bool {
+    if self.coerce != Coercion.Identity { return false }
+    val is_place = when (self.kind) {
+        Variable(_name) => true
+        FieldAccess(_base, _field) => true
+        _ => false
+    }
+    return is_place && self.ty.is_reference()
+}
+
+fun Type.is_reference(): bool {
+    return when (self.kind) {
+        RefTo(_mutable, _inner) => true
+        _ => false
+    }
+}
+
+fun Expr.is_detached(views: &List<String>): bool {
+    return when (self.kind) {
+        FieldAccess(base, _field) => base.ty.is_raw_pointer() || base.is_detached(views)
+        Deref(inner) => inner.ty.is_raw_pointer() || inner.is_detached(views)
+        MethodCall(receiver, _method, _args) => {
+            !self.is_static_call &&
+                (receiver.ty.is_raw_pointer() || receiver.makes_a_value(views) || receiver.is_detached(views))
+        }
+        DynCoerce(inner, _vtable) => inner.is_detached(views)
+        Cast(inner, _t) => inner.is_detached(views)
+        _ => false
+    }
+}
+
+/// A call handing back a value of its own, not a borrow.
+fun Expr.makes_a_value(views: &List<String>): bool {
+    return when (self.kind) {
+        MethodCall(_receiver, _method, _args) => !self.ty.is_poison() && !self.ty.bl_ty_is_borrow(views)
+        _ => false
+    }
+}
+
+fun Type.is_raw_pointer(): bool {
+    return when (self.kind) {
+        PtrTo(_) => true
+        _ => false
+    }
+}

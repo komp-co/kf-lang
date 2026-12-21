@@ -1,0 +1,21 @@
+//! build: fail
+//! deps: core, alloc
+// `clear` replaces the slot `text` views.
+
+enum Slot { Full(String) Count(int32) Empty }
+
+struct Shelf { var slot: Slot var moves: int32 }
+
+impl Shelf { mutating fun clear(): void { self.slot = Slot.Empty } }
+
+fun main(): int32 {
+    var shelf = Shelf { slot: Slot.Full(String.from("on the heap")), moves: 0 }
+    when (shelf.slot) {
+        Full(text) => {
+            shelf.clear()
+            println(text)
+        }
+        _ => { }
+    }
+    return 0
+}

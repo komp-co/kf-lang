@@ -88,9 +88,10 @@ fun check_method_expr(e: &var Expr, recv_ptr: Ptr<Expr>, method_name_sym: Sym, a
                                 if !arg.ty.type_eq(expected) && !ctx.fits(arg.ty, expected) { valid = false }
                             } else {
                                 val outcome = coerce_call_arg(args, qi, expected.clone(), ctx)
+                                val passed = args.at(qi)
                                 if !outcome.valid {
                                     valid = false
-                                } else if !outcome.coerced && !arg.ty.type_eq(expected) && !ctx.fits(arg.ty, expected) {
+                                } else if !outcome.coerced && !passed.ty.type_eq(expected) && !ctx.fits(passed.ty, expected) {
                                     valid = false
                                 }
                             }
@@ -197,11 +198,11 @@ fun check_method_expr(e: &var Expr, recv_ptr: Ptr<Expr>, method_name_sym: Sym, a
                         val by_arguments = !targs_written || !selected.as_str().equals(tmpl)
                         while ci in 0..args.size() {
                             if ci < sparams.size() {
-                                val actual = args.at(ci)
                                 val expected = *sparams.at(ci)
                                 ctx.slot_inferred = by_arguments
                                 val outcome = coerce_call_arg(args, ci, expected.clone(), ctx)
                                 ctx.slot_inferred = false
+                                val actual = args.at(ci)
                                 if !outcome.valid {
                                     call_valid = false
                                 } else if !outcome.coerced && !actual.ty.type_eq(expected) && !ctx.fits(actual.ty, expected) {

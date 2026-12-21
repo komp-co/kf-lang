@@ -1,0 +1,20 @@
+//! build: fail
+//! deps: core, alloc
+// `view` borrows through `text`, which views the slot.
+
+enum Slot { Full(String) Count(int32) Empty }
+
+struct Shelf { var slot: Slot var moves: int32 }
+
+fun main(): int32 {
+    var slot = Slot.Full(String.from("on the heap"))
+    when (slot) {
+        Full(text) => {
+            val view = text.as_str()
+            slot = Slot.Empty
+            println(view)
+        }
+        _ => { }
+    }
+    return 0
+}

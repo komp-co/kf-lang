@@ -9,12 +9,12 @@ import kf_core.diagnostic.*
 import kf_core.span.*
 import kf_typecheck.types.tref_name_key
 
-pub fun check_satisfies(trait_ref: TypeRef, target: str, gnames: List<String>, methods: List<TopDecl>, span: Span, diags: &var Diagnostics, sigs: Ptr<SigTable>, ctx: &var TypeCtx): void {
+pub fun check_satisfies(trait_ref: TypeRef, target: str, gnames: List<String>, methods: List<TopDecl>, span: Span, sigs: Ptr<SigTable>, ctx: &var TypeCtx): void {
     if impl_has_parse_poison(&methods) { return }
     val tname = trait_ref_name(trait_ref)
     when (unsafe { sigs.find_trait(tname) }) {
-        Some(ti) => check_impl_contract(ti, tname.clone(), trait_ref, target, gnames, methods, span, diags, sigs, ctx)
-        None => emit_trait_err(diags, span, "unknown trait `${tname}`")
+        Some(ti) => check_impl_contract(ti, tname.clone(), trait_ref, target, gnames, methods, span, sigs, ctx)
+        None => emit_trait_err(ctx.diags, span, "unknown trait `${tname}`")
     }
 }
 
@@ -28,18 +28,18 @@ fun impl_has_parse_poison(methods: &List<TopDecl>): bool {
     return false
 }
 
-fun check_impl_contract(ti: TraitInfo, tname: String, trait_ref: TypeRef, target: str, gnames: List<String>, methods: List<TopDecl>, span: Span, diags: &var Diagnostics, sigs: Ptr<SigTable>, ctx: &var TypeCtx): void {
+fun check_impl_contract(ti: TraitInfo, tname: String, trait_ref: TypeRef, target: str, gnames: List<String>, methods: List<TopDecl>, span: Span, sigs: Ptr<SigTable>, ctx: &var TypeCtx): void {
     val self_ty = impl_self_type(target, &gnames, span, ctx)
     while req in &ti.methods {
         if !req.has_default {
             val found = find_method_arity(methods, req.name)
             if found < 0 {
-                emit_trait_err(diags, span, "impl of trait `${tname}` is missing method `${req.name}`")
+                emit_trait_err(ctx.diags, span, "impl of trait `${tname}` is missing method `${req.name}`")
             } else {
                 if (found as uint64) != req.arity {
-                    emit_trait_err(diags, span, "method `${req.name}` has wrong arity in impl of `${tname}`")
+                    emit_trait_err(ctx.diags, span, "method `${req.name}` has wrong arity in impl of `${tname}`")
                 } else {
-                    req.check_named_method_types(&tname, &trait_ref, target, &self_ty, methods, diags, ctx)
+                    req.check_named_method_types(&tname, &trait_ref, target, &self_ty, methods, ctx)
                 }
             }
         }
@@ -48,12 +48,12 @@ fun check_impl_contract(ti: TraitInfo, tname: String, trait_ref: TypeRef, target
         // Associated-type bindings are checked against associated types below.
         if !decl_is_assoc_type(mm) {
             if !trait_has_method(ti, mm.name.as_str()) {
-                emit_trait_err(diags, span, "method `${mm.name.as_string()}` is not a member of trait `${tname}`")
+                emit_trait_err(ctx.diags, span, "method `${mm.name.as_string()}` is not a member of trait `${tname}`")
             }
-            mm.check_receiver_matches(&ti, diags)
+            mm.check_receiver_matches(&ti, ctx.diags)
         }
     }
-    check_assoc_types(ti, tname, target, &trait_ref_arg_names(trait_ref), trait_ref_args_key(trait_ref).as_str(), methods, span, diags, sigs)
+    check_assoc_types(ti, tname, target, &trait_ref_arg_names(trait_ref), trait_ref_args_key(trait_ref).as_str(), methods, span, ctx.diags, sigs)
 }
 
 /// A caller through the bound hands the receiver over exactly when the trait
@@ -207,7 +207,7 @@ fun trait_ref_arg_names(trait_ref: &TypeRef): List<String> {
 }
 
 /// Arity already matches.
-fun TraitMethodReq.check_named_method_types(tname: &String, trait_ref: &TypeRef, target: str, self_ty: &Type, methods: List<TopDecl>, diags: &var Diagnostics, ctx: &var TypeCtx): void {
+fun TraitMethodReq.check_named_method_types(tname: &String, trait_ref: &TypeRef, target: str, self_ty: &Type, methods: List<TopDecl>, ctx: &var TypeCtx): void {
     while method in &methods {
         if method.name.as_str().equals(self.name) {
             // The method's own parameters, `N` lifted from the trait's
@@ -216,7 +216,7 @@ fun TraitMethodReq.check_named_method_types(tname: &String, trait_ref: &TypeRef,
             val outer_generics = ctx.generics.clone()
             ctx.fn_owner = "${target}_${method.name.as_str()}"
             while tp in &method.generics { ctx.generics.push(tp.name.as_string()) }
-            self.check_impl_method_types(tname, trait_ref, target, self_ty, method, diags, ctx)
+            self.check_impl_method_types(tname, trait_ref, target, self_ty, method, ctx)
             ctx.fn_owner = outer_owner
             ctx.generics = outer_generics
             return
