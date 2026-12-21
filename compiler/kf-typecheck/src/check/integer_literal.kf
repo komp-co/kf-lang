@@ -82,13 +82,27 @@ pub fun is_numeric_literal(e: &Expr): bool {
     if is_integer_literal(e) { return true }
     return when (e.kind) {
         LitFloat(_) => true
+        _ => e.is_negative_float_literal()
+    }
+}
+
+/// `-2.0`, which parses as a negation of the literal.
+fun Expr.is_negative_float_literal(): bool {
+    return when (self.kind) {
+        Unary(op, inner) => when (op) {
+            Neg => when (inner.kind) {
+                LitFloat(_) => true
+                _ => false
+            }
+            _ => false
+        }
         _ => false
     }
 }
 
 /// Takes the other operand's type.
 fun Expr.operand_takes_other_type(ctx: &var TypeCtx): bool {
-    if is_integer_literal(self) || self.yields_only_numeric_literals() { return true }
+    if is_numeric_literal(self) || self.yields_only_numeric_literals() { return true }
     when (self.kind) {
         // A literal's binding, not an open call's or a `null`'s.
         Variable(name) => {
