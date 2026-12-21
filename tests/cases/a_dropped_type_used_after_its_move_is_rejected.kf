@@ -1,0 +1,14 @@
+//! build: fail
+//! deps: core, alloc
+// Keeping `r` alive would take a copy, and both would run `drop`.
+import core.display.println
+
+struct Res { val n: int32 }
+impl Drop for Res { fun drop(): void { println("${self.n}") } }
+fun eat(r: Res): int32 { return r.n }
+
+fun main(): int32 {
+    val r = Res { n: 1 }
+    val eaten = eat(r)
+    return eaten + r.n
+}

@@ -250,12 +250,16 @@ pub mutating fun Stmt.rc_insert_stmt(ctx: &var RcCtx): void {
         // Desugar runs first; passed through if the order ever changes.
         ForEach(_b, _s, _bd) => { }
         While(cond_ptr, body) => {
-            val _wi = ctx.push_frame(true)
+            val owners = ctx.frame_stack.clone()
+            val returns = body.always_returns()
+            ctx.push_scope_frame(true, &body)
             // Marked inside the loop frame: the condition re-runs on the
             // back-edge.
             mark_consumed_moves(unsafe { *cond_ptr }, ctx)
             rc_insert_stmts(&var body, ctx)
             append_releases(&var body, ctx.pop_frame())
+            // The code after the loop is reached only when the body never ran.
+            if returns { ctx.frame_stack = owners }
             self.kind = StmtKind.While(take<Box<Expr>>(cond_ptr), take<List<Stmt>>(body))
         }
         Switch(subj_ptr, arms) => rc_insert_switch(unsafe { &*subj_ptr }, &var arms, ctx)
@@ -299,7 +303,7 @@ pub mutating fun Stmt.rc_insert_stmt(ctx: &var RcCtx): void {
 
 /// A nested scope, closed by the releases of what it still owns.
 fun rc_insert_scope(body: &var List<Stmt>, ctx: &var RcCtx): void {
-    val _i = ctx.push_frame(false)
+    ctx.push_scope_frame(false, &*body)
     rc_insert_stmts(body, ctx)
     append_releases(body, ctx.pop_frame())
 }
@@ -322,7 +326,7 @@ fun rc_insert_switch(subject: &Expr, arms: &var List<SwitchArm>, ctx: &var RcCtx
     while ai in 0..arms.size() {
         ctx.frame_stack = owners.clone()
         val arm = arms.at_mut(ai)
-        val _i = ctx.push_frame(false)
+        ctx.push_scope_frame(false, &arm.body)
         var owned = List.new<String>()
         if consumes {
             owned = arm.arm_owned_names(subj_enum, subj_name, ctx)

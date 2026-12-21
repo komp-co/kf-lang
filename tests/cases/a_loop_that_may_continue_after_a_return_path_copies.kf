@@ -1,0 +1,22 @@
+//! run: exit 3
+//! deps: core, alloc
+// `continue` comes back for `s`, so the move before it is a copy.
+// Counts its drops through a pointer the test owns.
+struct Res { val drops: Ptr<int32> }
+impl Drop for Res { fun drop(): void { unsafe { *self.drops = *self.drops + 1 } } }
+fun eat(_r: Res): int32 { return 0 }
+
+fun length(s: String): int32 { return s.byte_len() as int32 }
+
+fun main(): int32 {
+    val s = String.from("a")
+    var total = 0
+    while i in 0..3 {
+        if i >= 0 {
+            total = total + length(s)
+            if i < 2 { continue }
+            return total
+        }
+    }
+    return 9
+}

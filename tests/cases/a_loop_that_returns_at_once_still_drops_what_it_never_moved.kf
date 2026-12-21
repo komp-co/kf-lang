@@ -1,0 +1,22 @@
+//! run: exit 1
+//! deps: core, alloc
+// The body moves `r` and returns, but may not run at all.
+// Counts its drops through a pointer the test owns.
+struct Res { val drops: Ptr<int32> }
+impl Drop for Res { fun drop(): void { unsafe { *self.drops = *self.drops + 1 } } }
+fun eat(_r: Res): int32 { return 0 }
+
+fun eat_when(r: Res, go: bool): int32 {
+    while go {
+        val eaten = eat(r)
+        return eaten
+    }
+    return 9
+}
+
+fun main(): int32 {
+    val drops: Ptr<int32> = unsafe { alloc<int32>() }
+    unsafe { *drops = 0 }
+    val _kept = eat_when(Res { drops: drops }, false)
+    return unsafe { *drops }
+}
