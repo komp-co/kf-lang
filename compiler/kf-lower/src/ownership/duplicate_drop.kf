@@ -1,0 +1,168 @@
+// Refuses a copy that would run one value's `drop` twice: of a type with a
+// `drop` and no `clone` of its own, or of one holding such a value.
+
+import kf_core.span.*
+import kf_core.ast.Module
+import kf_core.ast.types.Type
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.type_identity_display
+import kf_core.ast.declaration.*
+import kf_core.ast.subst.mangle_tyref
+import kf_core.diagnostic.*
+
+/// CONSTRAINT: after rc_insert, which is the last pass to add a copy. A copy
+/// `diags` already names as unauthorized is not reported again.
+pub fun Module.duplicate_drop_module(smap: Ptr<SourceMap>, diags: &var Diagnostics): void {
+    val single = self.single_drops()
+    var reported = new_reported_spans(diags)
+    while td in &self.decls { check_copies(td, &single, smap, &var reported, diags) }
+}
+
+fun check_copies(td: &TopDecl, single: &SingleDrops, smap: Ptr<SourceMap>, reported: &var List<Span>,
+    diags: &var Diagnostics): void {
+    when (td.kind) {
+        Function(_p, _r, body, _pub, _u, _m, _s) => {
+            while site in &CopySites.of(&body).sites {
+                val dropped = site.ty.dropped_once(single) ?: continue
+                if file_is_in_a_dependency(site.span, smap) || reported.holds_span(site.span) { continue }
+                reported.push(site.span)
+                diags.emit(site.duplicate_drop_error(without_crate_prefix(dropped)))
+            }
+        }
+        ImplBlock(methods) => {
+            while method in &methods { check_copies(method, single, smap, reported, diags) }
+        }
+        _ => { }
+    }
+}
+
+fun CopySite.duplicate_drop_error(dropped: String): Diagnostic {
+    return Diagnostic.error_at(self.span,
+        "the original is still in use after this, and a copy would run the `drop` of `${dropped}` twice; " +
+            "borrow with `&`, or give `${dropped}` an `impl Clone`")
+}
+
+fun new_reported_spans(diags: &Diagnostics): List<Span> {
+    var out = List.new<Span>()
+    while d in &diags.items {
+        if d.code.as_str() == "unauthorized_copy" { out.push(d.primary.span) }
+    }
+    return out
+}
+
+fun List<Span>.holds_span(span: Span): bool {
+    while s in &self {
+        if s.file_id == span.file_id && s.start == span.start && s.end == span.end { return true }
+    }
+    return false
+}
+
+/// The types whose copy would run a `drop` twice, by mangled name, each with
+/// the type that `drop` belongs to: `Res` for `List<Res>`.
+struct SingleDrops {
+    var owners: HashMap<String, String>
+}
+
+impl SingleDrops {
+    fun owner_of(name: str): String? { return self.owners.get(&String.from_literal(name))?.clone() }
+}
+
+fun Type.dropped_once(single: &SingleDrops): String? {
+    return when (self.kind) {
+        BoxOf(inner) => (unsafe { &*inner }).dropped_once(single)
+        Struct(name) => single.owner_of(type_identity_display(name).as_str())
+        EnumTy(name) => single.owner_of(type_identity_display(name).as_str())
+        _ => null
+    }
+}
+
+/// A type with a `clone` of its own answers by what that `clone` copies.
+fun Module.single_drops(): SingleDrops {
+    var out = SingleDrops { owners: HashMap.new<String, String>() }
+    var cloning = new_type_name_set()
+    while td in &self.decls {
+        if td.own_clone_copies() != null { cloning.add(td.name.as_string()) }
+    }
+    while td in &self.decls {
+        when (td.kind) {
+            ImplBlock(methods) => {
+                if impl_has_drop_method(&methods) && !cloning.contains(td.name.as_str()) {
+                    out.owners.insert(td.name.as_string(), td.name.as_string())
+                }
+            }
+            _ => { }
+        }
+    }
+    var changed = true
+    while changed {
+        changed = false
+        while td in &self.decls {
+            if out.owner_of(td.name.as_str()) != null { continue }
+            val owner = td.copied_single_drop(&out, &cloning) ?: continue
+            out.owners.insert(td.name.as_string(), owner)
+            changed = true
+        }
+    }
+    return out
+}
+
+/// What a written `clone` copies, or `null` without one. A derived one copies
+/// field by field, as the compiler's own copy does.
+fun TopDecl.own_clone_copies(): List<CopySite>? {
+    when (self.kind) {
+        ImplBlock(methods) => {
+            while m in &methods {
+                if m.name.as_str() != "clone" || m.annotation_words("derive").size() > 0 { continue }
+                when (m.kind) {
+                    Function(_p, _r, body, _pub, _u, _m, _s) => return CopySites.of(&body).sites
+                    _ => { }
+                }
+            }
+        }
+        _ => { }
+    }
+    return null
+}
+
+/// The owner of a `drop` that copying one of this type would run twice.
+fun TopDecl.copied_single_drop(single: &SingleDrops, cloning: &TypeNameSet): String? {
+    when (self.kind) {
+        Struct(fields, _pub) => {
+            if cloning.contains(self.name.as_str()) { return null }
+            while f in &fields {
+                val owner = f.ty.held_single_drop(single)
+                if owner != null { return owner }
+            }
+        }
+        EnumDecl(variants, _pub) => {
+            if cloning.contains(self.name.as_str()) { return null }
+            while v in &variants {
+                while payload in &v.payloads {
+                    val owner = payload.held_single_drop(single)
+                    if owner != null { return owner }
+                }
+            }
+        }
+        ImplBlock(_methods) => {
+            val copies = self.own_clone_copies() ?: return null
+            while site in &copies {
+                val owner = site.ty.dropped_once(single)
+                if owner != null { return owner }
+            }
+        }
+        _ => { }
+    }
+    return null
+}
+
+fun TypeRef.held_single_drop(single: &SingleDrops): String? {
+    return when (self.kind) {
+        Named(name, args) => if name.as_str() == "Box" && args.size() == 1 {
+            args.at(0).held_single_drop(single)
+        } else {
+            single.owner_of(self.mangle_tyref().as_str())
+        }
+        Array(element, _length) => element.held_single_drop(single)
+        _ => null
+    }
+}

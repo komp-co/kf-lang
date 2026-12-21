@@ -30,5 +30,7 @@ pub mutating fun Module.lower_module(smap: Ptr<SourceMap>, list_name: Sym): List
     // Move-out-of-borrow is repaired with an auto-clone and a warning.
     self.desugar_module()
     self.rc_insert_module(list_name)
+    // Last: the copies the refcount pass adds are only there now.
+    self.duplicate_drop_module(smap, &var live)
     return live.items
 }

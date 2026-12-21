@@ -1,0 +1,19 @@
+//! build: fail
+//! deps: core, alloc
+// The owner behind the borrow keeps its value, so `x` would hold a copy.
+import core.display.println
+
+struct Res { val n: int32 }
+impl Drop for Res { fun drop(): void { println("${self.n}") } }
+fun eat(r: Res): int32 { return r.n }
+
+fun replace(r: &Res): int32 {
+    var x = Res { n: 2 }
+    x = *r
+    return x.n
+}
+
+fun main(): int32 {
+    val r = Res { n: 1 }
+    return replace(&r)
+}

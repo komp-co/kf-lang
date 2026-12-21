@@ -166,6 +166,37 @@ komp build -W unauthorized_copy   # warn and copy anyway
 komp build -A unauthorized_copy   # copy silently, as older komp did
 ```
 
+### A value whose `drop` may run only once
+
+A type with a `drop` and no `Clone` is never copied, however the copy would
+come about: using the value again after it moved, moving it on every pass of a
+loop, or assigning it from behind a borrow. Both copies would run `drop` on
+the same thing. No lint level allows it.
+
+```kflat
+struct Lease { val id: int32 }
+
+impl Drop for Lease { fun drop(): void { println("released ${self.id}") } }
+
+fun use_up(lease: Lease): int32 { return lease.id }
+
+fun main(): int32 {
+    val lease = Lease { id: 1 }
+    while _i in 0..2 { use_up(lease) }
+    return 0
+}
+```
+
+```text
+main.kf:9:31: error: the original is still in use after this, and a copy would run the `drop` of `Lease` twice; borrow with `&`, or give `Lease` an `impl Clone`
+        while _i in 0..2 { use_up(lease) }
+                                  ^~~~~
+```
+
+The same goes for a type holding one, such as `List<Lease>` or `Lease?`. A
+move inside a loop is a plain move when every path after it returns, since the
+loop never comes back for the value.
+
 ## Levels for the copies you did allow
 
 A copy into a type that *does* implement `Clone` is the `implicit_copy` lint,

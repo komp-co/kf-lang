@@ -1,0 +1,109 @@
+// Every value a lowered body copies: each node marked `Coercion.Clone`, and
+// each place `clone_place` reads.
+
+import kf_core.span.Span
+import kf_core.ast.types.Type
+import kf_core.ast.expression.*
+import kf_core.ast.statement.Stmt
+
+pub struct CopySite {
+    pub val span: Span
+    pub val ty: Type
+}
+
+pub struct CopySites {
+    pub var sites: List<CopySite>
+}
+
+impl CopySites {
+    pub static fun of(body: &List<Stmt>): CopySites {
+        var out = CopySites { sites: List.new<CopySite>() }
+        out.add_stmts(body)
+        return out
+    }
+
+    mutating fun add_stmts(stmts: &List<Stmt>): void {
+        while s in &stmts { self.add_stmt(s) }
+    }
+
+    mutating fun add_stmt(s: &Stmt): void {
+        when (s.kind) {
+            LetVal(_n, _t, init) => self.add_optional(&init)
+            LetVar(_n, _t, init) => self.add_optional(&init)
+            Assign(_n, value) => self.add_expr(&*value)
+            AssignTo(place, value) => {
+                self.add_expr(&*place)
+                self.add_expr(&*value)
+            }
+            Return(value) => self.add_optional(&value)
+            If(cond, then_body, else_body) => {
+                self.add_expr(&*cond)
+                self.add_stmts(&then_body)
+                self.add_stmts(&else_body)
+            }
+            While(cond, body) => {
+                self.add_expr(&*cond)
+                self.add_stmts(&body)
+            }
+            Switch(subject, arms) => {
+                self.add_expr(&*subject)
+                while arm in &arms {
+                    self.add_stmts(&arm.guard_prelude)
+                    self.add_optional(&arm.guard)
+                    self.add_stmts(&arm.body)
+                }
+            }
+            Expression(value) => self.add_expr(&*value)
+            _ => { }
+        }
+    }
+
+    mutating fun add_optional(e: &Box<Expr>?): void {
+        when (*e) {
+            Some(present) => self.add_expr(&*present)
+            None => { }
+        }
+    }
+
+    mutating fun add_exprs(es: &List<Expr>): void {
+        while e in &es { self.add_expr(e) }
+    }
+
+    mutating fun add_expr(e: &Expr): void {
+        if e.coerce == Coercion.Clone { self.sites.push(CopySite { span: e.span, ty: e.ty.clone() }) }
+        when (e.kind) {
+            Binary(left, _op, right) => {
+                self.add_expr(&*left)
+                self.add_expr(&*right)
+            }
+            Unary(_op, inner) => self.add_expr(&*inner)
+            Deref(inner) => self.add_expr(&*inner)
+            Call(_n, args) => self.add_exprs(&args)
+            Intrinsic(which, args) => {
+                if which.name() == "clone_place" { self.sites.push(CopySite { span: e.span, ty: e.ty.clone() }) }
+                self.add_exprs(&args)
+            }
+            CallValue(callee, args) => {
+                self.add_expr(&*callee)
+                self.add_exprs(&args)
+            }
+            MethodCall(receiver, _m, args) => {
+                self.add_expr(&*receiver)
+                self.add_exprs(&args)
+            }
+            FieldAccess(object, _f) => self.add_expr(&*object)
+            IfExpr(cond, then_value, else_value) => {
+                self.add_expr(&*cond)
+                self.add_expr(&*then_value)
+                self.add_expr(&*else_value)
+            }
+            StructLit(_n, fields) => {
+                while f in &fields { self.add_expr(&*f.value) }
+            }
+            Cast(inner, _t) => self.add_expr(&*inner)
+            DynCoerce(inner, _vtable) => self.add_expr(&*inner)
+            Retain(inner) => self.add_expr(&*inner)
+            _ => { }
+        }
+    }
+}
