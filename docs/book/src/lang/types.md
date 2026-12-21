@@ -73,6 +73,22 @@ val tolerance = 1e-9
 val third = (1 as float64) / (3 as float64)
 ```
 
+A float literal is a `float64` unless where it stands asks for `float32`: a
+declared type, a parameter, or the other operand of an operator, on either
+side. A negative literal narrows the same way:
+
+```kflat
+fun main(): int32 {
+    val delta: float32 = 0.25
+    val gravity: float32 = -9.5
+    val left = 1.0 - delta          // float32
+    val fall = -2.0 * gravity       // float32
+    println(left)                   // 0.75
+    println(fall)                   // 19
+    return 0
+}
+```
+
 Both float types have a `Display` impl, so a float can be printed or
 interpolated. It shows the fewest digits that read back as the same value —
 `0.1` for 0.1, and `0.30000000000000004` for `0.1 + 0.2`, which is exact rather
