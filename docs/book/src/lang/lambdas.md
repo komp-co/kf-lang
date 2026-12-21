@@ -129,6 +129,27 @@ takes its argument by value, so each element handed to it is a deep copy, while
 both are one pointer, and they share a mangled name — so a type cannot provide
 one `Call1` impl for each.
 
+### Passing a named function
+
+A function, or a local holding one, may stand where a lambda is expected. It
+is passed as the lambda that calls it, so `numbers.count(is_even)` is
+`numbers.count(|n: &int32| is_even(n))`:
+
+```kflat
+fun is_even(n: &int32): bool { return *n % 2 == 0 }
+fun halve(n: int32): int32 { return n / 2 }
+
+fun main(): int32 {
+    var numbers = List.new<int32>()
+    numbers.push(3)
+    numbers.push(4)
+    println(numbers.count(is_even))   // 1
+    val held: int32? = 8
+    println(held.map(halve) ?: 0)     // 4
+    return 0
+}
+```
+
 ## Storing a lambda locally
 
 A lambda can initialize a local directly. Its concrete synthesized type stays
