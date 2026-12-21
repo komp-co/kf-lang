@@ -1,0 +1,8 @@
+//! build: fail
+//! deps: core
+// `all` lends each element of the range, so a parameter written `int32`
+// implements a `Call` trait the call never asks for.
+
+fun main(): int32 {
+    return if (1..3).all(|n: int32| n > 0) { 0 } else { 1 }
+}
