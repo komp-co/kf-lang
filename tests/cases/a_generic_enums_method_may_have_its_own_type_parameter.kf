@@ -1,0 +1,13 @@
+//! run: exit 0
+//! deps: core, alloc
+
+enum Kept<T> { Full(T) Empty }
+
+impl Kept<T> {
+    fun or_value<U>(fallback: U): U { return fallback }
+}
+
+fun main(): int32 {
+    val k = Kept.Full<bool>(true)
+    return k.or_value<int32>(0)
+}
