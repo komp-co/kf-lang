@@ -1,0 +1,20 @@
+//! run: exit 0
+//! deps: core, alloc
+// `Kept<int32>` is named only through `F.Out`.
+
+enum Kept<T> { Full(T) Empty }
+
+impl Kept<T> {
+    fun remap<F: Call1<T>>(f: F): Kept<F.Out> {
+        when (self) {
+            Full(v) => { return Kept.Full<F.Out>(f.call(v)) }
+            Empty => { }
+        }
+        return Kept.Empty<F.Out>()
+    }
+}
+
+fun main(): int32 {
+    val k = Kept.Full<bool>(true).remap(|b: bool| 1)
+    return when (k) { Full(n) => n - 1  Empty => 2 }
+}

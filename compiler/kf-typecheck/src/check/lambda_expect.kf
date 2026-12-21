@@ -163,8 +163,9 @@ struct MethodLambdaSite {
 fun method_lambda_site(receiver_ty: Type, method_name: String, span: Span, ctx: &var TypeCtx): MethodLambdaSite? {
     if receiver_ty.is_poison() { return null }
     val recv_ty = autoderef_ty(receiver_ty)
-    if recv_ty.kind.kind_tag() != TAG_STRUCT() { return null }
-    val sname = recv_ty.kind.struct_name()
+    val tag = recv_ty.kind.kind_tag()
+    if tag != TAG_STRUCT() && tag != TAG_ENUM() { return null }
+    val sname = recv_ty.kind.nominal_name()
     // A generic receiver's methods are registered under the template name.
     var owner_type = sname.clone()
     var sig_name = sname.clone() + String.from("_") + method_name.clone()

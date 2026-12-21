@@ -1,0 +1,19 @@
+//! run: exit 0
+//! deps: core, alloc
+
+enum Kept<T> { Full(T) Empty }
+
+impl Kept<T> {
+    fun holds<F: Call1<&T>>(test: F): bool {
+        when (self) {
+            Full(v) => { return test.call(&v) }
+            Empty => { }
+        }
+        return false
+    }
+}
+
+fun main(): int32 {
+    val k = Kept.Full<int32>(7)
+    return if k.holds(|n| *n == 7) { 0 } else { 1 }
+}
