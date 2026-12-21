@@ -24,8 +24,8 @@ pub trait Try {
     type Output
     /// What it bails with: a wrapper, not the bare error.
     type Residual
-    /// Borrows the value, so what comes out is a copy of its payload.
-    fun branch(): Branch<Self.Output, Self.Residual>
+    /// Takes the value, so its payload moves out.
+    consuming fun branch(): Branch<Self.Output, Self.Residual>
     /// Rebuild from a carried-on payload.
     static fun from_output(o: Self.Output): Self
 }

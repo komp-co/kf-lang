@@ -1,6 +1,7 @@
 // A token with no pattern form is reported rather than silently matching
 // everything.
 
+import kf_core.ast.expression.view
 import core.assert.*
 
 import kf_core.span.*
@@ -115,8 +116,8 @@ fun first_let_init_coerce(src: str): Coercion? {
             if body.size() == 0 { return null }
             val s0 = *body.at(0)
             when (s0.kind) {
-                LetVal(_n, _t, init_ptr) => return unsafe { (init_ptr!!).coerce }
-                LetVar(_n, _t, init_ptr) => return unsafe { (init_ptr!!).coerce }
+                LetVal(_n, _t, init_ptr) => return unsafe { (init_ptr.view()!!).coerce }
+                LetVar(_n, _t, init_ptr) => return unsafe { (init_ptr.view()!!).coerce }
                 _ => return null
             }
         }

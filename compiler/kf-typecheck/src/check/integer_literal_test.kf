@@ -1,0 +1,24 @@
+import core.assert.assert_eq
+
+import kf_core.span.Span
+import kf_core.ast.expression.*
+import testing.test
+
+fun negated(value: ExprKind): Expr {
+    return Expr.new(Span.none(), ExprKind.Unary(UnaryOp.Neg, Box.new(Expr.new(Span.none(), value))))
+}
+
+@test
+fun a_negated_float_is_a_negative_float_literal(): void {
+    assert_eq(negated(ExprKind.LitFloat(String.from("2.0"))).is_negative_float_literal(), true, "-2.0")
+}
+
+@test
+fun a_negated_integer_is_not_a_negative_float_literal(): void {
+    assert_eq(negated(ExprKind.LitInt(2)).is_negative_float_literal(), false, "-2")
+}
+
+@test
+fun a_negative_float_literal_is_numeric(): void {
+    assert_eq(is_numeric_literal(&negated(ExprKind.LitFloat(String.from("2.0")))), true, "-2.0 is a number literal")
+}

@@ -119,8 +119,9 @@ pub fun coerce_call_arg(args: &var List<Expr>, idx: uint64, to: Type, ctx: &var 
                     arg.emit_mutable_borrow_place_error(ctx)
                     return ArgCoerceResult { coerced: false, valid: false }
                 }
-                if mutable && !arg.place_is_mutable(ctx) && !promote_subscript_to_mut(args.at_mut(idx), ctx) {
-                    arg.emit_immutable_borrow_error(ctx)
+                val needs_promoting = mutable && !arg.place_is_mutable(ctx)
+                if needs_promoting && !promote_subscript_to_mut(args.at_mut(idx), ctx) {
+                    args.at(idx).emit_immutable_borrow_error(ctx)
                     return ArgCoerceResult { coerced: false, valid: false }
                 }
                 args.at_mut(idx).coerce = Coercion.AddrOf

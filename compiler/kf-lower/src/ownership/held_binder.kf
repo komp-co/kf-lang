@@ -1,0 +1,118 @@
+// A `when` arm's binder over a place is a view into it: the payload stays
+// where it is, so the place may not change while the binder is read.
+//
+//     when (slot) {
+//         Full(text) => {
+//             slot = Slot.Empty     // drops what `text` views
+//             println(text)
+//         }
+//     }
+
+import kf_core.ast.expression.Expr
+import kf_core.ast.pattern.*
+import kf_core.ast.statement.Stmt
+import kf_core.diagnostic.*
+import kf_core.intern.Sym
+import kf_lower.refcount.stmts_move_out
+import kf_lower.refcount.variant_payload_type
+
+/// Checks the arms of the `when` at `at`, if it is one.
+fun List<Stmt>.check_binders(at: uint64, facts: &LivenessFacts, ptable: Ptr<ParamTable>,
+    diags: &var Diagnostics): void {
+    when (self.at(at).kind) {
+        When(subject, arms) => {
+            if subject.is_own_value(&facts.views) || subject.is_detached(&facts.views) { return }
+            val root = subject.borrow_root_in(&facts.views)
+            if root.byte_len() == 0 || subject.gives_payloads_to(&arms, facts) { return }
+            val origin = owning_origin(self, at, root.clone(), &facts.views)
+            val path = subject.access_path()
+            val place = if origin == root && path_contains(origin, path) { path } else { origin.clone() }
+            val owner = subject.matched_enum(facts)
+            while arm in &arms {
+                while binder in &arm.viewing_binders(owner, facts) {
+                    arm.body.check_view(binder, &origin, &place, facts, ptable, diags)
+                }
+            }
+        }
+        _ => { }
+    }
+}
+
+/// `name` views `place` from the start of the block, and so does what the
+/// block borrows from it.
+fun List<Stmt>.check_view(name: Sym, origin: &String, place: &String, facts: &LivenessFacts, ptable: Ptr<ParamTable>,
+    diags: &var Diagnostics): void {
+    val held = HeldBorrow { bound: name.as_string(), origin: origin.clone(), place: place.clone(), runs_drop: false }
+    held.check(self, 0, false, facts, ptable, diags)
+    while i in 0..self.size() {
+        val root = self.at(i).borrow_binding_origin(&facts.views)
+        if owning_origin(self, i, root, &facts.views).as_str() != name.as_str() { continue }
+        if self.at(i).binds_detached(&facts.views) { continue }
+        val bound = self.at(i).binding_name()
+        val further = HeldBorrow { bound: bound, origin: origin.clone(), place: place.clone(), runs_drop: false }
+        further.check(self, i + 1, false, facts, ptable, diags)
+    }
+}
+
+/// The binders that view the subject: a payload that owns something, or
+/// one the arm writes through. A payload that is copied out is neither.
+fun Arm.viewing_binders(owner: str, facts: &LivenessFacts): List<Sym> {
+    var out = List.new<Sym>()
+    self.pattern.add_viewing(owner, &self.ref_binders, facts, &var out)
+    return out
+}
+
+/// `owner`: the enum this pattern matches a value of.
+fun Pattern.add_viewing(owner: str, written: &List<Sym>, facts: &LivenessFacts, out: &var List<Sym>): void {
+    when (self.kind) {
+        Identifier(name) => {
+            if written.contains(&name) || facts.type_owns(owner) { out.push(name) }
+        }
+        Variant(variant, payloads) => {
+            while i in 0..payloads.size() {
+                val held = facts.payloads.variant_payload_type(owner, variant.as_str(), i)
+                payloads.at(i).add_viewing(held, written, facts, out)
+            }
+        }
+        _ => { }
+    }
+}
+
+impl LivenessFacts {
+    /// A `Box` owns its pointee; it is in no move-only list by name.
+    fun type_owns(name: str): bool {
+        return name == "Box" || name.starts_with("Box__") || self.move_only.contains(name)
+    }
+}
+
+/// A call's result that is no borrow: nothing else can change it.
+fun Expr.is_own_value(views: &List<String>): bool {
+    return when (self.kind) {
+        Call(_name, _args) => !self.ty.bl_ty_is_borrow(views)
+        CallValue(_callee, _args) => !self.ty.bl_ty_is_borrow(views)
+        _ => self.makes_a_value(views)
+    }
+}
+
+/// CONSTRAINT: decided by `stmts_move_out`, as in `local_moved_out_by`: an
+/// arm that moves a binder out makes every arm own its payloads.
+fun Expr.gives_payloads_to(arms: &List<Arm>, facts: &LivenessFacts): bool {
+    val is_local = when (self.kind) {
+        Variable(name) => name.as_str() != "self"
+        _ => false
+    }
+    if !is_local || self.ty.bl_ty_is_borrow(&facts.views) { return false }
+    val owner = self.matched_enum(facts)
+    while arm in &arms {
+        if !arm.pattern.is_flat_variant() { continue }
+        while binder in &arm.viewing_binders(owner, facts) {
+            if !arm.ref_binders.contains(&binder) && stmts_move_out(&arm.body, binder.as_str()) { return true }
+        }
+    }
+    return false
+}
+
+/// Mono leaves `self` typed as the template, so its impl names the enum.
+fun Expr.matched_enum(facts: &LivenessFacts): String {
+    return if mc_expr_is_self(self) { facts.self_owner.clone() } else { self.ty.bl_ty_base_name() }
+}

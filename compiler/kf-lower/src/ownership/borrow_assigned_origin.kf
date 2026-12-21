@@ -8,7 +8,7 @@ import kf_core.ast.borrow.*
 /// `var t: str` and the like: a borrow whose value comes later.
 fun Stmt.declares_borrow_without_value(views: &List<String>): bool {
     return when (self.kind) {
-        LetVar(_n, ty, init) => init == null && ty != null && ty!!.spells_a_borrow(views)
+        LetVar(_n, ty, init) => init == null && (ty?.spells_a_borrow(views) ?: false)
         _ => false
     }
 }

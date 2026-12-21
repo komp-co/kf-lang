@@ -23,9 +23,7 @@ impl Option<T> {
 
     /// The payload, or a controlled abort. `!!` desugars to this; prefer `?:`
     /// where a default will do.
-    ///
-    /// Copies out of the borrowed `self`, so the option stays usable.
-    pub fun unwrap(): T {
+    pub consuming fun unwrap(): T {
         when (self) {
             Some(v) => { return v }
             None => {}
@@ -34,7 +32,7 @@ impl Option<T> {
     }
 
     /// The payload, or `default` when there is none.
-    pub fun unwrap_or(default: T): T {
+    pub consuming fun unwrap_or(default: T): T {
         when (self) {
             Some(v) => { return v }
             None => {}
@@ -43,7 +41,7 @@ impl Option<T> {
     }
 
     /// The payload, or what `f` makes; `f` runs only for a `None`.
-    pub fun unwrap_or_else<F: Call0>(f: F): T {
+    pub consuming fun unwrap_or_else<F: Call0>(f: F): T {
         when (self) {
             Some(v) => { return v }
             None => {}
@@ -52,7 +50,7 @@ impl Option<T> {
     }
 
     /// `f` applied to the payload: `Some(2).map(|x| x + 1)` is `Some(3)`.
-    pub fun map<F: Call1<T>>(f: F): Option<F.Out> {
+    pub consuming fun map<F: Call1<T>>(f: F): Option<F.Out> {
         when (self) {
             Some(v) => { return Option.Some<F.Out>(f.call(v)) }
             None => {}
@@ -62,7 +60,7 @@ impl Option<T> {
 
     /// `f`, itself returning an option, applied to the payload; where `map`
     /// would nest one option in another, this does not.
-    pub fun and_then<F: Call1<T>>(f: F): F.Out {
+    pub consuming fun and_then<F: Call1<T>>(f: F): F.Out {
         when (self) {
             Some(v) => { return f.call(v) }
             None => {}
@@ -71,7 +69,7 @@ impl Option<T> {
     }
 
     /// This option when it holds a payload, else the option `f` makes.
-    pub fun or_else<F: Call0>(f: F): F.Out {
+    pub consuming fun or_else<F: Call0>(f: F): F.Out {
         when (self) {
             Some(v) => { return output_as<F.Out, T>(v) }
             None => {}
@@ -80,7 +78,7 @@ impl Option<T> {
     }
 
     /// This option when `keep` holds for its payload, else `None`.
-    pub fun filter<F: Call1<&T>>(keep: F): Option<T> {
+    pub consuming fun filter<F: Call1<&T>>(keep: F): Option<T> {
         when (self) {
             Some(v) => {
                 if keep.call(&v) { return Option.Some<T>(v) }
@@ -100,7 +98,7 @@ impl Option<T> {
     }
 
     /// The payload as an `Ok`, or `err` as the `Err`.
-    pub fun ok_or<E>(err: E): Result<T, E> {
+    pub consuming fun ok_or<E>(err: E): Result<T, E> {
         when (self) {
             Some(v) => { return Result.Ok<T, E>(v) }
             None => {}
@@ -165,14 +163,11 @@ impl Try for Option<T> {
     type Output = T
     type Residual = Option<Never>
 
-    fun branch(): Branch<T, Option<Never>> {
-        if self.is_none() {
-            return Branch.Break<T, Option<Never>>(Option.None<Never>())
+    consuming fun branch(): Branch<T, Option<Never>> {
+        when (self) {
+            Some(v) => { return Branch.Continue<T, Option<Never>>(v) }
+            None => { return Branch.Break<T, Option<Never>>(Option.None<Never>()) }
         }
-        // CONSTRAINT: through a typed local: a call argument is a borrow
-        // position, and the option would drop the aliased payload too.
-        val payload: T = self.unwrap()
-        return Branch.Continue<T, Option<Never>>(payload)
     }
 
     static fun from_output(o: T): Option<T> {

@@ -1,0 +1,20 @@
+//! run: exit 0
+//! deps: core, alloc
+// `count` is a number of its own, not a view into the slot.
+
+enum Slot { Full(String) Count(int32) Empty }
+
+struct Shelf { var slot: Slot var moves: int32 }
+
+fun main(): int32 {
+    var slot = Slot.Count(4)
+    var seen = 0
+    when (slot) {
+        Count(count) => {
+            slot = Slot.Empty
+            seen = count
+        }
+        _ => { }
+    }
+    return seen - 4
+}

@@ -1,0 +1,15 @@
+//! build: fail
+//! deps: core, alloc
+// `null` drops the text `name` views.
+
+fun main(): int32 {
+    var chosen: String? = String.from("on the heap")
+    when (chosen) {
+        Some(name) => {
+            chosen = null
+            println(name)
+        }
+        None => { }
+    }
+    return 0
+}

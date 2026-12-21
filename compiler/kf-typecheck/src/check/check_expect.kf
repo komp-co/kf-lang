@@ -104,6 +104,14 @@ pub mutating fun Expr.apply_expected(expected: Type, ctx: &var TypeCtx): bool {
         }
         _ => { }
     }
+    if is_float(expected) && self.is_negative_float_literal() {
+        when (self.kind) {
+            Unary(_, inner) => inner.ty = expected.clone()
+            _ => { }
+        }
+        self.ty = expected
+        return true
+    }
     val negative_magnitude = negative_integer_literal_magnitude(*self)
     if negative_magnitude >= 0 && is_numeric(expected) {
         when (self.kind) {

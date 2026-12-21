@@ -1,0 +1,11 @@
+//! run: exit 0
+//! deps: core, alloc
+// `view` points into the buffer the assignment drops, so the new text is made
+// first.
+
+fun main(): int32 {
+    var text = String.from("some text on the heap")
+    val view = text.as_str()
+    text = "${view}, with quite some text after it"
+    return if text == "some text on the heap, with quite some text after it" { 0 } else { 1 }
+}

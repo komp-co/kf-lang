@@ -95,7 +95,7 @@ fun fresh_ctx(dp: &var Diagnostics): MoveCtx {
 
     when (s1.kind) {
         LetVal(_n, _t, ip) => {
-            val first_use = unsafe { *(ip!!) }
+            val first_use = unsafe { *(ip.view()!!) }
             assert_eq(first_use.coerce == Coercion.Clone, true, "prior consume marked Coercion.Clone")
         }
         _ => assert_eq(false, true, "expected LetVal")
@@ -129,14 +129,14 @@ fun fresh_ctx(dp: &var Diagnostics): MoveCtx {
 
     when (s1.kind) {
         LetVal(_n, _t, ip) => {
-            val first_use = unsafe { *(ip!!) }
+            val first_use = unsafe { *(ip.view()!!) }
             assert_eq(first_use.coerce == Coercion.Clone, true, "the earlier statement's consume copies")
         }
         _ => assert_eq(false, true, "expected LetVal")
     }
     when (s2.kind) {
         LetVal(_n2, _t2, ip2) => {
-            val last_use = unsafe { *(ip2!!) }
+            val last_use = unsafe { *(ip2.view()!!) }
             assert_eq(last_use.coerce == Coercion.Identity, true, "the last consume stays a move")
         }
         _ => assert_eq(false, true, "expected LetVal")

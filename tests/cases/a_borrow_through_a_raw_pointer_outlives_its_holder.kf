@@ -1,0 +1,17 @@
+//! run: exit 0
+//! deps: core, alloc
+// `table` borrows what the pointer names, not `holder`.
+
+struct Table { val size: int32 }
+
+struct Holder { var table: Ptr<Table> var count: int32 }
+
+fun bump(holder: &var Holder): void { holder.count = holder.count + 1 }
+
+fun main(): int32 {
+    var held = Table { size: 3 }
+    var holder = Holder { table: unsafe { &var held as Ptr<Table> }, count: 0 }
+    val table = unsafe { &*holder.table }
+    bump(&var holder)
+    return table.size - 3 + holder.count - 1
+}

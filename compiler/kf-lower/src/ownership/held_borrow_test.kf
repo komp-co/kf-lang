@@ -50,3 +50,18 @@ fun errors_between(middle: Stmt, last: Stmt?): uint64 {
     val middle = branch([call_with("consume", "out")])
     assert_eq(errors_between(middle, Option.Some(read_of("view"))), 1, "`consume` dropped it")
 }
+
+/// `rewrite(<origin>)`, whose parameter is `&var String`.
+fun rewrite_call(origin: str): Stmt { return call_with("rewrite", origin) }
+
+@test fun lending_the_origin_mutably_before_a_read_is_rejected(): void {
+    assert_eq(errors_between(rewrite_call("out"), Option.Some(read_of("view"))), 1, "`rewrite` may replace the text")
+}
+
+@test fun lending_the_origin_mutably_after_the_last_read_is_accepted(): void {
+    assert_eq(errors_between(rewrite_call("out"), null), 0, "nothing reads `view` after it")
+}
+
+@test fun lending_another_binding_mutably_is_accepted(): void {
+    assert_eq(errors_between(rewrite_call("other"), Option.Some(read_of("view"))), 0, "`view` borrows `out`")
+}

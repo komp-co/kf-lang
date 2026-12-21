@@ -56,6 +56,11 @@ import kf_core.intern.CrateId
     assert_eq(n.as_str(), "SourceMap", "C name omits semantic identity")
 }
 
+@test fun extract_struct_name_from_enum(): void {
+    val t = Type { kind: TypeKind.EnumTy(intern("Kept__bool")), provenance: Provenance.Inferred(Span.none()) }
+    assert_eq(extract_struct_name(t).as_str(), "Kept__bool", "an enum instance owns its methods too")
+}
+
 @test fun extract_struct_name_from_int_is_empty(): void {
     val t = Type.new_int32(Span.none())
     val n: String = extract_struct_name(t)

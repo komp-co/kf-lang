@@ -158,7 +158,7 @@ pub mutating fun Module.checked_diagnostics(smap: Ptr<SourceMap>, cfg: &LintConf
     if count_errors(&out) > 0 { return out }
     alpha_rename_module(self)
     var live = Diagnostics.new()
-    borrow_liveness_module(self, &var live)
+    borrow_liveness_module(self, &var live, self.lang_type_name(LangItem.List))
     borrow_exclusivity_module(self, &var live)
     while d in &live.items { out.push(d.clone()) }
     return out

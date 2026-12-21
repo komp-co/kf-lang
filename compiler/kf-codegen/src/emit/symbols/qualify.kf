@@ -60,22 +60,21 @@ mutating fun TopDecl.qualify_decl(subst: &Substitution, rename_types: bool): voi
     when (self.kind) {
         Struct(fields, _pub) => {
             if !rename_types { return }
-            self.rename_decl_if_mapped(subst)
             qualify_field_list(fields, subst)
+            self.rename_decl_if_mapped(subst)
         }
         EnumDecl(variants, _pub) => {
             if !rename_types { return }
-            self.rename_decl_if_mapped(subst)
             qualify_variant_list(&var variants, subst)
+            self.rename_decl_if_mapped(subst)
         }
         Function(params, ret, body, _pub, _u, _mut, _st) => {
             if rename_types {
                 qualify_param_list(params, subst)
                 qualify_tyref_ptr(ret, subst)
-            } else {
-                self.rename_decl_if_mapped(subst)
             }
             qualify_stmt_list(body, subst, rename_types)
+            if !rename_types { self.rename_decl_if_mapped(subst) }
         }
         Extern(params, ret, _pub, _u) => {
             if !rename_types { return }
@@ -83,17 +82,17 @@ mutating fun TopDecl.qualify_decl(subst: &Substitution, rename_types: bool): voi
             qualify_tyref_ptr(ret, subst)
         }
         ImplBlock(methods) => {
-            if rename_types { self.rename_decl_if_mapped(subst) }
             qualify_method_list(methods, subst, rename_types)
+            if rename_types { self.rename_decl_if_mapped(subst) }
         }
         TraitImpl(tref, methods) => {
-            if rename_types { self.rename_decl_if_mapped(subst) }
             // The trait reference is a type position, and a literal argument
             // (`impl Call1<Point> for GetX`) is spelled only here. Mono builds
             // the dispatch suffix from it, so it must match the qualified call
             // sites.
             if rename_types { qualify_tyref_ptr(tref, subst) }
             qualify_method_list(methods, subst, rename_types)
+            if rename_types { self.rename_decl_if_mapped(subst) }
         }
         AssocType(_bounds) => return
         AssocTypeBinding(_chosen) => return

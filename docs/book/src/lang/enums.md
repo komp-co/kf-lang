@@ -224,6 +224,9 @@ $ echo $?
 1
 ```
 
+The payload moves out, so the option is spent. One that is used again
+afterwards is copied, with a warning, which needs `Clone`.
+
 The message names the operation, not the file — so prefer `?:`,
 `unwrap_or` or a `when` wherever the `None` is a case you can answer.
 

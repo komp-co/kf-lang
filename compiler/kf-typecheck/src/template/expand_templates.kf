@@ -29,17 +29,17 @@ pub mutating fun Module.expand_templates(diags: &var List<Diagnostic>, smap: Ptr
     var added = List.new<TopDecl>()
     val templates = self.checked_templates(diags)
     while found in &templates {
-        val template = self.decls.at(found.template)
+        val template = self.decls.at(found.template).clone()
         if template.is_per_crate() {
-            val expanded = self.expand_per_crate(template, found.annotation, diags, &var sites, smap)
+            val expanded = self.expand_per_crate(&template, found.annotation, diags, &var sites, smap)
             while item in &expanded {
                 added.push(item.clone())
             }
             continue
         }
         while td in &self.decls {
-            if !self.is_marked_by(td, template, found.annotation) { continue }
-            val expanded = self.expand_for(template, td, found.annotation, diags, &var sites, smap)
+            if !self.is_marked_by(td, &template, found.annotation) { continue }
+            val expanded = self.expand_for(&template, td, found.annotation, diags, &var sites, smap)
             while item in &expanded {
                 added.push(item.clone())
             }

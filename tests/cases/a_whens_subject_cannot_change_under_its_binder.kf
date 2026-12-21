@@ -1,0 +1,19 @@
+//! build: fail
+//! deps: core, alloc
+// The assignment drops the text `text` views.
+
+enum Slot { Full(String) Count(int32) Empty }
+
+struct Shelf { var slot: Slot var moves: int32 }
+
+fun main(): int32 {
+    var slot = Slot.Full(String.from("on the heap"))
+    when (slot) {
+        Full(text) => {
+            slot = Slot.Empty
+            println(text)
+        }
+        _ => { }
+    }
+    return 0
+}

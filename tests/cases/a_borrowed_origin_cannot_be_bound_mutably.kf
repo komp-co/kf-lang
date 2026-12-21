@@ -1,0 +1,12 @@
+//! build: fail
+//! deps: core, alloc
+// Writing through `writer` replaces the buffer `view` points into.
+
+fun main(): int32 {
+    var text = String.from("on the heap")
+    val view = text.as_str()
+    val writer = &var text
+    *writer = String.from("another buffer altogether")
+    println(view)
+    return 0
+}

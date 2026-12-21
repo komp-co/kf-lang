@@ -72,12 +72,14 @@ impl Parser {
                 return self.parse_postfix(Expr.new(span, ExprKind.LitInt(n)))
             }
             StringLiteral(s) => {
+                val written = s.clone()
                 unsafe { self.advance() }
-                return self.parse_postfix(Expr.new(span, ExprKind.LitStr(s.clone())))
+                return self.parse_postfix(Expr.new(span, ExprKind.LitStr(written)))
             }
             FloatLiteral(text) => {
+                val written = text.clone()
                 unsafe { self.advance() }
-                return self.parse_postfix(Expr.new(span, ExprKind.LitFloat(text.clone())))
+                return self.parse_postfix(Expr.new(span, ExprKind.LitFloat(written)))
             }
             CharLiteral(scalar) => {
                 unsafe { self.advance() }

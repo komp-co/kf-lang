@@ -14,6 +14,9 @@ import kf_core.ast.expression.Expr
 import kf_core.ast.declaration.TopDecl
 import kf_core.ast.statement.Stmt
 import kf_core.diagnostic.*
+import kf_core.intern.Sym
+import kf_lower.refcount.VariantPayloads
+import kf_lower.refcount.variant_payloads_of
 import kf_core.ast.borrow.*
 import kf_core.ast.expression.*
 import kf_core.ast.types.*
@@ -31,18 +34,27 @@ struct LivenessFacts {
     val views: List<String>
     /// The views among them that a `drop` reads at the end of their scope.
     val dropping: List<String>
+    /// Types whose values own something.
+    val move_only: TypeNameSet
+    val payloads: VariantPayloads
+    /// The type whose impl is being checked, or "".
+    var self_owner: String
 }
 
-pub fun Module.borrow_liveness_module(diags: &var Diagnostics): void {
+pub mutating fun Module.borrow_liveness_module(diags: &var Diagnostics, list_name: Sym): void {
     var muts = List.new<MutatingMethod>()
     self.collect_mutating_methods(&var muts)
     val views = self.view_type_names()
-    val facts = LivenessFacts { muts: muts, dropping: self.dropping_views(&views), views: views }
+    val dropping = self.dropping_views(&views)
+    var facts = LivenessFacts {
+        muts: muts, dropping: dropping, views: views, move_only: self.compute_move_only_names(list_name),
+        payloads: self.variant_payloads_of(), self_owner: ""
+    }
     // Which parameters consume their argument. By pointer: it holds move-only
     // lists.
     var param_table = self.build_param_table()
     while decl in &self.decls {
-        bl_check_top_decl(decl, &facts, &var param_table, diags)
+        bl_check_top_decl(decl, &var facts, &var param_table, diags)
     }
 }
 
@@ -72,7 +84,7 @@ fun collect_mutating_in_impl(owner: str, methods: &List<TopDecl>, out: &var List
     }
 }
 
-fun bl_check_top_decl(td: &TopDecl, facts: &LivenessFacts, ptable: Ptr<ParamTable>, diags: &var Diagnostics): void {
+fun bl_check_top_decl(td: &TopDecl, facts: &var LivenessFacts, ptable: Ptr<ParamTable>, diags: &var Diagnostics): void {
     when (td.kind) {
         Function(params, _r, body, _pub, _u, _mut, _st) => {
             var names = List.new<String>()
@@ -83,14 +95,18 @@ fun bl_check_top_decl(td: &TopDecl, facts: &LivenessFacts, ptable: Ptr<ParamTabl
             check_stmt_list(&body, facts, ptable, &names, diags)
         }
         ImplBlock(methods) => {
+            facts.self_owner = td.name.as_string()
             while method in &methods {
                 bl_check_top_decl(method, facts, ptable, diags)
             }
+            facts.self_owner = ""
         }
         TraitImpl(_tref, methods) => {
+            facts.self_owner = td.name.as_string()
             while method in &methods {
                 bl_check_top_decl(method, facts, ptable, diags)
             }
+            facts.self_owner = ""
         }
         _ => { }
     }
@@ -100,14 +116,19 @@ fun bl_check_top_decl(td: &TopDecl, facts: &LivenessFacts, ptable: Ptr<ParamTabl
 fun check_stmt_list(stmts: &List<Stmt>, facts: &LivenessFacts, ptable: Ptr<ParamTable>, params: &List<String>, diags: &var Diagnostics): void {
     while i in 0..stmts.size() {
         (stmts.at(i)).check_nested_blocks(facts, ptable, params, diags)
-        val origin = owning_origin(stmts, i, (stmts.at(i)).borrow_binding_origin(&facts.views), &facts.views)
+        stmts.check_binders(i, facts, ptable, diags)
+        val root = (stmts.at(i)).borrow_binding_origin(&facts.views)
+        val origin = owning_origin(stmts, i, root.clone(), &facts.views)
         if origin.as_str() != "" {
             val bound = (stmts.at(i)).binding_name()
             if !name_in(params, origin) {
                 report_returned_borrow_of_local(stmts, i, bound, origin, &facts.views, diags)
             }
+            if (stmts.at(i)).binds_detached(&facts.views) { continue }
+            if (stmts.at(i)).copies_a_reference() && origin == root { continue }
             val runs_drop = (stmts.at(i)).binds_one_of(&facts.dropping)
-            val held = HeldBorrow { bound: bound, origin: origin, runs_drop: runs_drop }
+            val place = (stmts.at(i)).borrowed_place(origin)
+            val held = HeldBorrow { bound: bound, origin: origin, place: place, runs_drop: runs_drop }
             held.check(stmts, i + 1, false, facts, ptable, diags)
         }
     }
@@ -170,6 +191,17 @@ fun init_borrow_origin(init_opt: Ptr<Expr>?, views: &List<String>): String {
     val e = unsafe { *init }
     if !e.ty.bl_ty_is_borrow(views) { return "" }
     return e.borrow_root_in(views)
+}
+
+/// The path a binding borrows when it starts at `origin` itself, else all of
+/// `origin`.
+fun Stmt.borrowed_place(origin: str): String {
+    val path = when (self.kind) {
+        LetVal(_n, _t, init) => init?.access_path() ?: String.from("")
+        LetVar(_n, _t, init) => init?.access_path() ?: String.from("")
+        _ => String.from("")
+    }
+    return if path_contains(origin, path) { path } else { String.from(origin) }
 }
 
 /// The bound value's type is named in `types`.

@@ -1,0 +1,42 @@
+// A function passed to a parameter with a `Call` bound travels as the lambda
+// that calls it, and is specialized like one: `apply(less)` checks as
+// `apply(|argument_0: int32| less(argument_0))`.
+
+import kf_core.ast.types.*
+import kf_core.ast.declaration.Param
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_core.ast.statement.Stmt
+import kf_core.ast.statement.StmtKind
+import kf_core.intern.intern
+import kf_typecheck.types.*
+import kf_typecheck.*
+
+/// The parameter at `at` is a type parameter with a `Call` bound.
+fun FnSignature.takes_callable_at(bound_owner: String, at: uint64, ctx: &var TypeCtx): bool {
+    if at >= self.params.size() { return false }
+    val expected = *self.params.at(at)
+    if expected.kind.kind_tag() != TAG_GENERIC() { return false }
+    return call_bound_arg_names(bound_owner, expected.kind.generic_name(), ctx) != null
+}
+
+/// Rewritten in place, left unchecked; false when `self` is not a function
+/// value or a parameter type has no written form.
+mutating fun Expr.wrap_function_in_lambda(): bool {
+    val parts = self.ty.fn_parts() ?: return false
+    var params = List.new<Param>()
+    var forwarded = List.new<Expr>()
+    while i in 0..parts.params.size() {
+        val written = parts.params.at(i).type_to_type_ref(self.span)
+        if written.type_ref_is_poison() { return false }
+        val name = intern("argument_${i}")
+        params.push(Param { span: self.span, name: name, ty: Box.new(written), default: null })
+        forwarded.push(Expr.new(self.span, ExprKind.Variable(name)))
+    }
+    val call = Expr.new(self.span, ExprKind.CallValue(Box.new(self.clone()), forwarded))
+    var body = List.new<Stmt>()
+    body.push(Stmt.new(self.span, StmtKind.Expression(Box.new(call))))
+    self.kind = ExprKind.Lambda(params, body)
+    self.ty = Type.new_poison()
+    return true
+}

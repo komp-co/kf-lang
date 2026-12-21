@@ -36,25 +36,26 @@ fun Expr.lambda_param_count(): uint64 {
 /// `[int32]`. Empty without such a bound.
 fun call_bound_arg_types(owner: String, param: String, recv: &RecvBinding, span: Span, ctx: &var TypeCtx): List<Type> {
     var out = List.new<Type>()
-    val sp = ctx.sigs
-    val nb = unsafe { sp.bounds.size() }
-    var i = 0
-    while i < nb {
-        val b = unsafe { *sp.bounds.at(i) }
-        if b.owner.as_str().equals(owner) {
-            if b.param.as_str().equals(param) {
-                // Only the `Call` family describes a parameter list.
-                if name_starts_with(b.trait_name.clone(), "Call") {
-                    while arg_name in &b.arg_names {
-                        out.push(bound_arg_type(arg_name, recv, span, ctx))
-                    }
-                    return out
-                }
-            }
-        }
-        i = i + 1
+    val arg_names = call_bound_arg_names(owner, param, ctx) ?: return out
+    while arg_name in &arg_names {
+        out.push(bound_arg_type(arg_name, recv, span, ctx))
     }
     return out
+}
+
+/// The type arguments of `param`'s `Call` bound, as written; only that family
+/// describes a parameter list.
+fun call_bound_arg_names(owner: String, param: String, ctx: &var TypeCtx): List<String>? {
+    val sp = ctx.sigs
+    val nb = unsafe { sp.bounds.size() }
+    while i in 0..nb {
+        val b = unsafe { *sp.bounds.at(i) }
+        if b.owner.as_str() == owner.as_str() && b.param.as_str() == param.as_str() &&
+            name_starts_with(b.trait_name.clone(), "Call") {
+            return b.arg_names.clone()
+        }
+    }
+    return null
 }
 
 /// An impl parameter the receiver pinned, or a named type.
@@ -81,16 +82,22 @@ fun bound_arg_type(name: String, recv: &RecvBinding, span: Span, ctx: &var TypeC
 /// step fails silently, leaving check_lambda to report the missing
 /// annotation.
 fun expect_lambdas_against(bound_owner: String, sig: &FnSignature, recv: &RecvBinding, self_offset: uint64, args: &var List<Expr>, arg_tys: &var List<Type>, span: Span, ctx: &var TypeCtx): void {
-    var pending = false
-    while item in &args {
-        if item.lambda_wants_expectation() { pending = true }
+    var wanted = List.new<bool>()
+    while i in 0..args.size() {
+        val arg = args.at_mut(i)
+        if sig.takes_callable_at(bound_owner.clone(), i + self_offset, ctx) && arg.wrap_function_in_lambda() {
+            arg_tys.set(i, Type.new_poison())
+            wanted.push(true)
+        } else {
+            wanted.push(arg.lambda_wants_expectation())
+        }
     }
-    if !pending { return }
+    if !wanted.any(|w| *w) { return }
     val binding = sig.solve_generics(bound_owner.clone(), recv, self_offset, arg_tys, span, ctx)
     while i in 0..args.size() {
         val arg = args.at_mut(i)
-        if arg.lambda_wants_expectation() {
-            if i + self_offset < sig.params.size() {
+        if *wanted.at(i) {
+            if arg.lambda_wants_expectation() && i + self_offset < sig.params.size() {
                 val expected = *sig.params.at(i + self_offset)
                 if expected.kind.kind_tag() == TAG_GENERIC() {
                     val ptys = call_bound_arg_types(bound_owner.clone(), expected.kind.generic_name(), &binding, span, ctx)
@@ -163,8 +170,9 @@ struct MethodLambdaSite {
 fun method_lambda_site(receiver_ty: Type, method_name: String, span: Span, ctx: &var TypeCtx): MethodLambdaSite? {
     if receiver_ty.is_poison() { return null }
     val recv_ty = autoderef_ty(receiver_ty)
-    if recv_ty.kind.kind_tag() != TAG_STRUCT() { return null }
-    val sname = recv_ty.kind.struct_name()
+    val tag = recv_ty.kind.kind_tag()
+    if tag != TAG_STRUCT() && tag != TAG_ENUM() { return null }
+    val sname = recv_ty.kind.nominal_name()
     // A generic receiver's methods are registered under the template name.
     var owner_type = sname.clone()
     var sig_name = sname.clone() + String.from("_") + method_name.clone()

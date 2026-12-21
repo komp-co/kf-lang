@@ -23,7 +23,7 @@ pub mutating fun Module.lower_module(smap: Ptr<SourceMap>, list_name: Sym): List
     // registered lints land here.
     var live = Diagnostics.new()
     self.move_check_module(&var discarded, &var moves_out_of_borrows, smap, &var live, list_name)
-    self.borrow_liveness_module(&var live)
+    self.borrow_liveness_module(&var live, list_name)
     // An auto-clone of a type whose `drop` frees a raw pointer would be
     // shallow; reject it.
     self.derive_clone_check_module(&var live)

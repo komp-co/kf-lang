@@ -1,0 +1,13 @@
+//! build: fail
+//! deps: core, alloc
+// `rewrite` replaces the buffer `view` points into.
+
+fun rewrite(text: &var String): void { *text = String.from("another buffer altogether") }
+
+fun main(): int32 {
+    var text = String.from("on the heap")
+    val view = text.as_str()
+    rewrite(&var text)
+    println(view)
+    return 0
+}
