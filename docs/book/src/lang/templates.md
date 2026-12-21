@@ -149,7 +149,7 @@ annotation compared on struct
 template compared on struct T {
     impl Equal for T {
         fun equals(other: &T): bool {
-            return T.fields.map(|field| field.of(self) == field.of(other)).all(|same: bool| same)
+            return T.fields.map(|field| field.of(self) == field.of(other)).all(|same| same)
         }
     }
 

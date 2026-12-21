@@ -103,17 +103,17 @@ impl FixtureGraph {
             }
         }
         if reader.has_error() { return FixtureGraph.failed("komp metadata answered `${line}`") }
-        val top = all.filter(|c: FixtureCrate| c.root.as_str() == root).last()
+        val top = all.filter(|c: &FixtureCrate| c.root.as_str() == root).last()
             ?: return FixtureGraph.failed("komp metadata lists no crate at ${root}")
         val loads = top.loads.clone()
-        var crates = all.filter(|c: FixtureCrate| loads.contains(&c.name))
+        var crates = all.filter(|c: &FixtureCrate| loads.contains(&c.name))
         crates.push(top)
         return FixtureGraph { crates: crates, target_dir: target_dir, error: "" }
     }
 
     /// The crates as kflatc takes them, dependencies first.
     pub fun sources(): List<CrateSource> {
-        return self.crates.map(|c: FixtureCrate| c.source())
+        return self.crates.map(|c: &FixtureCrate| c.source())
     }
 
     pub fun root(): FixtureCrate? {
@@ -124,7 +124,7 @@ impl FixtureGraph {
     /// `dev_deps` and the crates only they reach.
     pub fun without_tests(): FixtureGraph {
         val root = self.root() ?: return FixtureGraph.failed(self.error.clone())
-        val kept_deps = root.deps.filter(|name: String| !root.dev_deps.contains(&name))
+        val kept_deps = root.deps.filter(|name: &String| !root.dev_deps.contains(name))
         var kept: List<String> = kept_deps.clone()
         while dep in &kept_deps {
             val reached = self.crate_named(dep) ?: continue
@@ -132,10 +132,10 @@ impl FixtureGraph {
                 if !kept.contains(name) { kept.push(name.clone()) }
             }
         }
-        var crates = self.crates.filter(|c: FixtureCrate| kept.contains(&c.name))
+        var crates = self.crates.filter(|c: &FixtureCrate| kept.contains(&c.name))
         crates.push(FixtureCrate {
             name: root.name.clone(), kind: root.kind.clone(), root: root.root.clone(), src: root.src.clone(),
-            deps: kept_deps, loads: root.loads.filter(|name: String| kept.contains(&name)), dev_deps: [],
+            deps: kept_deps, loads: root.loads.filter(|name: &String| kept.contains(name)), dev_deps: [],
             lints: root.lints.clone(), lint_options: root.lint_options.clone()
         })
         return FixtureGraph { crates: crates, target_dir: self.target_dir.clone(), error: self.error.clone() }
@@ -143,7 +143,7 @@ impl FixtureGraph {
 
     /// The crate named `name`, as a fetched dependency's cached sources.
     pub fun crate_named(name: str): FixtureCrate? {
-        return self.crates.filter(|c: FixtureCrate| c.name.as_str() == name).last()
+        return self.crates.filter(|c: &FixtureCrate| c.name.as_str() == name).last()
     }
 }
 

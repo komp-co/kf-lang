@@ -33,7 +33,7 @@ pub fun named(name: str): Info? {
 }
 
 pub fun ranked_above(floor: int32): uint64 {
-    return all().count(|info: Info| info.rank > floor)
+    return all().count(|info: &Info| info.rank > floor)
 }
 """).unwrap()
     val reglib = "reglib = { path = \"../reglib\" }\n"

@@ -1,27 +1,70 @@
-// Eager adapters over a List: each walks the list now and builds a new one.
-// The questions (`any`, `count`, `fold`, ...) are core's, on any `Iterable`.
+// Eager adapters over a List. Each lends its elements to the callable, and
+// copies only the ones it hands back.
 //
-// COST: each element handed to a callable is an owned copy, since `Call1<T>`
-// takes its argument by value; a kept element is copied again.
+// `any`, `all`, `count` and `position` answer as core's do for any `Iterable`,
+// whose cursor hands out copies; these walk the buffer instead.
 
 impl List<T> {
     /// `xs.map(|x| x % 2 == 1)` is a `List<bool>`.
-    pub fun map<F: Call1<T>>(f: F): List<F.Out> {
+    pub fun map<F: Call1<&T>>(f: F): List<F.Out> {
         var out = List.new<F.Out>()
+        while i in 0..self.size() { out.push(f.call(self.at(i))) }
+        return out
+    }
+
+    /// Copies of the elements `keep` holds for; `retain` keeps them in place.
+    pub fun filter<F: Call1<&T>>(keep: F): List<T> {
+        var out = List.new<T>()
         while i in 0..self.size() {
-            out.push(f.call(unsafe { clone_place<T>(self.data + i) }))
+            if keep.call(self.at(i)) { out.push(unsafe { clone_place<T>(self.data + i) }) }
         }
         return out
     }
 
-    /// Kept elements are owned copies.
-    pub fun filter<F: Call1<T>>(keep: F): List<T> {
-        var out = List.new<T>()
-        while i in 0..self.size() {
-            if keep.call(unsafe { clone_place<T>(self.data + i) }) {
-                out.push(unsafe { clone_place<T>(self.data + i) })
+    /// Drops the elements `keep` does not hold for, keeping the others in
+    /// order.
+    pub mutating fun retain<F: Call1<&T>>(keep: F): void {
+        val size = self.len
+        var kept: uint64 = 0
+        while i in 0..size {
+            if keep.call(self.at(i)) {
+                if kept != i { self.swap(kept, i) }
+                kept = kept + 1
             }
         }
-        return out
+        while self.len > kept { self.pop() }
+    }
+
+    /// True when `pred` holds for some element; stops at the first.
+    pub fun any<F: Call1<&T>>(pred: F): bool {
+        while i in 0..self.size() {
+            if pred.call(self.at(i)) { return true }
+        }
+        return false
+    }
+
+    /// True when `pred` holds for every element, and for none at all.
+    pub fun all<F: Call1<&T>>(pred: F): bool {
+        while i in 0..self.size() {
+            if !pred.call(self.at(i)) { return false }
+        }
+        return true
+    }
+
+    /// How many elements `pred` holds for.
+    pub fun count<F: Call1<&T>>(pred: F): uint64 {
+        var n: uint64 = 0
+        while i in 0..self.size() {
+            if pred.call(self.at(i)) { n = n + 1 }
+        }
+        return n
+    }
+
+    /// The index of the first element `pred` holds for.
+    pub fun position<F: Call1<&T>>(pred: F): uint64? {
+        while i in 0..self.size() {
+            if pred.call(self.at(i)) { return i }
+        }
+        return null
     }
 }

@@ -65,7 +65,7 @@ pub fun make_job(mode: Mode, seed: uint64, corpus: &List<Fixture>, interfaces: &
             }
             val fixture = corpus.at(*users.at(rng.below(users.size())))
             val library = fixture.deps.at(rng.below(fixture.deps.size())).clone()
-            val index = library_names().position(|name: String| name.as_str() == library.as_str()) ?: 0
+            val index = library_names().position(|name: &String| name.as_str() == library.as_str()) ?: 0
             val mutant = mutate_cut(interfaces.at(index).as_str(), pieces.at(index), &var rng)
             return Job {
                 seed: seed, fixture: fixture.name.clone(), deps: fixture.deps.clone(), mutation: mutant.name.clone(),

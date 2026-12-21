@@ -160,8 +160,9 @@ Write new code, and code you touch, the way the language reads now:
 
 Keep `append` for building a string in a loop, where `+` would copy the whole
 accumulator each time. The List adapters (`map`, `filter`, `any`, `count`,
-`fold`, `position`) are eager and hand each element to the lambda by value, so
-over owning elements they copy; prefer a borrowing loop there. `let`, `also`,
+`position`) are eager and lend each element to the lambda; only `filter`
+copies, what it keeps, and `retain` filters in place. `fold` hands each element
+over by value, so over owning elements prefer a borrowing loop. `let`, `also`,
 `apply` and `take_if` are for removing a temporary, not for decoration.
 
 ## Testing

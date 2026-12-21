@@ -1,0 +1,9 @@
+//! asan: clean
+// `retain` moves the kept elements down and frees each dropped one once.
+
+fun main(): int32 {
+    var words = List.new<String>()
+    while text in ["one", "three", "two", "four", "six"] { words.push(String.from(text)) }
+    words.retain(|word| word.byte_len() == 3)
+    return words.size() as int32 - 3
+}

@@ -386,14 +386,15 @@ answer:
 (1..10).all(|x| x > 0)             // true
 (1..10).count(|x| x % 3 == 0)      // 3
 (10..20).position(|x| x % 4 == 0)  // 2, the index of 12
-(1..10).find(|x| *x > 6)           // 7
+(1..10).find(|x| x > 6)            // 7
 (1..4).fold(10, |acc, x| acc - x)  // 4
 (1..5).contains(&4)                // true
 ```
 
-`find` hands its test a borrow and returns a copy of the element; the others
-hand each element over by value. A `List` and an array are `Iterable`, so the
-same calls work on them.
+A test is lent each element as a `&T`. An operator reads through the borrow, so
+`x % 7` needs no `*`. `find` returns a copy of the element, and `fold` hands
+each one over by value. A `List` and an array are `Iterable`, so the same calls
+work on them.
 
 `core.math_hosted` is the half that calls libm, so it needs a C library:
 
