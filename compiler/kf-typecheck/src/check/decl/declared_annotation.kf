@@ -83,7 +83,7 @@ fun TopDecl.register_annotation_use(annotation: &Annotation, owner: &MethodOwner
         return
     }
     val index = found ?: return
-    val declared = table.annotations.at(index)
+    val declared = table.annotations.at(index).clone()
     note_import_use_named(sigs, file, declared.module, declared.name)
     val arguments = annotation.arguments_in_order(&declared.params, table, self.crate, diags)
     if !arguments.ok { return }

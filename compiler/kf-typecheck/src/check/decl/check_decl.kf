@@ -493,7 +493,7 @@ fun check_top_decl(td: &var TopDecl, _table: &var DeclTable, diags: &var Diagnos
             // Same instantiation answer as the bodies.
             sig_ctx.impl_trait = trait_name.clone()
             sig_ctx.impl_trait_args = trait_args.clone()
-            check_satisfies(unsafe { *tref }, struct_name, gnames, methods, td.span, diags, sigs, &var sig_ctx)
+            check_satisfies(unsafe { *tref }, struct_name, gnames, methods, td.span, sigs, &var sig_ctx)
         }
         _ => { }
     }

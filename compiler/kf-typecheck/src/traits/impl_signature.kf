@@ -11,7 +11,7 @@ import kf_core.intern.intern
 import kf_typecheck.types.*
 
 /// Arity is checked by the caller.
-pub fun TraitMethodReq.check_impl_method_types(tname: &String, trait_ref: &TypeRef, target: str, self_ty: &Type, impl_method: &TopDecl, diags: &var Diagnostics, ctx: &var TypeCtx): void {
+pub fun TraitMethodReq.check_impl_method_types(tname: &String, trait_ref: &TypeRef, target: str, self_ty: &Type, impl_method: &TopDecl, ctx: &var TypeCtx): void {
     when (impl_method.kind) {
         Function(params, ret_ptr, _b, _p, _u, _mut, _s) => {
             if params.size() != self.params.size() { return }
@@ -20,13 +20,13 @@ pub fun TraitMethodReq.check_impl_method_types(tname: &String, trait_ref: &TypeR
                 val want = expected_trait_type(*self.params.at(i), tname, &targs, target, self_ty, ctx)
                 val got = impl_written_type(unsafe { *(params.at(i).ty) }, target, ctx)
                 if !want.impl_type_matches(&got) {
-                    emit_signature_err(diags, params.at(i).span, "parameter", &want, &got, self, tname, ctx)
+                    emit_signature_err(params.at(i).span, "parameter", &want, &got, self, tname, ctx)
                 }
             }
             val want_ret = expected_trait_type(self.ret, tname, &targs, target, self_ty, ctx)
             val got_ret = impl_written_type(unsafe { *ret_ptr }, target, ctx)
             if !want_ret.impl_type_matches(&got_ret) {
-                emit_signature_err(diags, impl_method.span, "return type", &want_ret, &got_ret, self, tname, ctx)
+                emit_signature_err(impl_method.span, "return type", &want_ret, &got_ret, self, tname, ctx)
             }
         }
         _ => { }
@@ -94,11 +94,11 @@ fun Type.impl_type_matches(got: &Type): bool {
     return type_eq(unsafe { *self }, unsafe { *got })
 }
 
-fun emit_signature_err(diags: &var Diagnostics, span: Span, what: str, want: &Type, got: &Type, req: &TraitMethodReq, tname: &String, ctx: &TypeCtx): void {
+fun emit_signature_err(span: Span, what: str, want: &Type, got: &Type, req: &TraitMethodReq, tname: &String, ctx: &var TypeCtx): void {
     val wanted = want.display_type(ctx)
     val actual = got.display_type(ctx)
     val message = "`${req.name.as_str()}` declares ${what} `${actual.as_str()}` where trait `${tname.as_str()}` requires `${wanted.as_str()}`"
-    diags.emit(Diagnostic.new(Severity.Error, Label.new(span, message)))
+    ctx.emit(Diagnostic.new(Severity.Error, Label.new(span, message)))
 }
 
 /// Generic impls carry their parameters: `impl Compare for Pair<A, B>` reads
