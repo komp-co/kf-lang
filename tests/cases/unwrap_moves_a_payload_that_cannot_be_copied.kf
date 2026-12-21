@@ -1,0 +1,26 @@
+//! run: exit 1
+//! deps: core, alloc
+// `Res` has a `drop` and no `Clone`, so `unwrap` can only move it.
+
+// Counts its drops through a pointer the test owns.
+struct Res { val drops: Ptr<int32> }
+impl Drop for Res { fun drop(): void { unsafe { *self.drops = *self.drops + 1 } } }
+
+fun counter(): Ptr<int32> {
+    val drops: Ptr<int32> = unsafe { alloc<int32>() }
+    unsafe { *drops = 0 }
+    return drops
+}
+
+fun made(drops: Ptr<int32>): Res? { return Option.Some(Res { drops: drops }) }
+
+fun use_one(drops: Ptr<int32>): void {
+    val held = made(drops)
+    val _res = held.unwrap()
+}
+
+fun main(): int32 {
+    val drops = counter()
+    use_one(drops)
+    return unsafe { *drops }
+}

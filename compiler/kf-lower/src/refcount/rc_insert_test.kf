@@ -80,7 +80,7 @@ fun binding_mode_tag(m: BindingMode): uint64 {
 
     when (s.kind) {
         LetVal(_, _, init_ptr) => {
-            val init = unsafe { *(init_ptr!!) }
+            val init = unsafe { *(init_ptr.view()!!) }
             when (init.kind) {
                 Retain(_) => assert_eq(false, true, "take<T> result should NOT be retained")
                 Call(name, _) => assert_eq(name.as_str(), "take", "Call(take) preserved")
@@ -251,7 +251,7 @@ fun binding_mode_tag(m: BindingMode): uint64 {
     s.rc_insert_stmt(&var ctx)
     when (s.kind) {
         LetVal(_, _, init_ptr) => {
-            val init = unsafe { *(init_ptr!!) }
+            val init = unsafe { *(init_ptr.view()!!) }
             when (init.kind) {
                 Retain(_) => assert_eq(false, true, "move (val x = y) must NOT retain")
                 Variable(n) => assert_eq(n.as_str(), "y", "bare Variable preserved (move)")
@@ -295,7 +295,7 @@ fun binding_mode_tag(m: BindingMode): uint64 {
     s.rc_insert_stmt(&var ctx)
     when (s.kind) {
         LetVal(_, _, init_ptr) => {
-            val init = unsafe { *(init_ptr!!) }
+            val init = unsafe { *(init_ptr.view()!!) }
             when (init.kind) {
                 Retain(_) => assert_eq(false, true, "String field read must NOT be Retain-wrapped (borrow)")
                 _ => assert_eq(true, true, "field read is a borrow (no retain)")
@@ -320,7 +320,7 @@ fun binding_mode_tag(m: BindingMode): uint64 {
     s.rc_insert_stmt(&var ctx)
     when (s.kind) {
         LetVal(_, _, init_ptr) => {
-            val init = unsafe { *(init_ptr!!) }
+            val init = unsafe { *(init_ptr.view()!!) }
             when (init.kind) {
                 Retain(_) => assert_eq(false, true, "deref-read borrow must NOT retain")
                 Deref(_) => assert_eq(true, true, "deref preserved (borrow)")

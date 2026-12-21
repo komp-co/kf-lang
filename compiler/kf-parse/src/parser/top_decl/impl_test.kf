@@ -1,6 +1,7 @@
 // Impl and extern parsing, plus when-arm, reference and deref expressions.
 // Shares helpers with top_decl_test.kf.
 
+import kf_core.ast.expression.view
 import core.assert.*
 
 import kf_core.ast.expression.Coercion
@@ -158,7 +159,7 @@ fun is_extern_kind(td: TopDecl): bool {
             val sk = s.kind
             when (sk) {
                 LetVal(_n, _ty, init_p) => {
-                    val init = unsafe { *(init_p!!) }
+                    val init = unsafe { *(init_p.view()!!) }
                     val ik = init.kind
                     when (ik) {
                         MethodCall(_rcv, mn, cargs) => {
@@ -190,7 +191,7 @@ fun is_extern_kind(td: TopDecl): bool {
             val sk = s.kind
             when (sk) {
                 LetVal(_n, _ty, init_p) => {
-                    val init = unsafe { *(init_p!!) }
+                    val init = unsafe { *(init_p.view()!!) }
                     when (init.kind) {
                         Deref(_inner) => assert_eq(true, true, "init is a Deref")
                         _ => assert_eq(false, true, "init should be Deref, not poison")
@@ -217,7 +218,7 @@ fun is_extern_kind(td: TopDecl): bool {
             val sk = s.kind
             when (sk) {
                 LetVal(_n, _ty, init_p) => {
-                    val init = unsafe { *(init_p!!) }
+                    val init = unsafe { *(init_p.view()!!) }
                     when (init.kind) {
                         FieldAccess(recv_p, fname) => {
                             assert_eq(fname.as_str(), "field", "field name")
@@ -310,7 +311,7 @@ fun is_extern_kind(td: TopDecl): bool {
             val s = *body.at(0)
             when (s.kind) {
                 LetVal(_n, _ty, init_p) => {
-                    val init = unsafe { *(init_p!!) }
+                    val init = unsafe { *(init_p.view()!!) }
                     when (init.kind) {
                         Intrinsic(intrinsic, _args) => {
                             assert_eq(intrinsic.name(), "alloc", "the intrinsic named")

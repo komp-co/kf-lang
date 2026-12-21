@@ -1,0 +1,32 @@
+//! run: exit 1
+//! deps: core, alloc
+// `?` hands the error across to another success type.
+
+// Counts its drops through a pointer the test owns.
+struct Res { val drops: Ptr<int32> }
+impl Drop for Res { fun drop(): void { unsafe { *self.drops = *self.drops + 1 } } }
+
+fun counter(): Ptr<int32> {
+    val drops: Ptr<int32> = unsafe { alloc<int32>() }
+    unsafe { *drops = 0 }
+    return drops
+}
+
+fun opened(drops: Ptr<int32>): Result<int32, Res> { return Result.Err<int32, Res>(Res { drops: drops }) }
+
+fun checked(drops: Ptr<int32>): Result<bool, Res> {
+    val result = opened(drops)
+    val size = result?
+    return Result.Ok<bool, Res>(size > 0)
+}
+
+fun fail_once(drops: Ptr<int32>): void {
+    val failed = checked(drops)
+    val _why = failed.unwrap_err()
+}
+
+fun main(): int32 {
+    val drops = counter()
+    fail_once(drops)
+    return unsafe { *drops }
+}
