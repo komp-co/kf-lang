@@ -26,7 +26,7 @@ fun mk_iter_ctx(with_next_ptr: bool): TypeCtx {
         unsafe { sp.insert(FnSignature {
             name: String.from("CountIter_next_ptr"), params: List.new<Type>(),
             ret: Type.new_void(Span.none()), generics: List.new<String>(), is_static: false,
-            is_mutating: true, owner_module: intern(""), owner_crate: CrateId.new_poison(),
+            is_mutating: true, is_consuming: false, owner_module: intern(""), owner_crate: CrateId.new_poison(),
             is_pub: true, borrows: -1, is_prelude: false, is_extern: false }) }
     }
     return new_type_ctx(Type.new_void(Span.none()), unsafe { &var *leaked_diagnostics() }, Option.None, sp)

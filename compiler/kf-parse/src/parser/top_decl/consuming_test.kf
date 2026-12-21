@@ -1,0 +1,65 @@
+import core.assert.assert_eq
+
+import kf_core.ast.declaration.TopDecl
+import kf_parse.parser.parser_for
+import testing.test
+
+/// Whether the only method of the impl block `source` is consuming.
+fun method_is_consuming(source: str): bool {
+    var p = parser_for(source)
+    return when (p.parse_top_decl().kind) {
+        ImplBlock(methods) => methods.size() == 1 && methods.at(0).is_consuming
+        _ => false
+    }
+}
+
+fun first_error(source: str): String {
+    var p = parser_for(source)
+    val _decl = p.parse_top_decl()
+    if p.diags.size() == 0 { return "" }
+    return p.diags.at(0).primary.message.clone()
+}
+
+@test fun a_method_is_marked_consuming(): void {
+    assert_eq(method_is_consuming("impl Foo { consuming fun end(): void { } }"), true, "`consuming fun`")
+}
+
+@test fun a_public_method_is_marked_consuming(): void {
+    assert_eq(method_is_consuming("impl Foo { pub consuming fun end(): void { } }"), true, "after `pub`")
+}
+
+@test fun a_plain_method_is_not_consuming(): void {
+    assert_eq(method_is_consuming("impl Foo { fun end(): void { } }"), false, "no modifier")
+}
+
+@test fun a_consuming_extension_takes_its_receiver_by_value(): void {
+    var p = parser_for("consuming fun Counter.finish(): void { }")
+    val td = p.parse_top_decl()
+    val by_value = when (td.first_param_type().kind) {
+        Named(name, _args) => name.as_str() == "Counter"
+        _ => false
+    }
+    assert_eq(by_value, true, "`self: Counter`")
+}
+
+@test fun a_static_method_cannot_be_consuming(): void {
+    val message = first_error("impl Foo { consuming static fun make(): void { } }")
+    assert_eq(message.as_str(), "a `static` method has no receiver, so it cannot be `consuming`", "no receiver")
+}
+
+@test fun a_mutating_method_cannot_be_consuming(): void {
+    val message = first_error("impl Foo { mutating consuming fun end(): void { } }")
+    val expected = "a method takes its receiver by value (`consuming`) or by `&var` (`mutating`), not both"
+    assert_eq(message.as_str(), expected, "one way to take it")
+}
+
+@test fun a_plain_function_cannot_be_consuming(): void {
+    val message = first_error("consuming fun end(): void { }")
+    val expected = "only a method or an extension function (`consuming fun Type.name()`) can be `consuming`"
+    assert_eq(message.as_str(), expected, "no receiver")
+}
+
+@test fun a_function_may_be_named_consuming(): void {
+    var p = parser_for("fun consuming(): void { }")
+    assert_eq(p.parse_top_decl().name.as_str(), "consuming", "a word only before a method")
+}

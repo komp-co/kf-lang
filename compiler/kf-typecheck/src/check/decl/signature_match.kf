@@ -235,7 +235,8 @@ fun TopDecl.own_function_type(owner: &MethodOwner, sigs: Ptr<SigTable>, diags: &
             var param_types = List.new<Type>()
             if owner.is_method() && !is_static {
                 val receiver = TypeRef.new(self.span, TypeRefKind.Named(owner.type_name, List.new<TypeRef>()))
-                param_types.push(receiver.resolve_type_ref(&var ctx).borrowed(is_mutating, self.span))
+                val owned = receiver.resolve_type_ref(&var ctx)
+                param_types.push(if self.is_consuming { owned } else { owned.borrowed(is_mutating, self.span) })
             }
             while param in &params {
                 param_types.push((*param.ty).resolve_type_ref(&var ctx))

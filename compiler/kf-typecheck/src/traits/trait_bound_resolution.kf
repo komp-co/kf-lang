@@ -309,12 +309,12 @@ pub fun trait_method_in(trait_name: str, method_name: String, args: &List<String
             }
             val mapped_ret = subst_trait_params(req.ret, trait_name, args, ctx)
             val sret = mapped_ret.subst_generic(String.from("Self"), recv_ty.clone())
-            return TraitMethodReq { name: req.name.clone(), span: req.span, arity: req.arity, has_default: req.has_default, has_method_generics: req.has_method_generics, is_static: req.is_static, params: sparams, ret: sret, is_mutating: req.is_mutating }
+            return TraitMethodReq { name: req.name.clone(), span: req.span, arity: req.arity, has_default: req.has_default, has_method_generics: req.has_method_generics, is_static: req.is_static, params: sparams, ret: sret, is_mutating: req.is_mutating, is_consuming: req.is_consuming }
         }
     }
     return not_found_req()
 }
 
 fun not_found_req(): TraitMethodReq {
-    return TraitMethodReq { name: "", span: Span.none(), arity: ARITY_NOT_FOUND(), has_default: false, has_method_generics: false, is_static: false, params: List.new<Type>(), ret: Type.new_poison(), is_mutating: false }
+    return TraitMethodReq { name: "", span: Span.none(), arity: ARITY_NOT_FOUND(), has_default: false, has_method_generics: false, is_static: false, params: List.new<Type>(), ret: Type.new_poison(), is_mutating: false, is_consuming: false }
 }

@@ -1,0 +1,44 @@
+//! asan: clean
+// A receiver moved into a consuming method is freed there, or by whoever the
+// method hands it to, whether it was a local, a temporary or a copy.
+
+struct Name { val text: String }
+
+impl Name {
+    consuming fun into_text(): String { return self.text }
+    consuming fun renamed(to: str): Name { return Name { text: self.text + String.from(to) } }
+}
+
+enum Slot<T> { Full(T) Empty }
+
+impl Slot<T> {
+    consuming fun open_or(other: T): T {
+        when (self) {
+            Full(v) => { return v }
+            Empty => { }
+        }
+        return other
+    }
+}
+
+fun first_long(names: List<Name>): String {
+    while n in &names {
+        val copy = Name { text: n.text.clone() }
+        if n.text.byte_len() > 3 {
+            val text = copy.renamed("!").into_text()
+            return text
+        }
+    }
+    return String.from("none")
+}
+
+fun main(): int32 {
+    val slot = Slot.Full<String>(String.from("a local"))
+    val local = slot.open_or(String.from("unused"))
+    val fresh = Slot.Empty<String>().open_or(String.from("fallback"))
+    var names = List.new<Name>()
+    names.push(Name { text: "abc" })
+    names.push(Name { text: "abcd" })
+    val long = first_long(names)
+    return (local.byte_len() + fresh.byte_len() + long.byte_len()) as int32 - 20
+}

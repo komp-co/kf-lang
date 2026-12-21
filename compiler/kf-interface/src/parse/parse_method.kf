@@ -1,0 +1,38 @@
+// One method record of an impl or a trait, keys in the writer's order.
+
+import kf_core.span.*
+import kf_core.ast.declaration.*
+import kf_core.ast.statement.Stmt
+import kf_core.intern.*
+import json.reader.*
+
+mutating fun JsonReader.load_method(crate: CrateId, path: str, requires_link_name: bool, hidden: bool): TopDecl {
+    if !self.begin_object() { return poison_decl() }
+    if !self.expect_key("name") { return poison_decl() }
+    val name = self.read_string()
+    if !self.expect_key("link_name") { return poison_decl() }
+    val link_name = self.read_string()
+    if requires_link_name {
+        if link_name.byte_len() == 0 { return poison_decl() }
+    }
+    if !self.expect_key("pub") { return poison_decl() }
+    val is_pub = self.read_bool()
+    if !self.expect_key("static") { return poison_decl() }
+    val is_static = self.read_bool()
+    if !self.expect_key("mutating") { return poison_decl() }
+    val is_mutating = self.read_bool()
+    if !self.expect_key("consuming") { return poison_decl() }
+    val is_consuming = self.read_bool()
+    if !self.expect_key("params") { return poison_decl() }
+    val params = self.load_params()
+    if !self.expect_key("ret") { return poison_decl() }
+    val ret = parse_type_ptr(self.read_string().as_str())
+    if !self.expect_key("borrows") { return poison_decl() }
+    // Read and ignored: recomputed from the signature by the rule that wrote it.
+    val _borrows = self.read_int64()
+    if self.object_has_next() { return poison_decl() }
+    val kind = TopDeclKind.Function(params, ret, List.new<Stmt>(), is_pub, false, is_mutating, is_static)
+    var method = TopDecl.new(Span.none(), name, kind)
+    method.is_consuming = is_consuming
+    return stamp_imported(method, crate, path, link_name, hidden)
+}

@@ -21,8 +21,8 @@ impl SigTable {
         self.note_decl_sig(td.decl, self.sigs.size())
         self.insert(FnSignature {
             name: td.name.as_string(), params: List.new<Type>(), ret: ty, generics: List.new<String>(),
-            is_static: false, is_mutating: false, owner_module: td.module_path, owner_crate: td.crate,
-            is_pub: is_pub, borrows: -1, is_prelude: false, is_extern: false
+            is_static: false, is_mutating: false, is_consuming: false, owner_module: td.module_path,
+            owner_crate: td.crate, is_pub: is_pub, borrows: -1, is_prelude: false, is_extern: false
         })
     }
 

@@ -204,6 +204,46 @@ fun bumped<T: Bump>(x: T): T {
 A lambda's `CallMut` bound is the exception: `f()` runs on a by-value `f`, as
 [Lambdas](lambdas.md) shows.
 
+## consuming methods
+
+A method declared `consuming fun` takes `self` by value. The call moves the
+receiver into the method, which owns it: what the method does not hand on is
+dropped when it returns.
+
+```kflat
+struct Ticket { val id: int32 }
+
+impl Drop for Ticket { fun drop(): void { println("dropped ${self.id}") } }
+
+enum Slot<T> { Full(T) Empty }
+
+impl Slot<T> {
+    consuming fun open(): T {
+        when (self) {
+            Full(v) => { return v }
+            Empty => { }
+        }
+        panic("an empty slot")
+    }
+}
+
+fun main(): int32 {
+    val slot = Slot.Full<Ticket>(Ticket { id: 7 })
+    val ticket = slot.open()    // `slot` is gone, `ticket` owns the payload
+    println("holding ${ticket.id}")
+    return 0                    // dropped 7, once
+}
+```
+
+The receiver follows the rules of any
+[by-value argument](memory.md). Using it again afterwards, or calling the
+method through a borrow or on a field, takes a copy, which needs `Clone`.
+
+A `consuming` method cannot also be `static` or `mutating`, and it cannot
+return a borrow of `self`, which ends with the call. An impl of a trait method
+is `consuming` exactly when the trait declares it so. The word is special only
+in front of a method, so it stays usable as a name.
+
 ## Functions as values
 
 A function's name, written where a value is expected, is a *function value*:
@@ -291,8 +331,8 @@ src/main.kf:4:13: error: generic function `id` cannot be used as a value: a func
 ### Methods as values
 
 `Type.method` names a method as a value. Its receiver becomes the first
-parameter: `&Type`, or `&var Type` for a `mutating` method. A `static` method
-has no receiver:
+parameter: `&Type`, `&var Type` for a `mutating` method, or `Type` for a
+`consuming` one. A `static` method has no receiver:
 
 ```kflat
 struct Counter {

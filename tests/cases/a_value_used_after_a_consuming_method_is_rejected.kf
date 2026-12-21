@@ -1,0 +1,15 @@
+//! build: fail
+//! deps: core, alloc
+// `res` moved into `finish`, and has a `drop` and no `Clone`.
+
+struct Res { val n: int32 }
+impl Drop for Res { fun drop(): void { } }
+impl Res {
+    consuming fun finish(): int32 { return self.n }
+}
+
+fun main(): int32 {
+    val res = Res { n: 1 }
+    val one = res.finish()
+    return one + res.n
+}

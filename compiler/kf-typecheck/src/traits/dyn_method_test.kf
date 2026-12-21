@@ -27,7 +27,7 @@ fun dyn_method_req(name: str, params: List<Type>, ret: Type, method_mutates: boo
     return TraitMethodReq {
         name: String.from(name), span: Span.none(), arity: params.size(),
         has_default: false, has_method_generics: false, is_static: false,
-        params: params, ret: ret, is_mutating: method_mutates
+        params: params, ret: ret, is_mutating: method_mutates, is_consuming: false
     }
 }
 

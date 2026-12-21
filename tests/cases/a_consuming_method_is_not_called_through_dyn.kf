@@ -1,0 +1,15 @@
+//! build: fail
+//! deps: core, alloc
+// A `&dyn` lends its value, whose size the call does not know.
+
+trait Closes { consuming fun close(): int32 }
+
+struct Res { val n: int32 }
+impl Closes for Res { consuming fun close(): int32 { return self.n } }
+
+fun close_it(c: &dyn Closes): int32 { return c.close() }
+
+fun main(): int32 {
+    val r = Res { n: 1 }
+    return close_it(&r)
+}
