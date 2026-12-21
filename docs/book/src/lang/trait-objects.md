@@ -143,7 +143,7 @@ per implementing type, so a trait qualifies only when each of its methods is
 one entry in that list, callable knowing nothing about the receiver but its
 address.
 
-Four things disqualify a trait. Each is reported against the member
+Five things disqualify a trait. Each is reported against the member
 responsible, when the trait is used as `dyn`:
 
 **An associated type.** The object type would have to name the choice, and the
@@ -163,6 +163,13 @@ src/main.kf:1:16: error: trait method `map` cannot be used through dyn because i
 
 ```console
 src/main.kf:1:17: error: static trait method `make` has no dynamic receiver
+```
+
+**A `consuming` method.** The object lends its value, so there is none to hand
+over.
+
+```console
+src/main.kf:1:29: error: trait method `close` cannot be used through dyn because it is `consuming`: a `&dyn` lends its value
 ```
 
 **`Self` anywhere but the receiver.** A method returning `Self` promises the

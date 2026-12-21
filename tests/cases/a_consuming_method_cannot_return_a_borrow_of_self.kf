@@ -1,0 +1,11 @@
+//! build: fail
+//! deps: core, alloc
+// `self` ends with the call, so the borrow would outlive it.
+
+struct Name { val text: String }
+
+impl Name {
+    consuming fun text_of(): &String { return &self.text }
+}
+
+fun main(): int32 { return Name { text: "abc" }.text_of().byte_len() as int32 }

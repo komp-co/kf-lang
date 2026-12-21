@@ -2,8 +2,6 @@
 // declaration, then resolves and checks each use in this crate for
 // `annotated`.
 
-import alloc.list.*
-
 import kf_core.span.Span
 import kf_core.ast.Module
 import kf_core.ast.types.Type
@@ -29,8 +27,7 @@ pub fun Module.register_declared_annotations(sigs: Ptr<SigTable>, diags: &var Di
         when (td.kind) {
             AnnotationDecl(own_params, own_target, is_pub) => {
                 val own = td.crate.raw == self.crate.raw
-                val name = td.name.as_str()
-                val reserved = AnnotationInfo.is_known(name) && !AnnotationInfo.may_be_declared(name)
+                val reserved = AnnotationInfo.is_known(td.name.as_str())
                 if reserved {
                     if own {
                         val message = "`@${td.name.as_str()}` is a built-in annotation and cannot be declared"
@@ -64,7 +61,7 @@ pub fun Module.register_declared_annotations(sigs: Ptr<SigTable>, diags: &var Di
         while annotation in &td.annotations {
             val kind = annotation.name.as_str()
             if kind.equals("") { continue }
-            if table.is_built_in_use(kind, td.span.file_id, self.crate, td.module_path) { continue }
+            if AnnotationInfo.is_known(kind) { continue }
             td.register_annotation_use(annotation, &top_level_owner(), sigs, diags, table, &var found)
         }
         td.register_member_annotations(sigs, diags, table, &var found)
@@ -90,6 +87,7 @@ fun TopDecl.register_annotation_use(annotation: &Annotation, owner: &MethodOwner
     note_import_use_named(sigs, file, declared.module, declared.name)
     val arguments = annotation.arguments_in_order(&declared.params, table, self.crate, diags)
     if !arguments.ok { return }
+    annotation.check_names_visible(&declared.params, table, sigs, self.crate, file, self.scope_module(), diags)
     var bound = List.new<Type>()
     if !self.fits_target(kind, &declared, owner, table, sigs, pass_diags, &var bound, diags) { return }
     val symbol = self.value_symbol(owner)

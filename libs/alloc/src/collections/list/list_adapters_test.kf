@@ -1,0 +1,28 @@
+import core.assert.assert_eq
+import testing.test
+
+/// `retain` over 1..6, written as its digits.
+fun retained(size: int32, divisor: int32): String {
+    var xs = List.new<int32>()
+    while n in 1..size + 1 { xs.push(n) }
+    xs.retain(|n| n % divisor == 0)
+    var out = String.from("")
+    while n in &xs { out.append("${n}") }
+    return out
+}
+
+@test fun retain_keeps_the_order(): void {
+    assert_eq(retained(6, 2).as_str(), "246", "the even ones")
+}
+
+@test fun retain_may_keep_everything(): void {
+    assert_eq(retained(3, 1).as_str(), "123", "all divide by 1")
+}
+
+@test fun retain_may_keep_nothing(): void {
+    assert_eq(retained(3, 9).as_str(), "", "none divides by 9")
+}
+
+@test fun retain_on_an_empty_list_does_nothing(): void {
+    assert_eq(retained(0, 1).as_str(), "", "nothing to ask about")
+}

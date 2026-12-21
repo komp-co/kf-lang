@@ -1,0 +1,46 @@
+// A consuming method stays one across the crate boundary.
+
+import core.assert.assert_eq
+
+import kf_core.ast.Module
+import kf_core.ast.declaration.*
+import kf_interface.emit.interface_test_module
+import kf_interface.emit.emit_interface
+import testing.test
+
+/// The first method of the first trait impl.
+fun Module.first_impl_method(): TopDecl? {
+    while td in &self.decls {
+        when (td.kind) {
+            TraitImpl(_trait_ref, methods) => return Option.Some(methods.at(0).clone())
+            _ => { }
+        }
+    }
+    return null
+}
+
+mutating fun Module.mark_impl_method_consuming(): void {
+    while i in 0..self.decls.size() {
+        when (self.decls.at_mut(i).kind) {
+            TraitImpl(_trait_ref, methods) => { methods.at_mut(0).is_consuming = true }
+            _ => { }
+        }
+    }
+}
+
+@test
+fun interface_round_trip_restores_a_consuming_method(): void {
+    var m = interface_test_module()
+    m.mark_impl_method_consuming()
+    val loaded = parse_interface(m.emit_interface(String.from("sample"), &List.new<String>()).as_str())
+    val method = loaded.modules.at(0).first_impl_method()
+    assert_eq(method?.is_consuming, true, "a consumer hands the receiver over by value")
+}
+
+@test
+fun interface_round_trip_invents_no_consuming_method(): void {
+    val m = interface_test_module()
+    val loaded = parse_interface(m.emit_interface(String.from("sample"), &List.new<String>()).as_str())
+    val method = loaded.modules.at(0).first_impl_method()
+    assert_eq(method?.is_consuming, false, "an ordinary method borrows its receiver")
+}

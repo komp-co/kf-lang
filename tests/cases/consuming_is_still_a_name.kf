@@ -1,0 +1,12 @@
+//! run: exit 3
+//! deps: core, alloc
+// A word only before `fun`.
+
+struct Meal { val consuming: int32 }
+
+fun consuming(n: int32): int32 { return n }
+
+fun main(): int32 {
+    val consuming = Meal { consuming: 1 }
+    return consuming(consuming.consuming) + 2
+}

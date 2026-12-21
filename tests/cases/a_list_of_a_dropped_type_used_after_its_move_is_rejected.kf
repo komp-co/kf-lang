@@ -1,0 +1,17 @@
+//! build: fail
+//! deps: core, alloc
+// Copying the list copies its elements, and each `drop` would run twice.
+import core.display.println
+
+struct Res { val n: int32 }
+impl Drop for Res { fun drop(): void { println("${self.n}") } }
+fun eat(r: Res): int32 { return r.n }
+
+fun count(rs: List<Res>): uint64 { return rs.size() }
+
+fun main(): int32 {
+    var rs = List.new<Res>()
+    rs.push(Res { n: 1 })
+    val counted = count(rs)
+    return (counted + rs.size()) as int32
+}

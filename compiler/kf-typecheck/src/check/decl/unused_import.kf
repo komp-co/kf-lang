@@ -3,8 +3,6 @@
 // to. An import is used when the file writes a name its module declares,
 // whether or not the checker could resolve that name without it.
 
-import alloc.list.*
-
 import kf_core.span.*
 import kf_core.ast.*
 import kf_core.diagnostic.*
@@ -54,11 +52,12 @@ pub fun Module.reexport_closure(targets: &List<Sym>, target: Sym): List<Sym> {
     reached.push(target)
     var next = 0
     while next < reached.size() {
-        val owner = reached.get(next).as_str()
+        val owner = reached.get(next)
         while k in 0..self.imports.size() {
             val imp = self.imports.at(k)
             val next_target = targets.get(k)
-            if imp.is_pub && imp.owner.as_str() == owner && next_target.id != 0 && !sym_in(&reached, next_target) {
+            val exports = imp.is_pub && imp.owner.as_str() == owner.as_str()
+            if exports && next_target.id != 0 && !sym_in(&reached, next_target) {
                 reached.push(targets.get(k))
             }
         }

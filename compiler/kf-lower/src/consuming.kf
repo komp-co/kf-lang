@@ -1,0 +1,215 @@
+// A consuming method takes `self` by value, so it is lowered to a static one
+// whose first parameter is the receiver, and each call of it to a static call
+// that passes the receiver first. From there a receiver is moved, copied and
+// dropped as any by-value argument is.
+//
+// CONSTRAINT: after the block and `when` desugars and alpha_rename, before
+// move_check: later passes treat the name `self` as a pointer.
+
+import kf_core.ast.Module
+import kf_core.ast.types.*
+import kf_core.ast.expression.*
+import kf_core.ast.declaration.*
+import kf_core.ast.statement.Stmt
+import kf_core.ast.subst.mangle_tyref
+import kf_core.intern.*
+import kf_core.span.Span
+
+/// The receiver parameter's name, which no source can write.
+fun receiver_name(): Sym { return intern("__receiver") }
+
+struct Consuming {
+    /// The type each consuming method's symbol belongs to.
+    var owners: HashMap<String, String>
+    /// The value type of each declared struct and enum.
+    var types: HashMap<String, Type>
+    /// What `self` is in the body being walked, when it is a value.
+    var receiver: Type?
+}
+
+pub mutating fun Module.lower_consuming_module(): void {
+    var ctx = Consuming {
+        owners: HashMap.new<String, String>(), types: HashMap.new<String, Type>(), receiver: null
+    }
+    while td in &self.decls { ctx.note_type(td) }
+    while td in &self.decls { ctx.note_methods(td) }
+    while i in 0..self.decls.size() { ctx.lower_decl(self.decls.at_mut(i), "") }
+}
+
+impl Consuming {
+    mutating fun note_type(td: &TopDecl): void {
+        val name = td.name.as_string()
+        val kind = when (td.kind) {
+            Struct(_fields, _pub) => TypeKind.Struct(td.name)
+            EnumDecl(_variants, _pub) => TypeKind.EnumTy(td.name)
+            _ => return
+        }
+        self.types.insert(name, Type { kind: kind, provenance: Provenance.Inferred(td.span) })
+    }
+
+    // A type declared nowhere is a primitive, whose methods read `self`
+    // through a pointer either way.
+    mutating fun note_methods(td: &TopDecl): void {
+        when (td.kind) {
+            ImplBlock(methods) => {
+                val owner = td.name.as_string()
+                if !self.types.contains(&owner) { return }
+                while m in &methods {
+                    if !m.is_consuming { continue }
+                    self.owners.insert("${owner.as_str()}_${m.name.as_str()}", owner.clone())
+                    if m.link_name.as_str() != "" { self.owners.insert(m.link_name.as_string(), owner.clone()) }
+                }
+            }
+            _ => { }
+        }
+    }
+
+    mutating fun lower_decl(td: &var TopDecl, owner: str): void {
+        when (td.kind) {
+            ImplBlock(methods) => {
+                while i in 0..methods.size() { self.lower_decl(methods.at_mut(i), td.name.as_str()) }
+            }
+            Function(params, ret, body, is_pub, is_unsafe, is_mutating, is_static) => {
+                self.receiver = null
+                if td.is_consuming && self.types.contains(&String.from(owner)) {
+                    self.receiver = self.types.get(&String.from(owner))?.clone()
+                    val receiver = Param.new(td.span, receiver_name().as_string(), Box.new(owner.owner_ref(td.span)))
+                    params.insert(0, receiver)
+                    td.is_consuming = false
+                    td.kind = TopDeclKind.Function(take<List<Param>>(params), take<Box<TypeRef>>(ret),
+                        take<List<Stmt>>(body), is_pub, is_unsafe, is_mutating, true)
+                } else if params.size() > 0 && params.at(0).name.as_str() == "self" {
+                    self.name_extension_receiver(params.at_mut(0))
+                }
+                when (td.kind) {
+                    Function(_p, _r, lowered, _pub, _u, _m, _s) => self.lower_stmts(&var lowered)
+                    _ => { }
+                }
+            }
+            _ => { }
+        }
+    }
+
+    /// An extension's by-value `self` is already a parameter; only its name
+    /// is in the way.
+    mutating fun name_extension_receiver(param: &var Param): void {
+        self.receiver = self.types.get(&param.ty.mangle_tyref().display())?.clone()
+        if self.receiver == null { return }
+        *param = Param.new(param.span, receiver_name().as_string(), Box.new((*param.ty).clone()))
+    }
+
+    mutating fun lower_stmts(stmts: &var List<Stmt>): void {
+        while i in 0..stmts.size() { self.lower_stmt(stmts.at_mut(i)) }
+    }
+
+    mutating fun lower_stmt(s: &var Stmt): void {
+        when (s.kind) {
+            LetVal(_n, _t, init) => self.lower_optional(&var init)
+            LetVar(_n, _t, init) => self.lower_optional(&var init)
+            Assign(_n, value) => self.lower_expr(&var *value)
+            AssignTo(place, value) => {
+                self.lower_expr(&var *place)
+                self.lower_expr(&var *value)
+            }
+            Return(value) => self.lower_optional(&var value)
+            If(cond, then_body, else_body) => {
+                self.lower_expr(&var *cond)
+                self.lower_stmts(&var then_body)
+                self.lower_stmts(&var else_body)
+            }
+            While(cond, body) => {
+                self.lower_expr(&var *cond)
+                self.lower_stmts(&var body)
+            }
+            ForEach(_binder, subject, body) => {
+                self.lower_expr(&var *subject)
+                self.lower_stmts(&var body)
+            }
+            When(subject, arms) => {
+                self.lower_expr(&var *subject)
+                while i in 0..arms.size() {
+                    val arm = arms.at_mut(i)
+                    self.lower_optional(&var arm.guard)
+                    self.lower_stmts(&var arm.body)
+                }
+            }
+            Expression(value) => self.lower_expr(&var *value)
+            _ => { }
+        }
+    }
+
+    mutating fun lower_optional(e: &var Box<Expr>?): void {
+        when (*e) {
+            Some(present) => self.lower_expr(&var *present)
+            None => { }
+        }
+    }
+
+    mutating fun lower_args(args: &var List<Expr>): void {
+        while i in 0..args.size() { self.lower_expr(args.at_mut(i)) }
+    }
+
+    mutating fun lower_expr(e: &var Expr): void {
+        when (e.kind) {
+            Variable(name) => {
+                val receiver = self.receiver?.clone() ?: return
+                if name.as_str() != "self" { return }
+                e.kind = ExprKind.Variable(receiver_name())
+                e.ty = receiver
+            }
+            Binary(left, _op, right) => {
+                self.lower_expr(&var *left)
+                self.lower_expr(&var *right)
+            }
+            Unary(_op, inner) => self.lower_expr(&var *inner)
+            Deref(inner) => self.lower_expr(&var *inner)
+            Call(_n, args) => self.lower_args(&var args)
+            Intrinsic(_which, args) => self.lower_args(&var args)
+            CallValue(callee, args) => {
+                self.lower_expr(&var *callee)
+                self.lower_args(&var args)
+            }
+            MethodCall(receiver, method, args) => {
+                self.lower_expr(&var *receiver)
+                self.lower_args(&var args)
+                if e.is_static_call || e.is_variant_ctor || e.is_dynamic_call { return }
+                val owner = self.owners.get(&e.mangled_callee.as_string())?.clone() ?: return
+                var passed = [receiver.read_as_value()]
+                while arg in &args { passed.push(arg.clone()) }
+                val named = Expr.new(e.span, ExprKind.Variable(intern(owner)))
+                e.kind = ExprKind.MethodCall(Box.new(named), method, passed)
+                e.is_static_call = true
+            }
+            FieldAccess(object, _f) => self.lower_expr(&var *object)
+            IfExpr(cond, then_value, else_value) => {
+                self.lower_expr(&var *cond)
+                self.lower_expr(&var *then_value)
+                self.lower_expr(&var *else_value)
+            }
+            StructLit(_n, fields) => {
+                while i in 0..fields.size() { self.lower_expr(&var *fields.at_mut(i).value) }
+            }
+            Cast(inner, _t) => self.lower_expr(&var *inner)
+            DynCoerce(inner, _vtable) => self.lower_expr(&var *inner)
+            _ => { }
+        }
+    }
+}
+
+fun str.owner_ref(span: Span): TypeRef {
+    return TypeRef.new(span, TypeRefKind.Named(intern(self), List.new<TypeRef>()))
+}
+
+/// The value behind the receiver, through every borrow and box: reading it is
+/// a move out of a borrow, which the move check copies or refuses.
+fun Expr.read_as_value(): Expr {
+    val pointee = when (self.ty.kind) {
+        RefTo(_mutable, inner) => inner
+        PtrTo(inner) => inner
+        BoxOf(inner) => inner
+        _ => return self.clone()
+    }
+    var read = Expr.new(self.span, ExprKind.Deref(Box.new(self.clone())))
+    read.ty = unsafe { (*pointee).clone() }
+    return read.read_as_value()
+}

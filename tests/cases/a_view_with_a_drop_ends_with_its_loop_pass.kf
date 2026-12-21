@@ -1,0 +1,27 @@
+//! run: exit 0
+//! deps: core
+// Each pass drops its frame before the next one begins.
+
+struct Window { var frames: int32 }
+
+view struct Frame { val window: &var Window }
+
+impl Drop for Frame { fun drop(): void { self.window.frames = self.window.frames + 1 } }
+
+impl Frame {
+    fun number(): int32 { return self.window.frames }
+    consuming fun end(): void { }
+}
+
+impl Window {
+    mutating fun begin(): Frame { return Frame { window: self } }
+}
+
+fun main(): int32 {
+    var window = Window { frames: 0 }
+    while window.frames < 3 {
+        val frame = window.begin()
+        val _number = frame.number()
+    }
+    return window.frames - 3
+}

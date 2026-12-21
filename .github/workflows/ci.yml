@@ -4,8 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
-  # The full run on main is the safety net for two PRs that pass separately
-  # and break together.
+  # The full run on development is the safety net for two PRs that pass
+  # separately and break together. A night with no code merged since the last
+  # one runs nothing.
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
@@ -23,6 +24,9 @@ on:
 jobs:
   classify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       kind: ${{ steps.kind.outputs.kind }}
     steps:
@@ -34,12 +38,22 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           kind=code
           if [ "$EVENT" = "pull_request" ]; then
             git fetch -q --no-tags --depth=200 origin "$BASE_REF:refs/remotes/origin/base"
             base=$(git merge-base origin/base HEAD 2>/dev/null || true)
             if [ -n "$base" ]; then kind=$(sh scripts/ci-classify.sh "$base" HEAD); fi
+          fi
+          if [ "$EVENT" = "schedule" ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&status=completed&per_page=20" \
+              --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // ""' || true)
+            if [ "$last" = "$GITHUB_SHA" ]; then
+              kind=docs
+            elif [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null; then
+              kind=$(sh scripts/ci-classify.sh "$last" HEAD)
+            fi
           fi
           echo "change kind: $kind"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
@@ -103,7 +117,7 @@ jobs:
           CRATES="compiler/kf-core compiler/kf-parse compiler/kf-assemble
                   compiler/kf-resolve compiler/kf-typecheck compiler/kf-mono
                   compiler/kf-lower compiler/kf-codegen compiler/kf-interface
-                  compiler/kf-lints compiler/kf-driver compiler/kf-query
+                  compiler/kf-lints compiler/kf-driver compiler/kf-query compiler/kf-lint compiler/kf-editor
                   libs/core-tests libs/testing libs/alloc libs/std tools/kf-fuzz tools/kf-reduce" sh scripts/check.sh --sweep
 
   # Its own job, beside the sweep, so it adds no time to the run or to

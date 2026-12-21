@@ -1,0 +1,18 @@
+//! run: exit 3
+//! deps: core, alloc
+// The struct keeps its field, so the call takes a copy of it.
+
+@derive(Clone)
+struct Name { val text: String }
+
+impl Name {
+    consuming fun into_text(): String { return self.text }
+}
+
+struct Person { val name: Name }
+
+fun main(): int32 {
+    val p = Person { name: Name { text: "abc" } }
+    val text = p.name.into_text()
+    return (text.byte_len() + p.name.text.byte_len()) as int32 - 3
+}

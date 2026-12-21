@@ -1,7 +1,6 @@
 import core.assert.assert_eq
 import core.assert.assert
 import core.assert.fail
-import alloc.list.*
 
 import kf_core.span.Span
 import kf_core.ast.types.*
@@ -35,7 +34,7 @@ pub fun mk_stmt_ctx(): TypeCtx {
     unsafe { *sig_ptr = sigs }
     unsafe { (*sig_ptr).insert_struct(StructLayout { name: String.from("String"), fields: List.new<StructFieldInfo>(), is_refcounted: false, owner_crate: CrateId.new_poison() }) }
     unsafe { (*sig_ptr).lang_string = intern("String") }
-    unsafe { (*sig_ptr).insert(FnSignature { name: String.from("String_from"), params: str_type_list(), ret: intern("String").lang_struct_ty(Span.none()), generics: List.new<String>(), is_static: true, is_mutating: false, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: -1, is_prelude: false, is_extern: false }) }
+    unsafe { (*sig_ptr).insert(FnSignature { name: String.from("String_from"), params: str_type_list(), ret: intern("String").lang_struct_ty(Span.none()), generics: List.new<String>(), is_static: true, is_mutating: false, is_consuming: false, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: -1, is_prelude: false, is_extern: false }) }
     return new_type_ctx(
         Type.new_void(Span.none()), unsafe { &var *leaked_diagnostics() }, Option.Some(tab_ptr), sig_ptr
     )
@@ -386,7 +385,7 @@ fun TypeCtx.diag_count_of(): uint64 {
     val sp = ctx.sigs
     var params = List.new<Type>()
     params.push(Type { kind: TypeKind.Struct(intern("Foo")), provenance: Provenance.Declared(Span.none()) })
-    unsafe { sp.insert(FnSignature { name: String.from("Foo_bump"), params: params, ret: Type.new_void(Span.none()), generics: List.new<String>(), is_static: false, is_mutating: true, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false }) }
+    unsafe { sp.insert(FnSignature { name: String.from("Foo_bump"), params: params, ret: Type.new_void(Span.none()), generics: List.new<String>(), is_static: false, is_mutating: true, is_consuming: false, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false }) }
     ctx.declare_val(String.from("f"), Type { kind: TypeKind.Struct(intern("Foo")), provenance: Provenance.Declared(Span.none()) })
     val recv: Ptr<Expr> = unsafe { alloc<Expr>() }
     unsafe { *recv = Expr.new(Span.none(), ExprKind.Variable(intern("f"))) }
@@ -398,7 +397,7 @@ fun TypeCtx.diag_count_of(): uint64 {
     val sp2 = ctx2.sigs
     var params2 = List.new<Type>()
     params2.push(Type { kind: TypeKind.Struct(intern("Foo")), provenance: Provenance.Declared(Span.none()) })
-    unsafe { sp2.insert(FnSignature { name: String.from("Foo_bump"), params: params2, ret: Type.new_void(Span.none()), generics: List.new<String>(), is_static: false, is_mutating: true, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false }) }
+    unsafe { sp2.insert(FnSignature { name: String.from("Foo_bump"), params: params2, ret: Type.new_void(Span.none()), generics: List.new<String>(), is_static: false, is_mutating: true, is_consuming: false, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false }) }
     val inner: Ptr<Type> = unsafe { alloc<Type>() }
     unsafe { *inner = Type { kind: TypeKind.Struct(intern("Foo")), provenance: Provenance.Declared(Span.none()) } }
     ctx2.declare_val(String.from("f"), Type { kind: TypeKind.RefTo(true, inner), provenance: Provenance.Declared(Span.none()) })

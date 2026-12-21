@@ -1,0 +1,24 @@
+//! run: exit 1
+//! deps: core, alloc
+// `finish` owns `self`, which ends with it and not at the end of `main`.
+
+// Counts its drops through a pointer the test owns.
+struct Res { val drops: Ptr<int32> }
+impl Drop for Res { fun drop(): void { unsafe { *self.drops = *self.drops + 1 } } }
+
+fun counter(): Ptr<int32> {
+    val drops: Ptr<int32> = unsafe { alloc<int32>() }
+    unsafe { *drops = 0 }
+    return drops
+}
+
+impl Res {
+    consuming fun finish(): int32 { return 5 }
+}
+
+fun main(): int32 {
+    val drops = counter()
+    val res = Res { drops: drops }
+    val five = res.finish()
+    return unsafe { *drops } + five - 5
+}

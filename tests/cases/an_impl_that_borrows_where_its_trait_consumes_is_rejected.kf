@@ -1,0 +1,10 @@
+//! build: fail
+//! deps: core, alloc
+// A caller through the bound hands the value over.
+
+trait Closes { consuming fun close(): int32 }
+
+struct Res { val n: int32 }
+impl Closes for Res { fun close(): int32 { return self.n } }
+
+fun main(): int32 { return 0 }

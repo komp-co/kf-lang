@@ -1,0 +1,22 @@
+//! run: exit 1
+//! deps: core, alloc
+// The receiver is a by-value first parameter.
+
+// Counts its drops through a pointer the test owns.
+struct Res { val drops: Ptr<int32> }
+impl Drop for Res { fun drop(): void { unsafe { *self.drops = *self.drops + 1 } } }
+
+fun counter(): Ptr<int32> {
+    val drops: Ptr<int32> = unsafe { alloc<int32>() }
+    unsafe { *drops = 0 }
+    return drops
+}
+
+consuming fun Res.finish(): int32 { return 0 }
+
+fun main(): int32 {
+    val drops = counter()
+    val res = Res { drops: drops }
+    val zero = res.finish()
+    return unsafe { *drops } + zero
+}

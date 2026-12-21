@@ -1,0 +1,9 @@
+//! build: fail
+//! deps: core
+// `Pair` has two parameters, and one type argument does not say what `B` is.
+enum Pair<A, B> { Left(A) Right(B) }
+
+fun main(): int32 {
+    val p = Pair.Left<int32>(1)
+    return 0
+}

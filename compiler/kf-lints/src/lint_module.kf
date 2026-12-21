@@ -1,8 +1,6 @@
 // The lints that read the source as written: every declaration of the crate
 // being checked, and every file it comes from.
 
-import alloc.list.*
-
 import kf_core.span.*
 import kf_core.ast.Module
 import kf_core.ast.declaration.TopDecl
@@ -26,6 +24,7 @@ pub fun lint_module(m: &Module, smap: &SourceMap, options: &LintOptions): List<D
         check_unsafe_blocks(file, source.path, source.content, options, &var walk.found)
     }
     report_gone_rows(&files.baseline_keys(options), options, &var walk.found)
+    check_duplicate_imports(m, &files, &var walk.found)
     return walk.found
 }
 

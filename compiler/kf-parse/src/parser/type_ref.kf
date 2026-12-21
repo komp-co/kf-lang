@@ -33,12 +33,13 @@ impl Parser {
     /// A type as written.
     pub mutating fun parse_type_ref(): TypeRef {
         val t = self.peek()
-        var parsed = TypeRef.new_poison(t.span)
+        val span = t.span
+        var parsed = TypeRef.new_poison(span)
         when (t.kind) {
             Identifier(name) => {
                 unsafe { self.advance() }
                 val args = self.parse_type_arguments()
-                var tr = TypeRef.new(t.span, TypeRefKind.Named(intern(name.as_str()), args))
+                var tr = TypeRef.new(span, TypeRefKind.Named(intern(name.as_str()), args))
                 // `C.Iter`, `Self.Item`: a `.` in type position is a
                 // projection. Chains fold left.
                 while is_op(self.peek(), Operator.Dot) {
@@ -54,10 +55,10 @@ impl Parser {
                         unsafe { self.advance() }
                         val owner_ptr: Ptr<TypeRef> = unsafe { alloc<TypeRef>() }
                         unsafe { *owner_ptr = tr }
-                        tr = TypeRef.new(t.span, TypeRefKind.Projection(owner_ptr, intern(mname)))
+                        tr = TypeRef.new(span, TypeRefKind.Projection(owner_ptr, intern(mname)))
                     } else {
                         self.parse_err(member.span, String.from("expected an associated type name after `.` in a type"))
-                        tr = TypeRef.new_poison(t.span)
+                        tr = TypeRef.new_poison(span)
                     }
                 }
                 parsed = tr
@@ -70,16 +71,16 @@ impl Parser {
                         Identifier(name) => {
                             unsafe { self.advance() }
                             val args = self.parse_type_arguments()
-                            parsed = TypeRef.new(t.span, TypeRefKind.DynTrait(intern(name.as_str()), args))
+                            parsed = TypeRef.new(span, TypeRefKind.DynTrait(intern(name.as_str()), args))
                         }
                         _ => {
                             self.parse_err(principal.span, String.from("expected a trait name after `dyn`"))
-                            parsed = TypeRef.new_poison(t.span)
+                            parsed = TypeRef.new_poison(span)
                         }
                     }
                 } else {
-                    self.parse_err(t.span, "expected a type here, found keyword `${kw_str(k)}`")
-                    parsed = TypeRef.new_poison(t.span)
+                    self.parse_err(span, "expected a type here, found keyword `${kw_str(k)}`")
+                    parsed = TypeRef.new_poison(span)
                 }
             }
             Op(op) => {
@@ -93,45 +94,45 @@ impl Parser {
                             mutable = true
                         }
                         val inner: Box<TypeRef> = self.parse_type_ref_ptr()
-                        parsed = borrow_type_ref(t.span, mutable, inner)
+                        parsed = borrow_type_ref(span, mutable, inner)
                     }
                     LParen => parsed = self.parse_function_type_ref()
                     _ => {
-                        self.parse_err(t.span, "expected a type here, found `${op_str(op)}`")
-                        parsed = TypeRef.new_poison(t.span)
+                        self.parse_err(span, "expected a type here, found `${op_str(op)}`")
+                        parsed = TypeRef.new_poison(span)
                     }
                 }
             }
             IntLiteral(_) => {
-                self.parse_err(t.span, String.from("expected a type here, found an integer literal"))
-                parsed = TypeRef.new_poison(t.span)
+                self.parse_err(span, String.from("expected a type here, found an integer literal"))
+                parsed = TypeRef.new_poison(span)
             }
             StringLiteral(_) => {
-                self.parse_err(t.span, String.from("expected a type here, found a string literal"))
-                parsed = TypeRef.new_poison(t.span)
+                self.parse_err(span, String.from("expected a type here, found a string literal"))
+                parsed = TypeRef.new_poison(span)
             }
             FloatLiteral(_) => {
-                self.parse_err(t.span, String.from("expected a type here, found a float literal"))
-                parsed = TypeRef.new_poison(t.span)
+                self.parse_err(span, String.from("expected a type here, found a float literal"))
+                parsed = TypeRef.new_poison(span)
             }
             CharLiteral(_) => {
-                self.parse_err(t.span, String.from("expected a type here, found a char literal"))
-                parsed = TypeRef.new_poison(t.span)
+                self.parse_err(span, String.from("expected a type here, found a char literal"))
+                parsed = TypeRef.new_poison(span)
             }
             Newline => {
-                self.parse_err(t.span, String.from("expected a type here, found end of line"))
-                parsed = TypeRef.new_poison(t.span)
+                self.parse_err(span, String.from("expected a type here, found end of line"))
+                parsed = TypeRef.new_poison(span)
             }
             Eof => {
-                self.parse_err(t.span, String.from("expected a type here, found end of file"))
-                parsed = TypeRef.new_poison(t.span)
+                self.parse_err(span, String.from("expected a type here, found end of file"))
+                parsed = TypeRef.new_poison(span)
             }
             LexError(_) => {
                 // Already reported by report_lex_errors.
-                parsed = TypeRef.new_poison(t.span)
+                parsed = TypeRef.new_poison(span)
             }
         }
-        val type_span = t.span
+        val type_span = span
         parsed = self.parse_array_suffixes(parsed)
         // `T?` is `Option<T>`, an ordinary generic enum.
         if is_op(self.peek(), Operator.Question) {

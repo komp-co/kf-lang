@@ -1,5 +1,3 @@
-import alloc.list.*
-
 import kf_core.ast.types.*
 import kf_core.ast.declaration.TopDecl
 import kf_core.diagnostic.*
@@ -150,7 +148,7 @@ pub fun register_trait_decl(td: &var TopDecl, sig_ptr: Ptr<SigTable>, diags: &va
                         val r_tr: TypeRef = unsafe { *ret_ptr }
                         val rty = (assoc_names_as_projections(r_tr, &assoc_names)).resolve_type_ref(&var ctx_t)
                         rty.validate_dyn_placement(r_tr.span, &var ctx_t)
-                        reqs.push(TraitMethodReq { name: mm.name.as_string(), span: mm.span, arity: params.size(), has_default: body.size() > 0, has_method_generics: mm.generics.size() > 0, is_static: is_static, params: ptys, ret: rty, is_mutating: is_mut })
+                        reqs.push(TraitMethodReq { name: mm.name.as_string(), span: mm.span, arity: params.size(), has_default: body.size() > 0, has_method_generics: mm.generics.size() > 0, is_static: is_static, params: ptys, ret: rty, is_mutating: is_mut, is_consuming: mm.is_consuming })
                         while _ in &method_generics {
                             ctx_t.generics.pop()
                         }

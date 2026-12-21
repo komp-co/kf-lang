@@ -1,0 +1,15 @@
+//! build: fail
+//! deps: core, alloc
+// The next iteration still needs `r`, so each move would be a copy.
+import core.display.println
+
+struct Res { val n: int32 }
+impl Drop for Res { fun drop(): void { println("${self.n}") } }
+fun eat(r: Res): int32 { return r.n }
+
+fun main(): int32 {
+    val r = Res { n: 1 }
+    var total = 0
+    while _i in 0..2 { total = total + eat(r) }
+    return total
+}

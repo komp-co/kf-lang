@@ -1,5 +1,3 @@
-import alloc.list.*
-
 import kf_core.span.*
 import kf_core.ast.expression.*
 import kf_core.ast.statement.Stmt
@@ -66,47 +64,48 @@ fun copy_stmt_list(stmts: &List<Stmt>): List<Stmt> {
 impl Parser {
     mutating fun parse_primary(): Expr {
         val t = self.peek()
+        val span = t.span
         when (t.kind) {
             IntLiteral(n) => {
                 unsafe { self.advance() }
                 // Postfix runs so `0 as Ptr<T>` parses its `as`.
-                return self.parse_postfix(Expr.new(t.span, ExprKind.LitInt(n)))
+                return self.parse_postfix(Expr.new(span, ExprKind.LitInt(n)))
             }
             StringLiteral(s) => {
                 unsafe { self.advance() }
-                return self.parse_postfix(Expr.new(t.span, ExprKind.LitStr(s.clone())))
+                return self.parse_postfix(Expr.new(span, ExprKind.LitStr(s.clone())))
             }
             FloatLiteral(text) => {
                 unsafe { self.advance() }
-                return self.parse_postfix(Expr.new(t.span, ExprKind.LitFloat(text.clone())))
+                return self.parse_postfix(Expr.new(span, ExprKind.LitFloat(text.clone())))
             }
             CharLiteral(scalar) => {
                 unsafe { self.advance() }
-                return self.parse_postfix(Expr.new(t.span, ExprKind.LitChar(scalar)))
+                return self.parse_postfix(Expr.new(span, ExprKind.LitChar(scalar)))
             }
             KeywordTok(kw) => {
-                return self.parse_keyword_primary(kw, t.span)
+                return self.parse_keyword_primary(kw, span)
             }
             Identifier(name) => {
                 unsafe { self.advance() }
-                return self.parse_after_identifier(name, t.span)
+                return self.parse_after_identifier(name, span)
             }
             Op(o) => {
-                return self.parse_op_primary(o, t.span)
+                return self.parse_op_primary(o, span)
             }
             Newline => {
-                self.expr_expected_err(t.span, String.from("end of line"))
+                self.expr_expected_err(span, String.from("end of line"))
                 unsafe { self.advance() }
-                return Expr.new_poison(t.span)
+                return Expr.new_poison(span)
             }
             Eof => {
-                self.expr_expected_err(t.span, String.from("end of file"))
-                return Expr.new_poison(t.span)
+                self.expr_expected_err(span, String.from("end of file"))
+                return Expr.new_poison(span)
             }
             LexError(_) => {
                 // Already reported by report_lex_errors.
                 unsafe { self.advance() }
-                return Expr.new_poison(t.span)
+                return Expr.new_poison(span)
             }
         }
     }

@@ -1,4 +1,3 @@
-import alloc.list.*
 import core.assert.assert_eq
 
 import kf_core.span.Span
@@ -113,14 +112,14 @@ fun repeated_interface_output_is_byte_identical(): void {
 fun interface_carries_version_and_abi_metadata(): void {
     val m = interface_test_module()
     val out = m.emit_interface(String.from("sample"), &List.new<String>())
-    assert_eq(interface_contains(out, "\"kfi\":22,\"crate\":\"sample\",\"compiler_abi\":\"komp-1\",\"runtime_abi\":\"kflat-runtime-1\""), true, "interface starts with versioned compiler metadata")
+    assert_eq(interface_contains(out, "\"kfi\":23,\"crate\":\"sample\",\"compiler_abi\":\"komp-1\",\"runtime_abi\":\"kflat-runtime-1\""), true, "interface starts with versioned compiler metadata")
 }
 
 @test
 fun interface_emits_the_current_version(): void {
     val m = interface_test_module()
     val out = m.emit_interface(String.from("sample"), &List.new<String>())
-    assert_eq(interface_contains(out, "\"kfi\":22"), true, "emitted interfaces carry kfi version 22")
+    assert_eq(interface_contains(out, "\"kfi\":23"), true, "emitted interfaces carry kfi version 23")
 }
 
 @test

@@ -1,0 +1,26 @@
+// A one-file program checked as `komp check` would check it, for tests that
+// read what the checker says.
+
+import kf_core.diagnostic.Diagnostics
+import kf_driver.fresh_source_map
+import kf_driver.new_lint_config
+import kf_driver.checked_diagnostics
+
+/// What checking `source` as a one-file bin reports, a message a line.
+pub fun check_messages(name: str, source: str): String {
+    val dir = Dir.scratch_path(name)
+    val _cleared = Dir.remove_all(dir)
+    val _made = Dir.create_all("${dir}/src")
+    val libs = Dir.current().join("libs").normalized().raw
+    val deps = "[dependencies]\ncore = { path = \"${libs}/core\" }\nalloc = { path = \"${libs}/alloc\" }\n"
+    val _manifest = File.write("${dir}/kf.toml", "[project]\nname = \"${name}\"\nkind = \"bin\"\n${deps}")
+    val _source = File.write("${dir}/src/main.kf", source)
+    val smap = fresh_source_map()
+    var pdiags = Diagnostics.new()
+    var merged = assemble_project(dir, smap, &var pdiags)
+    var out = String.from("")
+    while d in &merged.checked_diagnostics(smap, &new_lint_config()) {
+        out.append("${d.primary.message}\n")
+    }
+    return out
+}

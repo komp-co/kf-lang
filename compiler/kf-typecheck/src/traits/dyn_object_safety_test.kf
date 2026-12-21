@@ -1,5 +1,4 @@
 import core.assert.*
-import alloc.list.*
 
 import kf_core.span.Span
 import kf_core.ast.declaration.Linkage
@@ -30,7 +29,7 @@ fun safety_method(name: str, ret: Type, generic: bool, static_method: bool, muta
         is_static: static_method,
         params: List.new<Type>(),
         ret: ret,
-        is_mutating: mutating_method
+        is_mutating: mutating_method, is_consuming: false
     }
 }
 
@@ -178,7 +177,7 @@ fun safety_placement(wrapper: uint8): PlacementOutcome {
         is_static: false,
         params: method_parameters,
         ret: Type.new_void(Span.none()),
-        is_mutating: false
+        is_mutating: false, is_consuming: false
     })
     val info = safety_trait("Sink", methods, List.new<TraitAssocReq>(), parameters)
     var args = List.new<Type>()

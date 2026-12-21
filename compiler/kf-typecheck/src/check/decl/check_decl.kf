@@ -1,5 +1,3 @@
-import alloc.list.*
-
 import kf_core.ast.*
 import kf_core.ast.types.*
 import kf_core.ast.declaration.Param
@@ -320,7 +318,7 @@ fun register_omitted_defaults(struct_name: String, methods: &List<TopDecl>, suff
                 }
                 val ret_ty = req.ret.subst_generic(String.from("Self"), self_ty.clone())
                 val borrows = infer_borrow_origin(&ptys, &ret_ty, !req.is_static, sig_ptr)
-                unsafe { sig_ptr.insert(FnSignature { name: mangled, params: ptys, ret: ret_ty, generics: List.new<String>(), is_static: req.is_static, is_mutating: req.is_mutating, owner_module: td.module_path, owner_crate: td.crate, is_pub: true, borrows: borrows, is_prelude: false, is_extern: false }) }
+                unsafe { sig_ptr.insert(FnSignature { name: mangled, params: ptys, ret: ret_ty, generics: List.new<String>(), is_static: req.is_static, is_mutating: req.is_mutating, is_consuming: req.is_consuming, owner_module: td.module_path, owner_crate: td.crate, is_pub: true, borrows: borrows, is_prelude: false, is_extern: false }) }
             }
         }
     }
@@ -359,7 +357,7 @@ fun register_fn_sig(metadata_owner: Ptr<TopDecl>, fn_name: String, params: &List
     val borrows = infer_borrow_origin(&ptys, &ret_ty, false, sp)
     val owner = unsafe { &*metadata_owner }
     unsafe { (*sp).record_params(fn_name, &params) }
-    insert_fn_sig(sp, metadata_owner, FnSignature { name: fn_name, params: ptys, ret: ret_ty, generics: generics, is_static: false, is_mutating: false, owner_module: owner_module, owner_crate: owner_crate, is_pub: is_pub, borrows: borrows, is_prelude: owner.has_annotation("prelude"),
+    insert_fn_sig(sp, metadata_owner, FnSignature { name: fn_name, params: ptys, ret: ret_ty, generics: generics, is_static: false, is_mutating: false, is_consuming: false, owner_module: owner_module, owner_crate: owner_crate, is_pub: is_pub, borrows: borrows, is_prelude: owner.has_annotation("prelude"),
         is_extern: owner.is_extern_decl() })
 }
 
@@ -439,7 +437,7 @@ fun register_impl_method(struct_name: String, impl_tps: List<TypeParam>, td: &va
             reject_unsayable_origin(&ptys, &ret_ty, !is_static, ret_tr.span, &var ctx0)
             val borrows = infer_borrow_origin(&ptys, &ret_ty, !is_static, sp)
             unsafe { (*sp).record_params(mangled, &params) }
-            unsafe { sp.insert(FnSignature { name: mangled, params: ptys, ret: ret_ty, generics: all_generics, is_static: is_static, is_mutating: is_mutating, owner_module: td.module_path, owner_crate: td.crate, is_pub: true, borrows: borrows, is_prelude: (&td).has_annotation("prelude"), is_extern: false }) }
+            unsafe { sp.insert(FnSignature { name: mangled, params: ptys, ret: ret_ty, generics: all_generics, is_static: is_static, is_mutating: is_mutating, is_consuming: td.is_consuming, owner_module: td.module_path, owner_crate: td.crate, is_pub: true, borrows: borrows, is_prelude: (&td).has_annotation("prelude"), is_extern: false }) }
         }
         _ => { }
     }

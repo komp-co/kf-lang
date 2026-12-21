@@ -64,7 +64,7 @@ pub mutating fun Stmt.check_stmt(ctx: &var TypeCtx): void {
             check_return(maybe_expr.view(), self.span, ctx)
         }
         If(cond_ptr, then_body, else_body) => {
-            check_expr(unsafe { &var *cond_ptr }, ctx)
+            check_condition(unsafe { &var *cond_ptr }, ctx)
             while i in 0..then_body.size() {
                 (then_body.at_mut(i)).check_stmt(ctx)
             }
@@ -73,7 +73,7 @@ pub mutating fun Stmt.check_stmt(ctx: &var TypeCtx): void {
             }
         }
         While(cond_ptr, body) => {
-            check_expr(unsafe { &var *cond_ptr }, ctx)
+            check_condition(unsafe { &var *cond_ptr }, ctx)
             while i in 0..body.size() {
                 (body.at_mut(i)).check_stmt(ctx)
             }
@@ -202,8 +202,8 @@ fun check_let(name: String, ann: Ptr<TypeRef>?, init_ptr: Ptr<Expr>, mutable: bo
                     // The init node carries the borrow type too, since codegen
                     // reads it for an unannotated let.
                     ty = borrow_of(init.ty.clone(), mutable_borrow, init.span)
-                    unsafe { init_ptr.ty = borrow_of(init.ty.clone(), mutable_borrow, init.span) }
-                    unsafe { init_ptr.coerce = Coercion.AddrOf }
+                    live.ty = ty.clone()
+                    live.coerce = Coercion.AddrOf
                 }
             }
         }

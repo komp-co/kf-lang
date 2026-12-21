@@ -6,8 +6,6 @@
 // concrete type. Written to the node's `type_args`, not its parameter list,
 // which a `when` holds by value.
 
-import alloc.list.*
-
 import kf_core.span.*
 import kf_core.ast.types.*
 import kf_core.ast.expression.Expr
@@ -88,38 +86,7 @@ fun expect_lambdas_against(bound_owner: String, sig: &FnSignature, recv: &RecvBi
         if item.lambda_wants_expectation() { pending = true }
     }
     if !pending { return }
-    // A lambda's own slot is poison here and binds nothing.
-    var gnames = List.new<String>()
-    var gtypes = List.new<Type>()
-    var r0 = 0
-    while r0 < recv.names.size() {
-        gnames.push(*recv.names.at(r0))
-        gtypes.push(if r0 < recv.types.size() { *recv.types.at(r0) } else { Type.new_poison() })
-        r0 = r0 + 1
-    }
-    while gname in &sig.generics {
-        if !str_name_in(&gnames, gname) {
-            var bound = Type.new_poison()
-            while k in 0..arg_tys.size() {
-                if k + self_offset < sig.params.size() {
-                    val at0 = *arg_tys.at(k)
-                    if !at0.is_poison() {
-                        val sp = subst_recv(*sig.params.at(k + self_offset), recv)
-                        val cand = sp.bind_generic_from_param(&at0, gname, ctx)
-                        if !cand.is_poison() {
-                            bound = cand
-                            break
-                        }
-                    }
-                }
-            }
-            gnames.push(gname)
-            gtypes.push(bound)
-        }
-    }
-    // `Receiver: Iterable<T>` with `Receiver` bound decides `T`.
-    infer_from_bounds(bound_owner, &gnames, &var gtypes, span, ctx)
-    val binding = RecvBinding { names: gnames, types: gtypes }
+    val binding = sig.solve_generics(bound_owner.clone(), recv, self_offset, arg_tys, span, ctx)
     while i in 0..args.size() {
         val arg = args.at_mut(i)
         if arg.lambda_wants_expectation() {
@@ -138,6 +105,44 @@ fun expect_lambdas_against(bound_owner: String, sig: &FnSignature, recv: &RecvBi
             arg_tys.set(i, arg.ty.clone())
         }
     }
+}
+
+/// `recv`'s bindings, then those of the signature's own parameters, read off
+/// the arguments and the bounds they meet. An unsolved one is poison.
+fun FnSignature.solve_generics(bound_owner: String, recv: &RecvBinding, self_offset: uint64, arg_tys: &List<Type>,
+    span: Span, ctx: &var TypeCtx): RecvBinding {
+    // A lambda's own slot is poison here and binds nothing.
+    var gnames = List.new<String>()
+    var gtypes = List.new<Type>()
+    var r0 = 0
+    while r0 < recv.names.size() {
+        gnames.push(*recv.names.at(r0))
+        gtypes.push(if r0 < recv.types.size() { *recv.types.at(r0) } else { Type.new_poison() })
+        r0 = r0 + 1
+    }
+    while gname in &self.generics {
+        if !str_name_in(&gnames, gname) {
+            var bound = Type.new_poison()
+            while k in 0..arg_tys.size() {
+                if k + self_offset < self.params.size() {
+                    val at0 = *arg_tys.at(k)
+                    if !at0.is_poison() {
+                        val sp = subst_recv(*self.params.at(k + self_offset), recv)
+                        val cand = sp.bind_generic_from_param(&at0, gname, ctx)
+                        if !cand.is_poison() {
+                            bound = cand
+                            break
+                        }
+                    }
+                }
+            }
+            gnames.push(gname)
+            gtypes.push(bound)
+        }
+    }
+    // `Receiver: Iterable<T>` with `Receiver` bound decides `T`.
+    infer_from_bounds(bound_owner, &gnames, &var gtypes, span, ctx)
+    return RecvBinding { names: gnames, types: gtypes }
 }
 
 fun str_name_in(xs: &List<String>, target: str): bool {
@@ -218,11 +223,31 @@ fun report_annotated_against(
         if i + self_offset >= sig.params.size() { continue }
         val expected = *sig.params.at(i + self_offset)
         if expected.kind.kind_tag() != TAG_GENERIC() { continue }
-        val ptys = call_bound_arg_types(bound_owner.clone(), expected.kind.generic_name(), recv, span, ctx)
+        val solved = sig.solve_generics(bound_owner.clone(), recv, self_offset, &typed_so_far(args), span, ctx).known()
+        val ptys = call_bound_arg_types(bound_owner.clone(), expected.kind.generic_name(), &solved, span, ctx)
         var open = sig.generics.clone()
         while name in &recv.names { open.push(name.clone()) }
         arg.report_written_params_against(&ptys, &open, ctx)
     }
+}
+
+/// Each argument's type, poison for one not checked yet: an extension's
+/// receiver is typed before the rest.
+fun typed_so_far(args: &List<Expr>): List<Type> {
+    var out = List.new<Type>()
+    while arg in &args { out.push(arg.ty.clone()) }
+    return out
+}
+
+fun RecvBinding.known(): RecvBinding {
+    var names = List.new<String>()
+    var types = List.new<Type>()
+    while i in 0..self.names.size() {
+        if i >= self.types.size() || self.types.at(i).is_poison() { continue }
+        names.push(self.names.at(i).clone())
+        types.push(self.types.at(i).clone())
+    }
+    return RecvBinding { names: names, types: types }
 }
 
 /// Every type parameter comes from the other arguments.

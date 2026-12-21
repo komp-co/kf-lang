@@ -1,0 +1,14 @@
+//! run: exit 0
+//! deps: core, alloc
+// `text` is read only where `out` was left alone, or before it changes.
+
+fun main(): int32 {
+    var out = String.from("a")
+    val text = out.as_str()
+    if text.byte_len() == 2 {
+        out.append("b")
+        return out.byte_len() as int32
+    }
+    if text.byte_len() == 1 { out.append("b") }
+    return out.byte_len() as int32 - 2
+}

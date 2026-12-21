@@ -2,8 +2,6 @@
 // a half-typed member does not parse; what the receiver is comes from the
 // checker, at the byte before the dot. Scope completion is scope.kf.
 
-import alloc.list.*
-
 import kf_core.ast.types.Type
 import kf_core.ast.types.TypeRef
 import kf_core.ast.declaration.TopDecl
@@ -38,7 +36,7 @@ pub fun render_completion_json(path: str, offset: uint32, crate: &TypedCrate): S
     // narrowest covering expression is the call.
     val hit = crate.module.innermost_expr_at(crate.file_id, dot - 1)
     val bound = crate.template_binder_type(word_at(src, dot - 1).as_str(), dot)
-    if bound.byte_len() > 0 && (!hit.found || hit.ty.is_poison()) {
+    if bound.byte_len() > 0 {
         out.field_string("receiver_type", bound)
         out.field_raw("items", crate.members_json(bound, &Type.new_poison()).as_str())
         return out.finish()

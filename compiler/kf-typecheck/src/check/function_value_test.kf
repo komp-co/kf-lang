@@ -1,5 +1,4 @@
 import core.assert.assert_eq
-import alloc.list.*
 
 import kf_core.span.Span
 import kf_core.ast.types.Type
@@ -16,8 +15,8 @@ fun value_register_fn(name: str, generics: List<String>, ctx: &var TypeCtx): voi
     params.push(Type.new_int32(Span.none()))
     val signature = FnSignature {
         name: String.from(name), params: params, ret: Type.new_int32(Span.none()), generics: generics,
-        is_static: false, is_mutating: false, owner_module: intern(""), owner_crate: CrateId.new_poison(),
-        is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false
+        is_static: false, is_mutating: false, is_consuming: false, owner_module: intern(""),
+        owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false
     }
     unsafe { ctx.sigs.insert(signature) }
 }

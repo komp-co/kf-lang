@@ -1,6 +1,3 @@
-import alloc.list.*
-import alloc.hash_map.*
-
 import kf_core.span.*
 import kf_core.ast.*
 import kf_core.ast.types.Type
@@ -19,9 +16,13 @@ extern "C" fun kf_local_root(): str
 /// These advisories are hidden for dependency code, which a consumer cannot
 /// change. An unattributable span or unset root shows the warning.
 fun span_is_in_a_dependency(span: Span, ctx: &var MoveCtx): bool {
+    return file_is_in_a_dependency(span, ctx.smap)
+}
+
+fun file_is_in_a_dependency(span: Span, smap: Ptr<SourceMap>): bool {
     val root = unsafe { kf_local_root() }
     if root.byte_len() == 0 { return false }
-    val path = unsafe { (*ctx.smap).file_path_of(span.file_id) }
+    val path = unsafe { (*smap).file_path_of(span.file_id) }
     if path.as_str().equals("") { return false }
     return !path.starts_with(root)
 }

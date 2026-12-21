@@ -1,0 +1,12 @@
+//! build: fail
+//! deps: core, alloc
+// `text` is read after the `if`, whose branch may have given `out` away.
+
+fun consume(text: String): uint64 { return text.byte_len() }
+
+fun main(): int32 {
+    val out = String.from("a")
+    val text = out.as_str()
+    if text.byte_len() == 1 { val _size = consume(out) }
+    return text.byte_len() as int32
+}

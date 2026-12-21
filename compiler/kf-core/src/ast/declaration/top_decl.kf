@@ -1,5 +1,3 @@
-import alloc.list.*
-
 import kf_core.span.*
 import kf_core.ast.annotation.*
 import kf_core.ast.declaration.*
@@ -69,6 +67,9 @@ pub struct TopDecl {
     pub var member_bounds: List<MemberBound>
     /// `annotation NAME unique`: used at most once in a crate.
     pub var is_unique: bool
+    /// `consuming fun`: a method that takes `self` by value. Lower turns it
+    /// into a static one whose first parameter is the receiver.
+    pub var is_consuming: bool
 }
 
 pub enum TopDeclKind {
@@ -125,7 +126,7 @@ impl TopDecl {
             dyn_vtables: [], decl_end: 0, name_span: Span.none(), ext_name: intern(""),
             resolves_in: intern(""), is_sealed: false, is_view: false, implemented_lang_trait: intern(""),
             is_internal: false, member_loop: null, deref_via: intern(""), template_key: intern(""),
-            member_bounds: [], is_unique: false
+            member_bounds: [], is_unique: false, is_consuming: false
         }
     }
 

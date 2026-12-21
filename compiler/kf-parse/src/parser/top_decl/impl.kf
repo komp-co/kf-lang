@@ -1,5 +1,3 @@
-import alloc.list.*
-
 import kf_core.span.*
 import kf_core.ast.types.TypeRef
 import kf_core.ast.types.TypeRefKind
@@ -178,6 +176,7 @@ impl Parser {
         var is_internal: bool = false
         var is_static: bool = false
         var is_mutating: bool = false
+        var consuming_at: Span? = null
         var saw_modifier: bool = true
         var method_span = self.peek().span
         var first_iter: bool = true
@@ -198,6 +197,10 @@ impl Parser {
                 if first_iter { method_span = self.peek().span }
                 unsafe { self.advance() }
                 is_static = true
+            } else if self.at_consuming() {
+                if first_iter { method_span = self.peek().span }
+                consuming_at = self.peek().span
+                self.advance()
             } else if is_keyword(self.peek(), Keyword.Unsafe) {
                 if first_iter { method_span = self.peek().span }
                 unsafe { self.advance() }
@@ -212,6 +215,7 @@ impl Parser {
             var method = self.parse_fun(method_span, is_pub, is_mutating, is_static)
             method.decl_end = self.last_consumed_end()
             method.is_internal = is_internal
+            if consuming_at != null { self.mark_consuming(&var method, consuming_at!!, is_mutating, is_static) }
             methods.push(method)
             return true
         }

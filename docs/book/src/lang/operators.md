@@ -142,6 +142,24 @@ fun main(): int32 {
 An integer becomes a pointer only from a `uint64`, the width of an address;
 casting an `int32` to a `Ptr<T>` is an error.
 
+## Operands behind a borrow
+
+An operator reads the value a borrow points at, so `n` may be an `int32` or a
+`&int32` in all of these. The same goes for `as` between numeric types, for a
+condition, and for the value of a lambda such as `|x| x`:
+
+```kflat
+fun main(): int32 {
+    val numbers = [7, 8]
+    val n = numbers.at(0)       // &int32
+    if n * 2 != 14 { return 1 }
+    if -n != -7 { return 2 }
+    return n as int64 as int32 - 7
+}
+```
+
+To see the address instead, cast to a pointer first: `n as Ptr<int32>`.
+
 ## Mixed-width arithmetic
 
 Operators require both operands to have the same type. If you need to combine

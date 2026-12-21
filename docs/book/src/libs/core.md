@@ -47,8 +47,7 @@ it by importing its module.
 ## Text: searching, slicing, and case
 
 Text operations are **extensions** on `str` and `String`, so a literal and an
-owned buffer behave alike. The common forms are `@prelude` and need no import;
-the rest are imported from `core.text` and `alloc.text_edit`:
+owned buffer behave alike. They are `@prelude` and need no import:
 
 ```kflat
 if path.ends_with(".kf") { ... }   // no allocation
@@ -62,8 +61,8 @@ and `ends_with(path, ".kf")` name the same function. Use whichever reads
 better at the call; the method form is the one this book uses.
 
 The division is the allocator, not the alphabet. Answering without storage
-lives in `core.text` (the forms marked with `_in`, `is_blank`, `last_index_of`
-and `count_of` are not prelude and need `import core.text.*`):
+lives in `core.text` (only the forms marked with `_in`, for a caller that
+already knows the length, need `import core.text.*`):
 
 | Method | Answers |
 | --- | --- |
@@ -73,8 +72,7 @@ and `count_of` are not prelude and need `import core.text.*`):
 | `count_of(n)` | how many non-overlapping occurrences |
 
 Producing text needs an allocator, so it lives in `alloc`, each answering with
-a new `String` (`repeat` and `replace` are not prelude and need
-`import alloc.text_edit.*`):
+a new `String`:
 
 | Method | Answers |
 | --- | --- |
@@ -388,14 +386,15 @@ answer:
 (1..10).all(|x| x > 0)             // true
 (1..10).count(|x| x % 3 == 0)      // 3
 (10..20).position(|x| x % 4 == 0)  // 2, the index of 12
-(1..10).find(|x| *x > 6)           // 7
+(1..10).find(|x| x > 6)            // 7
 (1..4).fold(10, |acc, x| acc - x)  // 4
 (1..5).contains(&4)                // true
 ```
 
-`find` hands its test a borrow and returns a copy of the element; the others
-hand each element over by value. A `List` and an array are `Iterable`, so the
-same calls work on them.
+A test is lent each element as a `&T`. An operator reads through the borrow, so
+`x % 7` needs no `*`. `find` returns a copy of the element, and `fold` hands
+each one over by value. A `List` and an array are `Iterable`, so the same calls
+work on them.
 
 `core.math_hosted` is the half that calls libm, so it needs a C library:
 
@@ -467,7 +466,7 @@ the same value. For a fixed form, write into any sink, or ask alloc for a
 ## Duration, Date, and DateTime
 
 Time arithmetic is pure, so it lives here; reading a clock is
-[`std.time`](std.md).
+[`std`'s `Clock`](std.md#the-clocks).
 
 ```kflat
 val d = Duration.from_millis(1500)
@@ -480,6 +479,9 @@ println(t)          // "1970-01-01T00:00:00Z"
 Date.of(2024, 2, 29).is_valid()      // true
 Date.of(2023, 2, 29).is_valid()      // false
 Date.of(2026, 12, 31).plus_days(1)   // 2027-01-01
+Date.from_days(0)                    // 1970-01-01
+Date.is_leap_year(2024)              // true
+Date.days_in_month(2023, 2)          // 28
 ```
 
 `Duration` is **signed**: the useful operation is the difference between two
@@ -915,6 +917,36 @@ moves. `Slice.from_raw(ptr, len)` and `SliceMut.from_raw` build one from a
 pointer inside `unsafe`, where the caller vouches that the elements outlive
 it.
 
+## Variant names: `@named`
+
+`@named` gives an enum `name()`, its variant as text, and
+`T.from_name(s)`, the variant without payloads that text spells. `case`
+chooses the spelling, a `NameCase` from `AsWritten`, the default, to `Snake`,
+`Kebab`, `Camel`, `Pascal`, `ShoutingSnake`, `Lower` and `Upper`, and
+`@spelled("...")` on a variant gives it its own:
+
+```kflat
+@named(case = NameCase.Kebab)
+enum Flag {
+    DryRun
+    @spelled("-v")
+    Verbose
+    Jobs(int32)
+}
+
+fun main(): int32 {
+    if Flag.DryRun.name() != "dry-run" || Flag.Jobs(4).name() != "jobs" { return 1 }
+    val verbose = Flag.from_name("-v") ?: return 2
+    if verbose.name() != "-v" { return 3 }
+    return if Flag.from_name("jobs") == null { 0 } else { 4 }
+}
+```
+
+Both are written out by a template as the program compiles, so `name()`
+returns a literal and allocates nothing. `from_name` cannot build a variant
+with payloads, so it never returns one, and when two variants spell the
+same, the first wins.
+
 ## AnnotatedFunction and AnnotatedItem
 
 The entries of `annotated<A>()`: declarations carrying a
@@ -938,7 +970,7 @@ pub view struct AnnotatedItem<A> {
     pub val module: str
     pub val file: str
     pub val line: uint32
-    pub val kind: AnnotatedKind // Function, Struct, Enum or Trait
+    pub val kind: AnnotatedKind // Function, Struct, Enum, Trait or Annotation
     pub val args: A
 }
 ```

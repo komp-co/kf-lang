@@ -59,6 +59,15 @@ fun main(): int32 {
 
 With `val c`, the call is an error: `cannot mutably borrow an immutable place`.
 
+## Consuming the receiver
+
+`consuming` hands the receiver over by value, as for a
+[consuming method](functions.md#consuming-methods):
+
+```kflat
+consuming fun Counter.finish(): int32 { return self.n }
+```
+
 ## Generic receivers
 
 A receiver can name a specific instance of a generic type, or be generic
@@ -66,8 +75,6 @@ itself. A name in the receiver that is not a type in scope becomes a type
 parameter of the extension, as in `impl List<T>`:
 
 ```kflat
-import alloc.list.*
-
 struct Point {
     val x: int32
     val y: int32

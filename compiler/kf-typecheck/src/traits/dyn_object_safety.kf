@@ -1,5 +1,3 @@
-import alloc.list.*
-
 import kf_core.span.*
 import kf_core.ast.types.Type
 import kf_core.ast.types.canonical_identity_crate
@@ -42,6 +40,12 @@ pub fun Type.validate_dyn_trait(span: Span, ctx: &var TypeCtx): DynTraitLayout? 
                     ctx.emit(Diagnostic.new(Severity.Error, Label.new(method.span, message)))
                     return Option.None
                 }
+                if method.is_consuming {
+                    val why = "because it is `consuming`: a `&dyn` lends its value"
+                    val message = "trait method `${method.name}` cannot be used through dyn ${why}"
+                    ctx.emit(Diagnostic.new(Severity.Error, Label.new(method.span, message)))
+                    return Option.None
+                }
                 if method.method_exposes_self() {
                     val message = "trait method `${method.name}` exposes `Self` outside its receiver"
                     ctx.emit(Diagnostic.new(Severity.Error, Label.new(method.span, message)))
@@ -59,7 +63,8 @@ fun TraitInfo.trait_info_is_object_safe(): bool {
     if self.supertraits.size() > 0 { return false }
     if self.assoc_types.size() > 0 { return false }
     while method in &self.methods {
-        if method.has_method_generics || method.is_static || method.method_exposes_self() { return false }
+        if method.has_method_generics || method.is_static || method.is_consuming { return false }
+        if method.method_exposes_self() { return false }
     }
     return true
 }

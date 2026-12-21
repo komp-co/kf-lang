@@ -271,6 +271,7 @@ fun check_variant_construction(enum_name: String, type_args: &var List<TypeRef>,
     while ai in 0..args.size() {
         check_expr(args.at_mut(ai), ctx)
     }
+    if !enum_name.takes_type_args(type_args.size(), span, ctx) { return Type.new_poison() }
     var use_args = clone_type_args(type_args)
     var inferred = false
     if use_args.size() == 0 {
@@ -328,9 +329,24 @@ fun check_variant_construction(enum_name: String, type_args: &var List<TypeRef>,
     return Type.new_poison()
 }
 
+/// Written type arguments come one per parameter, or not at all.
+fun String.takes_type_args(written: uint64, span: Span, ctx: &var TypeCtx): bool {
+    if written == 0 { return true }
+    val expected = self.type_param_count(ctx)
+    if written == expected { return true }
+    val message = "type `${self}` expects ${expected} type arguments, found ${written}"
+    ctx.emit(Diagnostic.error_at(span, message))
+    return false
+}
+
 fun enum_is_generic(enum_name: String, ctx: &var TypeCtx): bool {
-    val gi = unsafe { (*ctx.sigs).find_generic_info(enum_name, ctx.owner_crate) } ?: return false
-    return gi.type_params.size() > 0
+    return enum_name.type_param_count(ctx) > 0
+}
+
+/// How many type parameters the type of this name declares.
+fun String.type_param_count(ctx: &var TypeCtx): uint64 {
+    val info = unsafe { (*ctx.sigs).find_generic_info(self.clone(), ctx.owner_crate) } ?: return 0
+    return info.type_params.size()
 }
 
 fun emit_ctor_arity_err(enum_name: String, variant: String, want: uint64, got: uint64, span: Span, ctx: &var TypeCtx): void {

@@ -34,6 +34,12 @@ early is not rejected either.
 The rule until then: do not keep a borrow past the point where the owner is
 alive. The borrow checker that closes the rest is [#36].
 
+## A field cannot be moved out of a struct
+
+Reading a field of a struct the function owns copies it, so a field that has a
+`drop` and no `Clone` cannot be returned or passed on by value ([#226]). An
+enum's payload can, through a [`when`](lang/when.md).
+
 ## No overload resolution
 
 Two definitions in one scope may not share a name, whether they differ by
@@ -126,8 +132,6 @@ on a struct holding one ([#299]). Compare or print the elements instead.
   ([#188]).
 - `annotated<A>()` has no field for a variadic parameter: nothing could keep
   the list once the query returns ([#187]).
-- A `pub` extension function a template adds cannot be imported by another
-  module: imports are checked before templates expand ([#297]).
 
 ## Modules
 
@@ -142,7 +146,7 @@ on a struct holding one ([#299]). Compare or print the elements instead.
 threads ([#58]). It does have standard input and error, pipes to a child
 process with a single-threaded `Poll` over them, and `std.time`: a clock, a
 sleep, and a monotonic `Instant`. The process's arguments are in core
-(`arg_count()`, `arg_at(i)`).
+(`Args.count()`, `Args.at(i)`).
 
 ## Trait objects are borrowed, and cannot be collected
 
@@ -216,6 +220,6 @@ not agree with it in every case.
 [#216]: https://github.com/komp-co/komp/issues/216
 [#187]: https://github.com/komp-co/kf-lang/issues/187
 [#188]: https://github.com/komp-co/kf-lang/issues/188
-[#297]: https://github.com/komp-co/komp/issues/297
 [#299]: https://github.com/komp-co/komp/issues/299
 [#480]: https://github.com/komp-co/komp/issues/480
+[#226]: https://github.com/komp-co/kf-lang/issues/226

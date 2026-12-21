@@ -4,11 +4,10 @@
 // continues, or calls something that never returns) moves nothing for the
 // code after it, which may still use what it moved.
 
-import alloc.list.*
-
 import kf_core.span.Span
 import kf_core.ast.statement.Stmt
 import kf_core.ast.statement.StmtKind
+import kf_core.ast.pattern.Arm
 import kf_core.ast.statement.SwitchArm
 import kf_core.intern.intern
 import kf_lower.ownership.names_contains
@@ -81,6 +80,7 @@ fun List<Stmt>.always_leaves(): bool {
         }
         If(_c, then_body, else_body) => then_body.always_leaves() && else_body.always_leaves()
         Switch(_s, arms) => !arms.is_empty() && arms.all_leave()
+        When(_s, arms) => !arms.is_empty() && arms.all_leave()
         _ => false
     }
 }
@@ -90,6 +90,50 @@ fun List<SwitchArm>.all_leave(): bool {
         if !arm.body.always_leaves() { return false }
     }
     return true
+}
+
+fun List<Arm>.all_leave(): bool {
+    while arm in &self {
+        if !arm.body.always_leaves() { return false }
+    }
+    return true
+}
+
+fun List<Arm>.any_jumps(): bool {
+    while arm in &self {
+        if arm.body.jumps() { return true }
+    }
+    return false
+}
+
+/// Whether every path through `body` returns from the function: it ends in a
+/// return, and nothing in it jumps to a loop's end first.
+pub fun List<Stmt>.always_returns(): bool {
+    return self.always_leaves() && !self.jumps()
+}
+
+/// A `break` or `continue` anywhere, a nested loop's own included.
+fun List<Stmt>.jumps(): bool {
+    while s in &self {
+        val found = when (s.kind) {
+            Break => true
+            Continue => true
+            If(_c, then_body, else_body) => then_body.jumps() || else_body.jumps()
+            While(_c, body) => body.jumps()
+            Switch(_s, arms) => arms.any_jumps()
+            When(_s, arms) => arms.any_jumps()
+            _ => false
+        }
+        if found { return true }
+    }
+    return false
+}
+
+fun List<SwitchArm>.any_jumps(): bool {
+    while arm in &self {
+        if arm.body.jumps() { return true }
+    }
+    return false
 }
 
 /// What a branch moved, as far as the code after it sees: nothing when it

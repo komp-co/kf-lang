@@ -1,0 +1,22 @@
+//! run: exit 0
+//! deps: core, alloc
+// A borrow of a number, `bool` or `char` is read, never its address.
+
+fun main(): int32 {
+    val numbers = [7, 8]
+    val flags = [true, false]
+    val n = numbers.at(0)
+    val off = flags.at(1)
+    if -n != -7 { return 1 }
+    if !off == false { return 2 }
+    if n as int64 != 7 { return 3 }
+    if off { return 4 }
+    val chosen = if off { 1 } else { 0 }
+    if chosen != 0 { return 5 }
+    while off { return 6 }
+    val guarded = when (numbers.size()) {
+        2 if off => 1
+        _ => 0
+    }
+    return guarded
+}

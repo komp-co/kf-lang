@@ -1,5 +1,4 @@
 import core.assert.assert_eq
-import alloc.list.*
 
 import kf_core.span.Span
 import kf_core.ast.types.Provenance
@@ -30,7 +29,7 @@ fun call_expr(name: str): Expr {
 }
 
 fun unresolved_register_fn(name: str, ctx: &var TypeCtx): void {
-    val signature = FnSignature { name: String.from(name), params: List.new<Type>(), ret: Type.new_int32(Span.none()), generics: List.new<String>(), is_static: false, is_mutating: false, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false }
+    val signature = FnSignature { name: String.from(name), params: List.new<Type>(), ret: Type.new_int32(Span.none()), generics: List.new<String>(), is_static: false, is_mutating: false, is_consuming: false, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false }
     val signatures = ctx.sigs
     unsafe { signatures.insert(signature) }
 }

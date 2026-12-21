@@ -1,5 +1,3 @@
-import alloc.list.*
-
 import kf_core.span.Span
 import kf_core.ast.types.Type
 import kf_core.ast.expression.Expr
@@ -14,6 +12,8 @@ pub struct RcFrame {
     pub val block_idx: uint64
     pub var heap_locals: List<String>
     pub val is_loop: bool
+    /// Every path from here returns, so no enclosing loop comes back round.
+    pub var returns: bool
     /// Bindings here that own nothing: borrows, or moved from one.
     pub var view_locals: List<String>
     /// Owning bindings here whose value was moved out; one assigned again
@@ -64,10 +64,16 @@ pub mutating fun RcCtx.use_tables(params: Ptr<ParamTable>, variants: Ptr<Variant
 pub mutating fun RcCtx.push_frame(is_loop: bool): uint64 {
     val idx = self.block_counter
     self.block_counter = idx + 1
-    val f = RcFrame { block_idx: idx, heap_locals: List.new<String>(), is_loop: is_loop,
+    val f = RcFrame { block_idx: idx, heap_locals: List.new<String>(), is_loop: is_loop, returns: false,
         view_locals: List.new<String>(), moved_locals: List.new<String>() }
     self.frame_stack.push(f)
     return idx
+}
+
+/// `push_frame` for the scope of `body`.
+pub mutating fun RcCtx.push_scope_frame(is_loop: bool, body: &List<Stmt>): void {
+    val _i = self.push_frame(is_loop)
+    self.frame_stack.at_mut(self.frame_stack.size() - 1).returns = body.always_returns()
 }
 
 /// -1 for a binding that owns nothing now. The index matters: a binding
@@ -140,7 +146,8 @@ pub mutating fun RcCtx.pop_frame(): List<Stmt> {
 
 /// 0 = untracked (borrowed or moved: leave alone); 1 = same region (plain
 /// move, elide the drop); 2 = loop-carried (clone at the consume and keep the
-/// drop, since the back-edge may read it again).
+/// drop, since the back-edge may read it again). A loop whose back-edge the
+/// consume can no longer reach, because it returns first, does not count.
 pub mutating fun RcCtx.consume_kind(name: String): uint8 {
     var var_frame: uint64 = 0
     var found = false
@@ -151,10 +158,11 @@ pub mutating fun RcCtx.consume_kind(name: String): uint8 {
         }
     }
     if !found { return 0 }
-    var j: uint64 = var_frame + 1
-    while j < self.frame_stack.size() {
+    var j: uint64 = self.frame_stack.size()
+    while j > var_frame + 1 {
+        j = j - 1
+        if self.frame_stack.at(j).returns { return 1 }
         if self.frame_stack.at(j).is_loop { return 2 }
-        j = j + 1
     }
     return 1
 }

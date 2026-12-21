@@ -1,0 +1,7 @@
+//! build: fail
+//! deps: core, alloc
+// It has no receiver.
+
+consuming fun finish(n: int32): int32 { return n }
+
+fun main(): int32 { return finish(0) }

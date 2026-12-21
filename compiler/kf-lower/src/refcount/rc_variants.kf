@@ -3,11 +3,10 @@
 // exist. One row per payload, in flat parallel lists, indexed by
 // `owner/variant` and by owner.
 
-import alloc.list.*
-
 import kf_core.ast.Module
 import kf_core.ast.NameIndex
 import kf_core.ast.types.TypeRef
+import kf_core.ast.subst.mangle_tyref
 
 pub struct VariantPayloads {
     var owners: List<String>
@@ -29,10 +28,11 @@ pub fun no_variant_payloads(): VariantPayloads {
     }
 }
 
-/// Only `Named` answers; "" never matches a move-only name.
+/// The instance's own name, `Held__Res`, as the move-only names spell it.
+/// Only `Named` answers; "" never matches one.
 fun TypeRef.payload_type_name(): String {
     return when (self.kind) {
-        Named(n, _args) => n.as_string()
+        Named(_name, _args) => self.mangle_tyref().display()
         _ => ""
     }
 }

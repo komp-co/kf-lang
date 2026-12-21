@@ -1,7 +1,5 @@
 import core.assert.assert_eq
 
-import alloc.list.*
-
 import kf_core.span.Span
 import kf_core.ast.types.Provenance
 import kf_core.ast.types.Type
@@ -27,7 +25,7 @@ fun insert_size_method(sp: Ptr<SigTable>, name: str, is_static: bool, params: ui
     }
     val ret = Type { kind: TypeKind.UInt64, provenance: Provenance.Inferred(Span.none()) }
     unsafe { sp.insert(FnSignature { name: String.from(name), params: ps, ret: ret,
-        generics: List.new<String>(), is_static: is_static, is_mutating: false,
+        generics: List.new<String>(), is_static: is_static, is_mutating: false, is_consuming: false,
         owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false,
         is_extern: false }) }
 }
