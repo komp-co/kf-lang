@@ -13,7 +13,11 @@ fun Stmt.lends_as_var(place: str, ptable: Ptr<ParamTable>): bool {
         LetVal(_n, _t, init) => init?.keeps_mutable(place, ptable) ?: false
         LetVar(_n, _t, init) => init?.keeps_mutable(place, ptable) ?: false
         Assign(_n, value) => value.keeps_mutable(place, ptable)
-        AssignTo(_place, value) => value.keeps_mutable(place, ptable)
+        // A raw pointer to it is the author's to look after.
+        AssignTo(target, value) => {
+            value.lends_as_var(place, ptable) ||
+                (!target.ty.is_raw_pointer() && value.keeps_mutable(place, ptable))
+        }
         Return(e) => e?.lends_as_var(place, ptable) ?: false
         _ => false
     }
@@ -57,7 +61,11 @@ fun List<Expr>.lend_as_var(callee: str, place: str, ptable: Ptr<ParamTable>): bo
     while i in 0..self.size() {
         val arg = self.at(i)
         val param = param_lookup(unsafe { &*ptable }, String.from(callee), i)
-        if param.found && param.is_mut_sink && arg.reaches(place) { return true }
+        // A `&var` handed to a parameter that only reads it lends no more.
+        if param.found && arg.reaches(place) {
+            if param.is_mut_sink || arg.lends_as_var(place, ptable) { return true }
+            continue
+        }
         if arg.keeps_mutable(place, ptable) { return true }
     }
     return false

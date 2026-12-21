@@ -142,9 +142,9 @@ fun module_with(body: List<Stmt>): Module {
 }
 
 fun errors_for(body: List<Stmt>): uint64 {
-    val m = module_with(body)
+    var m = module_with(body)
     var out = Diagnostics.new()
-    m.borrow_liveness_module(&var out)
+    m.borrow_liveness_module(&var out, intern("List"))
     return out.size()
 }
 

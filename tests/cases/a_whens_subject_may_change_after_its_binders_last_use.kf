@@ -1,0 +1,23 @@
+//! run: exit 0
+//! deps: core, alloc
+// `text` is read before the slot is replaced.
+
+enum Slot { Full(String) Count(int32) Empty }
+
+struct Shelf { var slot: Slot var moves: int32 }
+
+fun main(): int32 {
+    var slot = Slot.Full(String.from("on the heap"))
+    var length = 0 as uint64
+    when (slot) {
+        Full(text) => {
+            length = text.byte_len()
+            slot = Slot.Count(length as int32)
+        }
+        _ => { }
+    }
+    return when (slot) {
+        Count(count) => count - 11
+        _ => 1
+    }
+}

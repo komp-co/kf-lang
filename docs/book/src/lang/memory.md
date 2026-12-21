@@ -596,6 +596,23 @@ rewrite(&var out)              // error: view is read below
 println(view)
 ```
 
+The names a `when` arm binds are borrows too, unless the payload is copied, as
+a number is. The matched place may not change while the arm still reads them:
+
+```kflat
+when (slot) {
+    Full(text) => {
+        slot = Slot.Empty      // error: text is read below
+        println(text)
+    }
+    Empty => { }
+}
+```
+
+Read what you need first and change the place last, or build the new value from
+the payload: `slot = Slot.Full("${text}!")` is fine. An arm that moves the
+payload out, by returning it for one, owns it, and the place may change.
+
 A borrow of one field leaves the fields beside it free. And a value made from
 the borrow may replace the origin, which is dropped only once the new value is
 there:
