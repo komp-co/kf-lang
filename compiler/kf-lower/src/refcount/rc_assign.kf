@@ -21,6 +21,7 @@ pub struct AssignOwnership {
     /// Where the binding was declared when its value had been moved out.
     pub val moved_frame: int64
     pub val heap: bool
+    /// It may read what the binding holds, under any name.
     pub val rhs_reads_target: bool
     /// The rhs owns itself, so it cannot alias the buffer about to be freed.
     pub val rhs_owned_fresh: bool
@@ -35,10 +36,10 @@ pub fun assign_ownership_before(name: Sym, rhs_ptr: Ptr<Expr>, ctx: &var RcCtx):
         }
     }
     // A rhs that merely mentions the binding (`p = joined(p.as_str(), x)`)
-    // still reads it, so it cannot be dropped first.
+    // still reads it, so it cannot be dropped first. Another name may be a
+    // borrow of it, or a payload of the `when` over it.
     var mentioned = List.new<String>()
     rhs.collect_var_names_in_expr(&var mentioned)
-    val reads_target = names_contains(&mentioned, name.as_str())
     // Done on the way in, before consume marking rewrites the expression.
     var owned_fresh = false
     when (classify_binding(rhs, ctx)) {
@@ -47,6 +48,7 @@ pub fun assign_ownership_before(name: Sym, rhs_ptr: Ptr<Expr>, ctx: &var RcCtx):
         OwnedFresh => owned_fresh = true
         _ => { }
     }
+    val reads_target = names_contains(&mentioned, name.as_str()) || (owned_fresh && mentioned.size() > 0)
     return AssignOwnership {
         owning_frame: ctx.rc_owning_frame(name.as_str()), moved_frame: ctx.rc_moved_frame(name.as_str()), heap: true,
         rhs_reads_target: reads_target, rhs_owned_fresh: owned_fresh
