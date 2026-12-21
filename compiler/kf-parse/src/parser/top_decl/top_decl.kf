@@ -18,59 +18,60 @@ impl Parser {
             return self.parse_annotated_decl()
         }
         val t = self.peek()
+        val span = t.span
         when (t.kind) {
-            KeywordTok(kw) => return self.parse_top_keyword(kw, t.span)
+            KeywordTok(kw) => return self.parse_top_keyword(kw, span)
             Identifier(_) => {
-                if self.at_annotation_decl() { return self.parse_annotation_decl(t.span, false) }
-                if self.at_template_decl() { return self.parse_template_decl(t.span) }
-                if self.at_sealed_trait() { return self.parse_sealed_trait(t.span, false) }
-                if self.at_view_type() { return self.parse_view_type(t.span, false) }
-                if self.at_consuming() { return self.parse_top_consuming(t.span, false) }
-                self.parse_err(t.span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
+                if self.at_annotation_decl() { return self.parse_annotation_decl(span, false) }
+                if self.at_template_decl() { return self.parse_template_decl(span) }
+                if self.at_sealed_trait() { return self.parse_sealed_trait(span, false) }
+                if self.at_view_type() { return self.parse_view_type(span, false) }
+                if self.at_consuming() { return self.parse_top_consuming(span, false) }
+                self.parse_err(span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
                 unsafe { self.advance() }
                 self.sync_to_newline()
-                return TopDecl.new(t.span, "", TopDeclKind.Poison)
+                return TopDecl.new(span, "", TopDeclKind.Poison)
             }
             Op(_) => {
-                self.parse_err(t.span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
+                self.parse_err(span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
                 unsafe { self.advance() }
                 self.sync_to_newline()
-                return TopDecl.new(t.span, "", TopDeclKind.Poison)
+                return TopDecl.new(span, "", TopDeclKind.Poison)
             }
             IntLiteral(_) => {
-                self.parse_err(t.span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
+                self.parse_err(span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
                 unsafe { self.advance() }
                 self.sync_to_newline()
-                return TopDecl.new(t.span, "", TopDeclKind.Poison)
+                return TopDecl.new(span, "", TopDeclKind.Poison)
             }
             StringLiteral(_) => {
-                self.parse_err(t.span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
+                self.parse_err(span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
                 unsafe { self.advance() }
                 self.sync_to_newline()
-                return TopDecl.new(t.span, "", TopDeclKind.Poison)
+                return TopDecl.new(span, "", TopDeclKind.Poison)
             }
             FloatLiteral(_) => {
-                self.parse_err(t.span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
+                self.parse_err(span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
                 unsafe { self.advance() }
                 self.sync_to_newline()
-                return TopDecl.new(t.span, "", TopDeclKind.Poison)
+                return TopDecl.new(span, "", TopDeclKind.Poison)
             }
             CharLiteral(_) => {
-                self.parse_err(t.span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
+                self.parse_err(span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
                 unsafe { self.advance() }
                 self.sync_to_newline()
-                return TopDecl.new(t.span, "", TopDeclKind.Poison)
+                return TopDecl.new(span, "", TopDeclKind.Poison)
             }
             Newline => {
                 unsafe { self.advance() }
-                return TopDecl.new(t.span, "", TopDeclKind.Poison)
+                return TopDecl.new(span, "", TopDeclKind.Poison)
             }
-            Eof => return TopDecl.new(t.span, "", TopDeclKind.Poison)
+            Eof => return TopDecl.new(span, "", TopDeclKind.Poison)
             LexError(_) => {
-                self.parse_err(t.span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
+                self.parse_err(span, "expected a declaration (`fun`, `val`, `struct`, `enum`, `impl`, `trait`, `extern`, `import`), found ${tok_str(self.peek())}")
                 unsafe { self.advance() }
                 self.sync_to_newline()
-                return TopDecl.new(t.span, "", TopDeclKind.Poison)
+                return TopDecl.new(span, "", TopDeclKind.Poison)
             }
         }
     }

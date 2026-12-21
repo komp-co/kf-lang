@@ -23,8 +23,9 @@ impl Parser {
 
     mutating fun parse_stmt_kinded(): Stmt {
         val t = self.peek()
+        val span = t.span
         when (t.kind) {
-            KeywordTok(kw) => return self.parse_keyword_stmt(kw, t.span)
+            KeywordTok(kw) => return self.parse_keyword_stmt(kw, span)
             Identifier(_) => return self.parse_expr_or_assign()
             IntLiteral(_) => return self.parse_expr_stmt()
             StringLiteral(_) => return self.parse_expr_stmt()
@@ -34,12 +35,12 @@ impl Parser {
             Op(_) => return self.parse_expr_or_assign()
             Newline => {
                 unsafe { self.advance() }
-                return Stmt.new_poison(t.span)
+                return Stmt.new_poison(span)
             }
-            Eof => return Stmt.new_poison(t.span)
+            Eof => return Stmt.new_poison(span)
             LexError(_) => {
                 unsafe { self.advance() }
-                return Stmt.new_poison(t.span)
+                return Stmt.new_poison(span)
             }
         }
     }

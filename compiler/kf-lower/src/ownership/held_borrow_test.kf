@@ -1,0 +1,52 @@
+import core.assert.assert_eq
+
+import kf_core.span.Span
+import kf_core.ast.expression.*
+import kf_core.ast.statement.*
+import testing.test
+
+fun bool_literal(): Expr { return Expr.new(Span.none(), ExprKind.LitBool(true)) }
+
+fun branch(body: List<Stmt>): Stmt {
+    return Stmt.new(Span.none(), StmtKind.If(boxed_expr(bool_literal()), body, List.new<Stmt>()))
+}
+
+fun loop_over(body: List<Stmt>): Stmt {
+    return Stmt.new(Span.none(), StmtKind.While(boxed_expr(bool_literal()), body))
+}
+
+fun returning(): Stmt { return Stmt.new(Span.none(), StmtKind.Return(null)) }
+
+/// `val view = out.as_str()`, `middle`, then `last` when there is one.
+fun errors_between(middle: Stmt, last: Stmt?): uint64 {
+    var body = [borrow_binding("view", "out"), middle]
+    when (last) {
+        Some(read) => body.push(read)
+        None => { }
+    }
+    return errors_for(body)
+}
+
+@test fun a_branch_that_changes_the_origin_before_a_read_is_rejected(): void {
+    assert_eq(errors_between(branch([append_call("out")]), Option.Some(read_of("view"))), 1, "read after the `if`")
+}
+
+@test fun a_branch_that_changes_the_origin_after_the_last_read_is_accepted(): void {
+    val middle = branch([read_of("view"), append_call("out")])
+    assert_eq(errors_between(middle, null), 0, "nothing reads `view` after the append")
+}
+
+@test fun a_branch_that_changes_the_origin_then_returns_is_accepted(): void {
+    val middle = branch([append_call("out"), returning()])
+    assert_eq(errors_between(middle, Option.Some(read_of("view"))), 0, "that path never reaches the read")
+}
+
+@test fun a_loop_that_changes_the_origin_after_a_read_is_rejected(): void {
+    val middle = loop_over([read_of("view"), append_call("out")])
+    assert_eq(errors_between(middle, null), 1, "the next pass reads `view`")
+}
+
+@test fun a_branch_that_moves_the_origin_before_a_read_is_rejected(): void {
+    val middle = branch([call_with("consume", "out")])
+    assert_eq(errors_between(middle, Option.Some(read_of("view"))), 1, "`consume` dropped it")
+}

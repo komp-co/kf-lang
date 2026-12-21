@@ -9,6 +9,7 @@ import kf_core.ast.expression.Coercion
 import kf_core.ast.statement.Stmt
 import kf_core.ast.statement.SwitchArm
 import kf_core.ast.pattern.*
+import kf_core.ast.types.Type
 import kf_core.ast.expression.*
 
 fun Stmt.stmt_returns(name: str, views: &List<String>): bool {
@@ -113,10 +114,19 @@ fun Expr.arg_is_moved_origin(origin: str, callee: String, idx: uint64, ptable: P
         }
         _ => return false
     }
-    if self.coerce != Coercion.Identity { return false }
+    if self.coerce != Coercion.Identity || self.ty.is_plain_borrow() { return false }
     val pl = param_lookup(unsafe { &*ptable }, callee, idx)
     if !pl.found { return false }
     return !pl.is_borrow_sink
+}
+
+/// `str` and `&T`: passing one copies the borrow.
+fun Type.is_plain_borrow(): bool {
+    return when (self.kind) {
+        StrTy => true
+        RefTo(is_mutable, _inner) => !is_mutable
+        _ => false
+    }
 }
 
 fun Stmt.stmt_disturbs(origin: str, muts: &List<MutatingMethod>): bool {

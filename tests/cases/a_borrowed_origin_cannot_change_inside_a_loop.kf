@@ -1,0 +1,10 @@
+//! build: fail
+//! deps: core, alloc
+// The next pass reads `text` after this one changed `out`.
+
+fun main(): int32 {
+    var out = String.from("a")
+    val text = out.as_str()
+    while text.byte_len() < 3 { out.append("b") }
+    return 0
+}
