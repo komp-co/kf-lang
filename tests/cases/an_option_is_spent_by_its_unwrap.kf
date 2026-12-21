@@ -1,0 +1,12 @@
+//! build: fail
+//! deps: core, alloc
+// `unwrap` took the payload, so nothing is left to ask about.
+
+struct Res { val id: int32 }
+impl Drop for Res { fun drop(): void { println("drop ${self.id}") } }
+
+fun main(): int32 {
+    val held: Res? = Option.Some(Res { id: 1 })
+    val res = held.unwrap()
+    return if held.is_some() { res.id } else { 0 }
+}

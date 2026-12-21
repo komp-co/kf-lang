@@ -1,3 +1,4 @@
+import kf_core.ast.expression.view
 import core.assert.*
 
 import kf_core.span.Span
@@ -132,9 +133,9 @@ fun mono_dyn_materialized(): TopDecl {
             val first = *body.at(0)
             val second = *body.at(1)
             when (first.kind) {
-                LetVal(_, _, init) => when (unsafe { (init!!).kind }) {
+                LetVal(_, _, init) => when (unsafe { (init.view()!!).kind }) {
                     DynCoerce(_, vtable) => when (second.kind) {
-                        Expression(call) => assert_eq(vtable.as_str() == "DynVTableInstance__Box__int32__Sink__int32" && unsafe { call.dynamic_layout.as_str() } == "Sink__int32" && mono_dyn_ref_argument_is_int32(unsafe { &(init!!).ty }) && mono_dyn_type_is_int32(unsafe { &call.ty }), true, "coercion and call metadata is concrete")
+                        Expression(call) => assert_eq(vtable.as_str() == "DynVTableInstance__Box__int32__Sink__int32" && unsafe { call.dynamic_layout.as_str() } == "Sink__int32" && mono_dyn_ref_argument_is_int32(unsafe { &(init.view()!!).ty }) && mono_dyn_type_is_int32(unsafe { &call.ty }), true, "coercion and call metadata is concrete")
                         _ => assert_eq(false, true, "expected dynamic call")
                     }
                     _ => assert_eq(false, true, "expected dynamic coercion")

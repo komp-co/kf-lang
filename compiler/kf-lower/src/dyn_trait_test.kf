@@ -1,3 +1,4 @@
+import kf_core.ast.expression.view
 import core.assert.*
 
 import kf_core.span.Span
@@ -43,7 +44,7 @@ fun lowered_dyn_body(): List<Stmt> {
 @test fun dyn_trait_lower_preserves_coercion(): void {
     val body = lowered_dyn_body()
     when (body.at(0).kind) {
-        LetVal(_, _, init) => when (unsafe { (init!!).kind }) {
+        LetVal(_, _, init) => when (unsafe { (init.view()!!).kind }) {
             DynCoerce(_, vtable) => assert_eq(vtable.as_str(), "DynVTableInstance__Point__Show", "lower preserves the dynamic coercion")
             _ => assert_eq(false, true, "expected dynamic coercion")
         }
@@ -54,7 +55,7 @@ fun lowered_dyn_body(): List<Stmt> {
 @test fun dyn_trait_lower_inserts_no_ownership_operations(): void {
     val body = lowered_dyn_body()
     when (body.at(0).kind) {
-        LetVal(_, _, init) => when (unsafe { (init!!).kind }) {
+        LetVal(_, _, init) => when (unsafe { (init.view()!!).kind }) {
             DynCoerce(inner, _) => assert_eq(body.size() == 1 && unsafe { inner.coerce } == Coercion.AddrOf, true, "fat borrows add no retain, release, drop, or clone")
             _ => assert_eq(false, true, "expected dynamic coercion")
         }

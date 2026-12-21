@@ -1,3 +1,4 @@
+import kf_core.ast.expression.view
 import core.assert.*
 
 import kf_core.ast.*
@@ -1233,7 +1234,7 @@ fun TopDecl.let_init_type_name(): String {
         Function(_ps, _r, body, _p, _u, _m, _s) => {
             val first = *body.at(0)
             when (first.kind) {
-                LetVal(_n, _ty, init) => return type_kind_name(unsafe { &(init!!).ty })
+                LetVal(_n, _ty, init) => return type_kind_name(unsafe { &(init.view()!!).ty })
                 _ => return String.from("<not a let>")
             }
         }

@@ -250,7 +250,7 @@ mutating fun MoveCtx.register_move_sink(callee: str): void {
 
 fun first_init_copies(body: &List<Stmt>): bool {
     return when (body.at(0).kind) {
-        LetVal(_n, _t, init) => (unsafe { (init!!).coerce }) == Coercion.Clone
+        LetVal(_n, _t, init) => (unsafe { (init.view()!!).coerce }) == Coercion.Clone
         _ => false
     }
 }
@@ -316,7 +316,7 @@ fun return_of_binder_copies_when(subject: Expr, owned: bool): bool {
     w.move_check_stmt(&var ctx)
     return when (w.kind) {
         When(_s, checked) => when (checked.at(0).body.at(0).kind) {
-            Return(value) => (unsafe { (value!!).coerce }) == Coercion.Clone
+            Return(value) => (unsafe { (value.view()!!).coerce }) == Coercion.Clone
             _ => false
         }
         _ => false

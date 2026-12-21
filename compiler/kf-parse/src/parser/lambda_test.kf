@@ -1,5 +1,6 @@
 // `|a, b| expr` parses, and `|` keeps its infix meanings.
 
+import kf_core.ast.expression.view
 import core.assert.*
 import testing.test
 
@@ -19,7 +20,7 @@ fun first_init_is_lambda(src: str): bool {
             val s0 = *body.at(0)
             when (s0.kind) {
                 LetVal(_n, _t, init_ptr) => {
-                    when (unsafe { (init_ptr!!).kind }) {
+                    when (unsafe { (init_ptr.view()!!).kind }) {
                         Lambda(_, _) => return true
                         _ => return false
                     }

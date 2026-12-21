@@ -570,8 +570,12 @@ fun main(): int32 {
 anonymous 3 3 8080 42
 ```
 
-Each takes the option by borrow and copies the payload out, as `unwrap` does,
-so the original stays usable. A lambda runs at most once, and only on the arm
+Every method that hands out a payload is
+[`consuming`](../lang/functions.md#consuming-methods), and so are `!!` and `?`:
+the payload moves out and the option is spent. The ones that only ask, such as
+`is_some()` and `is_ok()`, borrow. Using the option again after `unwrap()`, or
+unwrapping one behind a borrow or in a field, takes a copy, which needs `Clone`;
+to look without taking, use a `when`. A lambda runs at most once, and only on the arm
 that needs it. What a lambda returns is not yet checked against what the
 method wants ([#480]): `and_then` given a lambda that returns a plain value
 fails in cc.
