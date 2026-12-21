@@ -202,8 +202,8 @@ fun check_let(name: String, ann: Ptr<TypeRef>?, init_ptr: Ptr<Expr>, mutable: bo
                     // The init node carries the borrow type too, since codegen
                     // reads it for an unannotated let.
                     ty = borrow_of(init.ty.clone(), mutable_borrow, init.span)
-                    unsafe { init_ptr.ty = borrow_of(init.ty.clone(), mutable_borrow, init.span) }
-                    unsafe { init_ptr.coerce = Coercion.AddrOf }
+                    live.ty = ty.clone()
+                    live.coerce = Coercion.AddrOf
                 }
             }
         }
