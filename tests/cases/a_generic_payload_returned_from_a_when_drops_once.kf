@@ -1,0 +1,28 @@
+//! run: exit 1
+//! deps: core, alloc
+// The payload is itself a generic instance, and leaves `outer` for the caller.
+
+// Counts its drops through a pointer the test owns.
+struct Res { val drops: Ptr<int32> }
+impl Drop for Res { fun drop(): void { unsafe { *self.drops = *self.drops + 1 } } }
+
+enum Held<T> { Full(T) Empty }
+
+fun inner(outer: Held<Held<Res>>): Held<Res> {
+    when (outer) {
+        Full(v) => { return v }
+        Empty => { }
+    }
+    return Held.Empty<Res>()
+}
+
+fun once(drops: Ptr<int32>): void {
+    val held = inner(Held.Full<Held<Res>>(Held.Full<Res>(Res { drops: drops })))
+}
+
+fun main(): int32 {
+    val drops: Ptr<int32> = unsafe { alloc<int32>() }
+    unsafe { *drops = 0 }
+    once(drops)
+    return unsafe { *drops }
+}
