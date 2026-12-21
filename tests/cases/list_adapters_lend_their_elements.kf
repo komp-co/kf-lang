@@ -1,0 +1,39 @@
+//! run: exit 0
+//! deps: core, alloc
+// A callable reads each element where it is: nothing is copied, apart from
+// what `filter` keeps.
+
+struct Counted {
+    val n: int32
+    val name: String
+    /// Counts every copy, through a pointer the test owns.
+    val copies: Ptr<int32>
+}
+
+impl Clone for Counted {
+    fun clone(): Counted {
+        unsafe { *self.copies = *self.copies + 1 }
+        return Counted { n: self.n, name: self.name.clone(), copies: self.copies }
+    }
+}
+
+fun main(): int32 {
+    val copies: Ptr<int32> = unsafe { alloc<int32>() }
+    unsafe { *copies = 0 }
+    var xs = List.new<Counted>()
+    while n in 1..5 { xs.push(Counted { n: n, name: "${n}", copies: copies }) }
+
+    if xs.map(|x| x.n * 2).get(3) != 8 { return 1 }
+    if !xs.any(|x| x.n == 4) { return 2 }
+    if xs.all(|x| x.n > 1) { return 3 }
+    if xs.count(|x| x.n % 2 == 0) != 2 { return 4 }
+    if xs.position(|x| x.n == 3) != Option.Some(2 as uint64) { return 5 }
+    if unsafe { *copies } != 0 { return 6 }
+
+    xs.retain(|x| x.n != 2)
+    if unsafe { *copies } != 0 { return 7 }
+
+    if xs.filter(|x| x.n > 3).size() != 1 { return 8 }
+    if unsafe { *copies } != 1 { return 9 }
+    return 0
+}

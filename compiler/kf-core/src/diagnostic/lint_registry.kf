@@ -89,7 +89,7 @@ impl LintInfo {
 
     /// A group, or `all`.
     pub static fun is_group(name: str): bool {
-        return name == "all" || LintInfo.groups().any(|group: String| group.as_str() == name)
+        return name == "all" || LintInfo.groups().any(|group: &String| group.as_str() == name)
     }
 
     /// Whether this lint is one `group` names: its own group, or `all`.

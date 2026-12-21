@@ -51,7 +51,8 @@ fun check_expr_kind(e: &var Expr, ctx: &var TypeCtx): void {
             check_expr(unsafe { &var *rhs_ptr }, ctx)
             // Before literal coercion, which would give `7` in `n == 7` the borrow's
             // type.
-            deref_borrowed_operands(lhs_ptr, rhs_ptr, ctx)
+            unsafe { (*lhs_ptr).read_through_borrow() }
+            unsafe { (*rhs_ptr).read_through_borrow() }
             val checked_lhs = unsafe { *lhs_ptr }
             val checked_rhs = unsafe { *rhs_ptr }
             val tag_test = op.null_comparison_method()
@@ -84,6 +85,7 @@ fun check_expr_kind(e: &var Expr, ctx: &var TypeCtx): void {
         }
         Unary(op, inner_ptr) => {
             check_expr(unsafe { &var *inner_ptr }, ctx)
+            unsafe { (*inner_ptr).read_borrowed_scalar() }
             val inner = unsafe { *inner_ptr }
             // `-2147483648` fits `int32` though its magnitude does not.
             if negative_integer_literal_magnitude(*e) == 2147483648 { note_literal_sized(inner.span, ctx) }
@@ -200,6 +202,7 @@ fun check_expr_kind(e: &var Expr, ctx: &var TypeCtx): void {
             if borrowed && tag != TAG_REF() && tag != TAG_PTR() { operand.coerce = Coercion.AddrOf }
             val tr = unsafe { *ty_ptr }
             e.ty = tr.resolve_type_ref(ctx)
+            if e.ty.is_scalar() { operand.read_borrowed_scalar() }
             // The cast converts a literal of any width.
             if is_integer_literal(operand) { note_literal_sized(operand.span, ctx) }
             reject_value_cast(&operand.ty, &e.ty, borrowed, e.span, ctx)
@@ -235,28 +238,6 @@ fun check_expr_kind(e: &var Expr, ctx: &var TypeCtx): void {
         Release(_) => return
         Poison => return
     }
-}
-
-/// Borrowed operands of a binary operator are peeled with an explicit `Deref`,
-/// as a field, receiver or `*` already is; otherwise `n == 7` on `&int32` fails
-/// and `a == b` on two borrows compares addresses. `str` is its own kind and
-/// keeps its content comparison.
-fun deref_borrowed_operands(lhs_ptr: Ptr<Expr>, rhs_ptr: Ptr<Expr>, ctx: &var TypeCtx): void {
-    deref_if_borrow(lhs_ptr, ctx)
-    deref_if_borrow(rhs_ptr, ctx)
-}
-
-fun deref_if_borrow(p: Ptr<Expr>, ctx: &var TypeCtx): void {
-    // Decided from the type: reading `*p` into a local would copy an owning Expr.
-    val ty = unsafe { (*p).ty }
-    if ty.is_poison() { return }
-    if ty.kind.kind_tag() != TAG_REF() { return }
-    val span = unsafe { (*p).span }
-    val inner: Ptr<Expr> = unsafe { alloc<Expr>() }
-    unsafe { *inner = *p }
-    var wrapped = Expr.new(span, ExprKind.Deref(inner))
-    wrapped.ty = check_deref(unsafe { *inner }, span, ctx)
-    unsafe { *p = wrapped }
 }
 
 fun BinOp.binary_uses_same_type_rhs(): bool {

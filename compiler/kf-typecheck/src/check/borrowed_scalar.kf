@@ -1,0 +1,63 @@
+// A borrowed operand is read through an explicit `Deref`, as a field access or
+// a method receiver already is. `str` is its own kind, not a borrow.
+
+import kf_core.ast.types.Type
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_core.ast.expression.Coercion
+import kf_core.ast.statement.Stmt
+
+/// `if` and `while` test the value, not the address of a borrowed `bool`.
+pub fun check_condition(condition: &var Expr, ctx: &var TypeCtx): void {
+    check_expr(condition, ctx)
+    condition.read_borrowed_scalar()
+}
+
+/// `*self` when the value is a borrow, whatever it borrows.
+mutating fun Expr.read_through_borrow(): void {
+    val pointee = when (self.ty.kind) {
+        RefTo(_mutable, inner) => unsafe { (*inner).clone() }
+        _ => return
+    }
+    var read = Expr.new(self.span, ExprKind.Deref(Box.new(self.clone())))
+    read.ty = pointee
+    *self = read
+}
+
+/// `*self` when the value is a borrow of a number, `bool` or `char`. A written
+/// `&x` stays the address it asks for.
+pub mutating fun Expr.read_borrowed_scalar(): void {
+    if self.coerce != Coercion.Identity || !self.ty.borrows_scalar() { return }
+    self.read_through_borrow()
+}
+
+fun Type.borrows_scalar(): bool {
+    return when (self.kind) {
+        RefTo(_mutable, inner) => unsafe { (*inner).is_scalar() }
+        _ => false
+    }
+}
+
+fun Type.is_scalar(): bool {
+    return when (self.kind) {
+        Bool => true
+        Char => true
+        _ => is_numeric(self.clone())
+    }
+}
+
+/// `|x| x` over a lent number yields the number, on every path of its tail.
+fun List<Stmt>.read_borrowed_tail(): void {
+    if self.size() == 0 { return }
+    when (self.at(self.size() - 1).kind) {
+        Expression(value) => (&var *value).read_borrowed_scalar()
+        If(_condition, then_body, else_body) => {
+            then_body.read_borrowed_tail()
+            else_body.read_borrowed_tail()
+        }
+        When(_subject, arms) => {
+            while arm in &arms { arm.body.read_borrowed_tail() }
+        }
+        _ => { }
+    }
+}

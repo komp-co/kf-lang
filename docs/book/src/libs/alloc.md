@@ -381,6 +381,23 @@ goes. `while x in &xs` borrows them instead and costs nothing over an index
 loop — see [Control flow](../lang/control-flow.md) for the measurement and for
 what each binder lets you do.
 
+## Mapping and filtering
+
+`map` and `filter` build a new list at once; `retain` filters in place:
+
+```kflat
+val names: List<String> = ["ada", "grace", "edsger"]
+
+val lengths = names.map(|name| name.byte_len())      // 3, 5, 6
+val long = names.filter(|name| name.byte_len() > 3)  // copies of two names
+
+var kept = names.clone()
+kept.retain(|name| name.byte_len() > 3)              // moves them, copies nothing
+```
+
+Each element is lent to the lambda as a `&T`, so nothing is copied to ask about
+it. `any`, `all`, `count` and `position` work the same way; they answer for
+[every iterable](core.md#asking-an-iterable).
 
 ## Growth and cost
 

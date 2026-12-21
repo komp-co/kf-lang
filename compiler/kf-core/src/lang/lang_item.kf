@@ -88,7 +88,7 @@ impl LangItem {
 
     /// Every key as `@lang("...")`, for the unknown-key error.
     pub static fun expected_keys(): String {
-        val written = LangItem.all().map(|item: LangItem| "`@lang(\"${item.key()}\")`")
+        val written = LangItem.all().map(|item: &LangItem| "`@lang(\"${item.key()}\")`")
         return alternatives(&written)
     }
 }

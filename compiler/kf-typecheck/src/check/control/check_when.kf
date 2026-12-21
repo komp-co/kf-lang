@@ -53,7 +53,7 @@ pub fun check_when_arms(subject: &Expr, arms: &var List<Arm>, span: Span, ctx: &
 }
 
 fun check_when_guard(guard: Ptr<Expr>, ctx: &var TypeCtx): void {
-    check_expr(unsafe { &var *guard }, ctx)
+    check_condition(unsafe { &var *guard }, ctx)
     val ty = unsafe { guard.ty }
     val is_bool = when (ty.kind) {
         Bool => true
@@ -123,7 +123,7 @@ pub fun check_when_expr_value(arms: &List<Arm>, ctx: &var TypeCtx): Type {
 /// An `if` used as a value. The missing-`else` error is reported here, before
 /// the empty else branch is checked.
 pub fun check_if_expr(cond_ptr: Ptr<Expr>, then_ptr: Ptr<Expr>, else_ptr: Ptr<Expr>, span: Span, ctx: &var TypeCtx): Type {
-    check_expr(unsafe { &var *cond_ptr }, ctx)
+    check_condition(unsafe { &var *cond_ptr }, ctx)
     check_expr(unsafe { &var *then_ptr }, ctx)
     if expr_is_empty_block(unsafe { &*else_ptr }) {
         ctx.emit(Diagnostic.new(Severity.Error, Label.new(span, String.from("this `if` is used as a value, so it needs an `else` branch that produces one (both paths must)"))))

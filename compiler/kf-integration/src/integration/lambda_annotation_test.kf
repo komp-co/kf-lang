@@ -1,0 +1,23 @@
+// What the checker says when a written lambda parameter is not the element an
+// iterable lends.
+
+import core.assert.assert_eq
+import testing.test
+
+@test
+fun a_parameter_written_by_value_over_a_range_is_reported(): void {
+    val said = reports("kf_lambda_range", """pub fun positive(): bool {
+    return (1..3).all(|n: int32| n > 0)
+}
+""", "lambda parameter `n` is written `int32`, but the `Call` bound it is passed to asks for `&int32`")
+    assert_eq(said, true, "the range's element is lent")
+}
+
+@test
+fun a_parameter_written_as_the_lent_element_is_accepted(): void {
+    val said = reports("kf_lambda_lent", """pub fun positive(): bool {
+    return (1..3).all(|n: &int32| n > 0)
+}
+""", "lambda parameter")
+    assert_eq(said, false, "`&int32` is what `all` asks for")
+}
