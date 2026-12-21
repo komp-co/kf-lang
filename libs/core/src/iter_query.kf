@@ -3,38 +3,38 @@
 
 /// True when `pred` holds for some element; stops at the first.
 @prelude
-pub fun <T> Iterable<T>.any<F: Call1<T>>(pred: F): bool {
+pub fun <T> Iterable<T>.any<F: Call1<&T>>(pred: F): bool {
     while x in self {
-        if pred.call(x) { return true }
+        if pred.call(&x) { return true }
     }
     return false
 }
 
 /// True when `pred` holds for every element, and for none at all.
 @prelude
-pub fun <T> Iterable<T>.all<F: Call1<T>>(pred: F): bool {
+pub fun <T> Iterable<T>.all<F: Call1<&T>>(pred: F): bool {
     while x in self {
-        if !pred.call(x) { return false }
+        if !pred.call(&x) { return false }
     }
     return true
 }
 
 /// How many elements `pred` holds for.
 @prelude
-pub fun <T> Iterable<T>.count<F: Call1<T>>(pred: F): uint64 {
+pub fun <T> Iterable<T>.count<F: Call1<&T>>(pred: F): uint64 {
     var n: uint64 = 0
     while x in self {
-        if pred.call(x) { n = n + 1 }
+        if pred.call(&x) { n = n + 1 }
     }
     return n
 }
 
 /// The index of the first element `pred` holds for.
 @prelude
-pub fun <T> Iterable<T>.position<F: Call1<T>>(pred: F): uint64? {
+pub fun <T> Iterable<T>.position<F: Call1<&T>>(pred: F): uint64? {
     var i: uint64 = 0
     while x in self {
-        if pred.call(x) { return i }
+        if pred.call(&x) { return i }
         i = i + 1
     }
     return null

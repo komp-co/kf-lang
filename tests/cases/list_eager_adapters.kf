@@ -1,7 +1,6 @@
 //! run: exit 0
 //! deps: core, alloc
-// The eager adapters on List. `Call1<T>` takes its argument by value, so each
-// element handed to a callable is a copy and the source survives intact.
+// The eager adapters on List lend each element, so the source survives intact.
 
 
 fun ints(n: uint64): List<int32> {
