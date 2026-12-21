@@ -1,0 +1,18 @@
+//! run: exit 0
+//! deps: core, alloc
+// Passing a `str` by value copies the borrow, so `text` is not moved while
+// `part` still reads it.
+
+fun size(text: str): uint64 { return text.byte_len() }
+
+fun measured(name: String): uint64 {
+    val text = if name.byte_len() == 0 { "" } else { name.as_str() }
+    var part = text
+    if text.starts_with("a") {
+        val whole = size(text)
+        part = if whole == 1 { "" } else { "cd" }
+    }
+    return part.byte_len()
+}
+
+fun main(): int32 { return measured(String.from("ab")) as int32 - 2 }

@@ -1,0 +1,13 @@
+//! run: exit 0
+//! deps: core, alloc
+// `last.score` is a number worked out before `push` runs, and `last` is not
+// read again.
+
+struct Entry { val score: int32 }
+
+fun main(): int32 {
+    var entries: List<Entry> = [Entry { score: 1 }, Entry { score: 2 }]
+    val last = entries.at(1)
+    if last.score == 2 { entries.push(Entry { score: last.score + 1 }) }
+    return entries.at(2).score - 3
+}

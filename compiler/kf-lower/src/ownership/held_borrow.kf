@@ -1,0 +1,180 @@
+// Where a borrow is live: from its binding to its last use on every path, and
+// for a view with a `drop`, to where that `drop` runs. Its origin may be
+// neither changed nor moved in between.
+
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_core.ast.expression.Coercion
+import kf_core.ast.statement.Stmt
+import kf_core.ast.pattern.Arm
+import kf_core.ast.statement.SwitchArm
+import kf_core.diagnostic.*
+import kf_lower.refcount.always_returns
+
+struct HeldBorrow {
+    val bound: String
+    val origin: String
+    /// A `drop` reads it at the end of its scope, unless it was handed on.
+    val runs_drop: bool
+}
+
+impl HeldBorrow {
+    /// Checks `stmts` from `from` on. `live_out`: it is read after them.
+    fun check(stmts: &List<Stmt>, from: uint64, live_out: bool, facts: &LivenessFacts, ptable: Ptr<ParamTable>,
+        diags: &var Diagnostics): void {
+        val live_past = self.runs_drop || (live_out && !stmts.always_returns())
+        val unread_from = stmts.first_without_mention(self.bound, from)
+        while j in from..stmts.size() {
+            if !live_past && j >= unread_from { return }
+            val stmt = stmts.at(j)
+            self.check_stmt(stmt, live_past || j + 1 < unread_from, facts, ptable, diags)
+            if self.runs_drop && stmt.hands_on(self.bound, ptable) { return }
+        }
+    }
+
+    /// `after`: it is read once `stmt` is done.
+    fun check_stmt(stmt: &Stmt, after: bool, facts: &LivenessFacts, ptable: Ptr<ParamTable>,
+        diags: &var Diagnostics): void {
+        when (stmt.kind) {
+            If(condition, then_body, else_body) => {
+                self.check_operand(&*condition, stmt, after, facts, ptable, diags)
+                self.check(&then_body, 0, after, facts, ptable, diags)
+                self.check(&else_body, 0, after, facts, ptable, diags)
+            }
+            // The next pass reads what this one does.
+            While(condition, body) => {
+                val again = after || stmt.stmt_mentions(self.bound)
+                self.check_operand(&*condition, stmt, again, facts, ptable, diags)
+                self.check(&body, 0, again, facts, ptable, diags)
+            }
+            ForEach(_binder, subject, body) => {
+                val again = after || body.first_without_mention(self.bound, 0) > 0
+                self.check_operand(&*subject, stmt, again, facts, ptable, diags)
+                self.check(&body, 0, again, facts, ptable, diags)
+            }
+            When(subject, arms) => {
+                self.check_operand(&*subject, stmt, after, facts, ptable, diags)
+                while arm in &arms { self.check(&arm.body, 0, after, facts, ptable, diags) }
+            }
+            Switch(subject, arms) => {
+                self.check_operand(&*subject, stmt, after, facts, ptable, diags)
+                while arm in &arms { self.check(&arm.body, 0, after, facts, ptable, diags) }
+            }
+            _ => {
+                if !after && stmt.reads_before_changing(self.bound, self.origin, facts) { return }
+                if stmt.stmt_disturbs(self.origin, &facts.muts) {
+                    self.report("changed", stmt, diags)
+                } else if stmt.stmt_moves(self.origin, ptable) {
+                    self.report("moved", stmt, diags)
+                }
+            }
+        }
+    }
+
+    /// The condition or subject of `stmt`.
+    fun check_operand(operand: &Expr, stmt: &Stmt, after: bool, facts: &LivenessFacts, ptable: Ptr<ParamTable>,
+        diags: &var Diagnostics): void {
+        if !after && !operand.expr_mentions(self.bound) { return }
+        if operand.expr_mutates(self.origin, &facts.muts) {
+            self.report("changed", stmt, diags)
+        } else if expr_moves(operand, self.origin, ptable) {
+            self.report("moved", stmt, diags)
+        }
+    }
+
+    fun report(done: str, stmt: &Stmt, diags: &var Diagnostics): void {
+        val why = if self.runs_drop {
+            "borrows it until its `drop` runs, at the end of the block that declares it"
+        } else {
+            "borrows it and is still used afterwards"
+        }
+        val message = "`${self.origin}` cannot be ${done} here: `${self.bound}` ${why}"
+        diags.emit(Diagnostic.new(Severity.Error, Label.new(stmt.span, message)))
+    }
+}
+
+/// `origin.change(bound.field)`: the arguments are values worked out from the
+/// borrow before the call runs, so the call may change what it borrowed.
+/// `origin.change(bound)` hands the borrow itself in.
+fun Stmt.reads_before_changing(bound: str, origin: str, facts: &LivenessFacts): bool {
+    return when (self.kind) {
+        Expression(e) => e.reads_before_changing(bound, origin, facts)
+        LetVal(_n, _t, init) => init?.reads_before_changing(bound, origin, facts) ?: false
+        LetVar(_n, _t, init) => init?.reads_before_changing(bound, origin, facts) ?: false
+        Return(e) => e?.reads_before_changing(bound, origin, facts) ?: false
+        _ => false
+    }
+}
+
+fun Expr.reads_before_changing(bound: str, origin: str, facts: &LivenessFacts): bool {
+    return when (self.kind) {
+        MethodCall(receiver, _m, args) => {
+            !receiver.expr_mentions(bound) && !receiver.expr_mutates(origin, &facts.muts) &&
+                args.only_read(bound, origin, facts)
+        }
+        _ => false
+    }
+}
+
+fun List<Expr>.only_read(bound: str, origin: str, facts: &LivenessFacts): bool {
+    while arg in &self {
+        if arg.expr_mutates(origin, &facts.muts) { return false }
+        if arg.expr_mentions(bound) && arg.ty.bl_ty_is_borrow(&facts.views) { return false }
+    }
+    return true
+}
+
+/// One past the last statement mentioning `name`, or `from` when none does.
+fun List<Stmt>.first_without_mention(name: str, from: uint64): uint64 {
+    var end = from
+    while i in from..self.size() {
+        if self.at(i).stmt_mentions(name) { end = i + 1 }
+    }
+    return end
+}
+
+/// `name` is moved, so its `drop` is another's to run. A branch that keeps
+/// what another one moved drops it at its own end; one that returns says
+/// nothing about the code after it.
+fun Stmt.hands_on(name: str, ptable: Ptr<ParamTable>): bool {
+    return when (self.kind) {
+        LetVal(_n, _t, init) => (init?.is_whole(name) ?: false) || self.stmt_moves(name, ptable)
+        LetVar(_n, _t, init) => (init?.is_whole(name) ?: false) || self.stmt_moves(name, ptable)
+        Assign(_n, value) => value.is_whole(name) || self.stmt_moves(name, ptable)
+        If(_c, then_body, else_body) => then_body.hand_on(name, ptable) || else_body.hand_on(name, ptable)
+        When(_s, arms) => arms.any_hands_on(name, ptable)
+        Switch(_s, arms) => arms.any_hands_on(name, ptable)
+        _ => self.stmt_moves(name, ptable)
+    }
+}
+
+fun List<Stmt>.hand_on(name: str, ptable: Ptr<ParamTable>): bool {
+    if self.always_returns() { return false }
+    while stmt in &self {
+        if stmt.hands_on(name, ptable) { return true }
+    }
+    return false
+}
+
+fun List<Arm>.any_hands_on(name: str, ptable: Ptr<ParamTable>): bool {
+    while arm in &self {
+        if arm.body.hand_on(name, ptable) { return true }
+    }
+    return false
+}
+
+fun List<SwitchArm>.any_hands_on(name: str, ptable: Ptr<ParamTable>): bool {
+    while arm in &self {
+        if arm.body.hand_on(name, ptable) { return true }
+    }
+    return false
+}
+
+/// The value is `name` itself, taken rather than lent.
+fun Expr.is_whole(name: str): bool {
+    if self.coerce != Coercion.Identity { return false }
+    return when (self.kind) {
+        Variable(n) => n.as_str() == name
+        _ => false
+    }
+}

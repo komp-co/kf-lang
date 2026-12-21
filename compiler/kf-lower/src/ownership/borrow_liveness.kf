@@ -29,12 +29,15 @@ struct LivenessFacts {
     val muts: List<MutatingMethod>
     /// View types, whose values borrow as `&T` does.
     val views: List<String>
+    /// The views among them that a `drop` reads at the end of their scope.
+    val dropping: List<String>
 }
 
 pub fun Module.borrow_liveness_module(diags: &var Diagnostics): void {
     var muts = List.new<MutatingMethod>()
     self.collect_mutating_methods(&var muts)
-    val facts = LivenessFacts { muts: muts, views: self.view_type_names() }
+    val views = self.view_type_names()
+    val facts = LivenessFacts { muts: muts, dropping: self.dropping_views(&views), views: views }
     // Which parameters consume their argument. By pointer: it holds move-only
     // lists.
     var param_table = self.build_param_table()
@@ -103,16 +106,9 @@ fun check_stmt_list(stmts: &List<Stmt>, facts: &LivenessFacts, ptable: Ptr<Param
             if !name_in(params, origin) {
                 report_returned_borrow_of_local(stmts, i, bound, origin, &facts.views, diags)
             }
-            val last = last_use_index(stmts, bound, i)
-            var j = i + 1
-            while j <= last {
-                if (stmts.at(j)).stmt_disturbs(origin, &facts.muts) {
-                    (stmts.at(j)).emit_outlives_error(bound, origin, diags)
-                } else if (stmts.at(j)).stmt_moves(origin, ptable) {
-                    (stmts.at(j)).emit_moved_error(bound, origin, diags)
-                }
-                j = j + 1
-            }
+            val runs_drop = (stmts.at(i)).binds_one_of(&facts.dropping)
+            val held = HeldBorrow { bound: bound, origin: origin, runs_drop: runs_drop }
+            held.check(stmts, i + 1, false, facts, ptable, diags)
         }
     }
 }
@@ -138,11 +134,6 @@ fun owning_origin(stmts: &List<Stmt>, at: uint64, origin: String, views: &List<S
     return current
 }
 
-fun Stmt.emit_outlives_error(borrow: str, origin: str, diags: &var Diagnostics): void {
-    val message = "`${origin}` cannot be changed here: `${borrow}` borrows it and is still used afterwards"
-    diags.emit(Diagnostic.new(Severity.Error, Label.new(self.span, message)))
-}
-
 /// `val view = text.as_str()` then `return view`: TypeCheck catches the
 /// direct form; here the origin is known, so the bound form is caught too.
 fun report_returned_borrow_of_local(stmts: &List<Stmt>, from: uint64, bound: str, origin: str, views: &List<String>,
@@ -165,11 +156,6 @@ fun name_in(names: &List<String>, name: str): bool {
     return false
 }
 
-fun Stmt.emit_moved_error(borrow: str, origin: str, diags: &var Diagnostics): void {
-    val message = "`${origin}` cannot be moved here: `${borrow}` borrows it and is still used afterwards"
-    diags.emit(Diagnostic.new(Severity.Error, Label.new(self.span, message)))
-}
-
 /// The local a `val`/`var` initializer borrows from, or "".
 fun Stmt.borrow_binding_origin(views: &List<String>): String {
     when (self.kind) {
@@ -184,6 +170,23 @@ fun init_borrow_origin(init_opt: Ptr<Expr>?, views: &List<String>): String {
     val e = unsafe { *init }
     if !e.ty.bl_ty_is_borrow(views) { return "" }
     return e.borrow_root_in(views)
+}
+
+/// The bound value's type is named in `types`.
+fun Stmt.binds_one_of(types: &List<String>): bool {
+    return when (self.kind) {
+        LetVal(_n, _t, init) => init?.ty?.is_named_in(types) ?: false
+        LetVar(_n, _t, init) => init?.ty?.is_named_in(types) ?: false
+        _ => false
+    }
+}
+
+fun Type.is_named_in(types: &List<String>): bool {
+    return when (self.kind) {
+        Struct(name) => names_view(types, name.as_str())
+        EnumTy(name) => names_view(types, name.as_str())
+        _ => false
+    }
 }
 
 fun Stmt.binding_name(): String {
@@ -202,17 +205,6 @@ fun Type.bl_ty_is_borrow(views: &List<String>): bool {
         EnumTy(name) => return names_view(views, name.as_str())
         _ => return false
     }
-}
-
-/// The last statement mentioning `name`, or `from` when nothing does.
-fun last_use_index(stmts: &List<Stmt>, name: str, from: uint64): uint64 {
-    var last = from
-    var i = from + 1
-    while i < stmts.size() {
-        if (stmts.at(i)).stmt_mentions(name) { last = i }
-        i = i + 1
-    }
-    return last
 }
 
 fun Type.is_mutating_method(method: str, muts: &List<MutatingMethod>): bool {

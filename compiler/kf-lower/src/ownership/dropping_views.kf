@@ -1,0 +1,48 @@
+// The view types whose values run a `drop` that may read what they borrow.
+
+import kf_core.ast.Module
+import kf_core.ast.borrow.names_view
+import kf_core.ast.declaration.*
+import kf_core.ast.subst.mangle_tyref
+
+/// A view with a `drop` of its own, or holding such a view.
+fun Module.dropping_views(views: &List<String>): List<String> {
+    var out = List.new<String>()
+    while td in &self.decls {
+        val drops = when (td.kind) {
+            ImplBlock(methods) => impl_has_drop_method(&methods)
+            TraitImpl(_trait_ref, methods) => impl_has_drop_method(&methods)
+            _ => false
+        }
+        if drops && names_view(views, td.name.as_str()) { out.push(td.name.as_string()) }
+    }
+    var grew = out.size() > 0
+    while grew {
+        grew = false
+        while td in &self.decls {
+            if !td.is_view_type() || names_contains(&out, td.name.as_str()) || !td.holds_one_of(&out) { continue }
+            out.push(td.name.as_string())
+            grew = true
+        }
+    }
+    return out
+}
+
+fun TopDecl.holds_one_of(names: &List<String>): bool {
+    when (self.kind) {
+        Struct(fields, _pub) => {
+            while field in &fields {
+                if names_contains(names, field.ty.mangle_tyref().as_str()) { return true }
+            }
+        }
+        EnumDecl(variants, _pub) => {
+            while variant in &variants {
+                while payload in &variant.payloads {
+                    if names_contains(names, payload.mangle_tyref().as_str()) { return true }
+                }
+            }
+        }
+        _ => { }
+    }
+    return false
+}

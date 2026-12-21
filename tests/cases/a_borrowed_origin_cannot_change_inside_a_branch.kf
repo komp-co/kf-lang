@@ -1,0 +1,10 @@
+//! build: fail
+//! deps: core, alloc
+// `text` is read after the `if`, whose branch may have moved the buffer.
+
+fun main(): int32 {
+    var out = String.from("a")
+    val text = out.as_str()
+    if out.byte_len() == 1 { out.append("b") }
+    return text.byte_len() as int32
+}

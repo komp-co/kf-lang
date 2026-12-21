@@ -1,0 +1,26 @@
+//! run: exit 0
+//! deps: core
+// `end` takes the frame, so its `drop` has run when the next one begins.
+
+struct Window { var frames: int32 }
+
+view struct Frame { val window: &var Window }
+
+impl Drop for Frame { fun drop(): void { self.window.frames = self.window.frames + 1 } }
+
+impl Frame {
+    fun number(): int32 { return self.window.frames }
+    consuming fun end(): void { }
+}
+
+impl Window {
+    mutating fun begin(): Frame { return Frame { window: self } }
+}
+
+fun main(): int32 {
+    var window = Window { frames: 0 }
+    val first = window.begin()
+    first.end()
+    val second = window.begin()
+    return second.number() - 1
+}

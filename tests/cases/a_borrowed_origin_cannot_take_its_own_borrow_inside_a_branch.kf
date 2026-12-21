@@ -1,0 +1,10 @@
+//! build: fail
+//! deps: core, alloc
+// `append` may move the buffer `text` points into while it copies `text`.
+
+fun main(): int32 {
+    var out = String.from("a")
+    val text = out.as_str()
+    if text.byte_len() == 1 { out.append(text) }
+    return 0
+}

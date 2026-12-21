@@ -1,0 +1,13 @@
+//! build: fail
+//! deps: core, alloc
+// One arm changes `out`, and `text` is read after them all.
+
+fun main(): int32 {
+    var out = String.from("a")
+    val text = out.as_str()
+    when (out.byte_len()) {
+        1 => { out.append("b") }
+        _ => { }
+    }
+    return text.byte_len() as int32
+}

@@ -575,6 +575,46 @@ if view == "a" { ... }         // last use of view
 out.append("b")                // fine
 ```
 
+That holds along every path, so a change inside an `if`, a `when` or a loop is
+rejected when the borrow may still be read after it. In a loop, the next pass
+counts:
+
+```kflat
+val view = out.as_str()
+if reset { out.append("b") }   // error: view is read below
+if view == "a" { ... }
+```
+
+A branch that returns has no "below", so there the origin may change.
+
+A [view](#view-types) with a `drop` is used once more, by that `drop`. It keeps
+its origin frozen to the end of its block, unless it is moved away first:
+
+```kflat
+struct Window { var frames: int32 }
+
+view struct Frame { val window: &var Window }
+
+impl Drop for Frame { fun drop(): void { println("end of frame ${self.window.frames}") } }
+
+impl Frame { consuming fun end(): void { } }
+
+impl Window {
+    mutating fun begin(): Frame {
+        self.frames = self.frames + 1
+        return Frame { window: self }
+    }
+}
+
+fun main(): int32 {
+    var window = Window { frames: 0 }
+    val first = window.begin()
+    first.end()                  // without this, the next line is an error
+    val second = window.begin()
+    return 0
+}
+```
+
 Reading the origin is not changing it, so a non-`mutating` method on it is
 always allowed while a borrow is live.
 
