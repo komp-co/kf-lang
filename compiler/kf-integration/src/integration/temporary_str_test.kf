@@ -1,23 +1,21 @@
 // A `str` the callee keeps must not point into a temporary `String`.
 
 import core.assert.assert_eq
-import alloc.list.*
 import kf_resolve.new_decl_table
 import kf_resolve.resolve_module
 import kf_typecheck.typecheck_module
 import kf_integration.harness.typed_crate_for
-import std.fs.scratch_path
 import testing.test
 
 extern "C" fun system(cmd: str): int32
 
 /// Whether checking `source` as a one-file crate reports the kept temporary.
 fun reports_kept_temporary(name: str, source: str): bool {
-    val root = scratch_path(name)
+    val root = Dir.scratch_path(name)
     unsafe { system("rm -rf ${root} && mkdir -p ${root}/src") }
-    write_file("${root}/kf.toml".as_str(), "[project]\nname = \"str_probe\"\nkind = \"lib\"\n")
+    File.write("${root}/kf.toml".as_str(), "[project]\nname = \"str_probe\"\nkind = \"lib\"\n").unwrap()
     val file = "${root}/src/lib.kf"
-    write_file(file, source)
+    File.write(file, source).unwrap()
     var crate = typed_crate_for(file)
     var table = new_decl_table()
     resolve_module(&var crate.module, &var table)
@@ -30,8 +28,7 @@ fun reports_kept_temporary(name: str, source: str): bool {
 
 @test
 fun a_temporary_string_pushed_as_a_str_is_rejected(): void {
-    val reported = reports_kept_temporary("kf_str_push", """import alloc.list.*
-pub fun f(): uint64 {
+    val reported = reports_kept_temporary("kf_str_push", """pub fun f(): uint64 {
     var names = ["T"]
     names.push(String.from("hello"))
     return names.size()
@@ -42,8 +39,7 @@ pub fun f(): uint64 {
 
 @test
 fun a_string_kept_in_a_local_may_be_pushed_as_a_str(): void {
-    val reported = reports_kept_temporary("kf_str_push_local", """import alloc.list.*
-pub fun f(): uint64 {
+    val reported = reports_kept_temporary("kf_str_push_local", """pub fun f(): uint64 {
     val kept = String.from("hello")
     var names = ["T"]
     names.push(kept)
@@ -55,8 +51,7 @@ pub fun f(): uint64 {
 
 @test
 fun a_generic_method_keeping_a_temporary_string_is_rejected(): void {
-    val reported = reports_kept_temporary("kf_str_method", """import alloc.list.*
-struct Bag<T> { var items: List<T> }
+    val reported = reports_kept_temporary("kf_str_method", """struct Bag<T> { var items: List<T> }
 impl Bag<T> {
     mutating fun add(item: T): void { self.items.push(item) }
 }
@@ -70,7 +65,7 @@ pub fun f(): void {
 
 @test
 fun a_generic_function_keeping_a_temporary_string_is_rejected(): void {
-    val reported = reports_kept_temporary("kf_str_function", """import alloc.list.*
+    val reported = reports_kept_temporary("kf_str_function", """
 fun keep<T>(xs: &var List<T>, item: T): void { xs.push(item) }
 pub fun f(): void {
     var xs = List.new<str>()

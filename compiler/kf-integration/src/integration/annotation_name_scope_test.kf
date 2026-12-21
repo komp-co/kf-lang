@@ -3,31 +3,25 @@
 // (#188). Needs two modules, so not a tests/cases file.
 
 import core.assert.assert_eq
-import alloc.path.Path
-import std.fs.absolute
 
 import kf_integration.harness.komp_check
-import std.fs.create_dir_all
-import std.fs.remove_dir_all
-import std.fs.scratch_path
-import std.fs.write_text
 import testing.test
 
 /// A bin whose `rules` module holds a private `hidden` and a `pub` `shown`,
 /// with `main` as its main file, where an unused import is an error.
 fun write_ruled(name: str, main: str): String {
-    val dir = scratch_path(name)
-    val _cleared = remove_dir_all(dir)
-    val _made = create_dir_all(Path.new("${dir}/src/rules"))
-    val libs = absolute("libs").normalized().raw
+    val dir = Dir.scratch_path(name)
+    val _cleared = Dir.remove_all(dir)
+    val _made = Dir.create_all("${dir}/src/rules")
+    val libs = Dir.current().join("libs").normalized().raw
     val deps = "[dependencies]\ncore = { path = \"${libs}/core\" }\nalloc = { path = \"${libs}/alloc\" }\n"
-    val _manifest = write_text("${dir}/kf.toml", "[project]\nname = \"${name}\"\nkind = \"bin\"\n${deps}")
-    val _lints = write_text("${dir}/lint.toml", "[lints]\nunused_import = \"deny\"\n")
+    val _manifest = File.write("${dir}/kf.toml", "[project]\nname = \"${name}\"\nkind = \"bin\"\n${deps}")
+    val _lints = File.write("${dir}/lint.toml", "[lints]\nunused_import = \"deny\"\n")
     val rules = """fun hidden(n: int64): bool { return n > 0 }
 pub fun shown(n: int64): bool { return n > 0 }
 """
-    val _rules = write_text("${dir}/src/rules/rules.kf", rules)
-    val _main = write_text("${dir}/src/main.kf", main)
+    val _rules = File.write("${dir}/src/rules/rules.kf", rules)
+    val _main = File.write("${dir}/src/main.kf", main)
     return String.from(dir)
 }
 
