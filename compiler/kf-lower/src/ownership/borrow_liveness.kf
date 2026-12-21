@@ -100,14 +100,18 @@ fun bl_check_top_decl(td: &TopDecl, facts: &LivenessFacts, ptable: Ptr<ParamTabl
 fun check_stmt_list(stmts: &List<Stmt>, facts: &LivenessFacts, ptable: Ptr<ParamTable>, params: &List<String>, diags: &var Diagnostics): void {
     while i in 0..stmts.size() {
         (stmts.at(i)).check_nested_blocks(facts, ptable, params, diags)
-        val origin = owning_origin(stmts, i, (stmts.at(i)).borrow_binding_origin(&facts.views), &facts.views)
+        val root = (stmts.at(i)).borrow_binding_origin(&facts.views)
+        val origin = owning_origin(stmts, i, root.clone(), &facts.views)
         if origin.as_str() != "" {
             val bound = (stmts.at(i)).binding_name()
             if !name_in(params, origin) {
                 report_returned_borrow_of_local(stmts, i, bound, origin, &facts.views, diags)
             }
+            if (stmts.at(i)).binds_detached(&facts.views) { continue }
+            if (stmts.at(i)).copies_a_reference() && origin == root { continue }
             val runs_drop = (stmts.at(i)).binds_one_of(&facts.dropping)
-            val held = HeldBorrow { bound: bound, origin: origin, runs_drop: runs_drop }
+            val place = (stmts.at(i)).borrowed_place(origin)
+            val held = HeldBorrow { bound: bound, origin: origin, place: place, runs_drop: runs_drop }
             held.check(stmts, i + 1, false, facts, ptable, diags)
         }
     }
@@ -170,6 +174,17 @@ fun init_borrow_origin(init_opt: Ptr<Expr>?, views: &List<String>): String {
     val e = unsafe { *init }
     if !e.ty.bl_ty_is_borrow(views) { return "" }
     return e.borrow_root_in(views)
+}
+
+/// The path a binding borrows when it starts at `origin` itself, else all of
+/// `origin`.
+fun Stmt.borrowed_place(origin: str): String {
+    val path = when (self.kind) {
+        LetVal(_n, _t, init) => init?.access_path() ?: String.from("")
+        LetVar(_n, _t, init) => init?.access_path() ?: String.from("")
+        _ => String.from("")
+    }
+    return if path_contains(origin, path) { path } else { String.from(origin) }
 }
 
 /// The bound value's type is named in `types`.

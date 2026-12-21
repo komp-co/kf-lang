@@ -587,6 +587,24 @@ if view == "a" { ... }
 
 A branch that returns has no "below", so there the origin may change.
 
+Lending the origin as `&var` is changing it, whether to a function or to a
+binding, since either may replace the value:
+
+```kflat
+val view = out.as_str()
+rewrite(&var out)              // error: view is read below
+println(view)
+```
+
+A borrow of one field leaves the fields beside it free. And a value made from
+the borrow may replace the origin, which is dropped only once the new value is
+there:
+
+```kflat
+val view = out.as_str()
+out = "${view}!"
+```
+
 A [view](#view-types) with a `drop` is used once more, by that `drop`. It keeps
 its origin frozen to the end of its block, unless it is moved away first:
 

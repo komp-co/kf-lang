@@ -70,14 +70,16 @@ fun typed_param(name: str, ty: TypeRef): Param {
     return Param.new(Span.none(), String.from(name), p)
 }
 
-fun string_ref(): TypeRef {
+fun string_ref(): TypeRef { return string_borrow(false) }
+
+fun string_borrow(mutable: bool): TypeRef {
     val inner: Ptr<TypeRef> = unsafe { alloc<TypeRef>() }
     unsafe { *inner = TypeRef.new(Span.none(), TypeRefKind.Named(intern("String"), List.new<TypeRef>())) }
-    return TypeRef.new(Span.none(), TypeRefKind.Reference(false, inner))
+    return TypeRef.new(Span.none(), TypeRefKind.Reference(mutable, inner))
 }
 
 /// `consume(s: String)` takes its argument by value; `observe(s: &String)`
-/// borrows it.
+/// borrows it, and `rewrite(s: &var String)` may replace it.
 fun sink_decls(): List<TopDecl> {
     var out = List.new<TopDecl>()
     var consume_params = List.new<Param>()
@@ -86,6 +88,10 @@ fun sink_decls(): List<TopDecl> {
     var observe_params = List.new<Param>()
     observe_params.push(typed_param("s", string_ref()))
     out.push(TopDecl.new(Span.none(), String.from("observe"), TopDeclKind.Function(observe_params, void_ret(), List.new<Stmt>(), true, false, false, false)))
+    var rewrite_params = List.new<Param>()
+    rewrite_params.push(typed_param("s", string_borrow(true)))
+    val rewrite = TopDeclKind.Function(rewrite_params, void_ret(), List.new<Stmt>(), true, false, false, false)
+    out.push(TopDecl.new(Span.none(), String.from("rewrite"), rewrite))
     return out
 }
 

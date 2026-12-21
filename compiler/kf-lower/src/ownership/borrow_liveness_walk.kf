@@ -129,13 +129,11 @@ fun Type.is_plain_borrow(): bool {
     }
 }
 
-fun Stmt.stmt_disturbs(origin: str, muts: &List<MutatingMethod>): bool {
+/// `place` is what is borrowed: `origin`, or a field path under it.
+fun Stmt.stmt_disturbs(origin: str, place: str, muts: &List<MutatingMethod>): bool {
     when (self.kind) {
         Assign(name, _rhs) => return name.as_str() == origin
-        AssignTo(place, _rhs) => {
-            val root = (unsafe { &*place }).borrow_root()
-            return root.as_str() == origin
-        }
+        AssignTo(target, _rhs) => return target.reaches(place)
         Expression(e) => return expr_mutates(unsafe { &*e }, origin, muts)
         LetVal(_n, _t, init) => return init_mutates(init.view(), origin, muts)
         LetVar(_n, _t, init) => return init_mutates(init.view(), origin, muts)
