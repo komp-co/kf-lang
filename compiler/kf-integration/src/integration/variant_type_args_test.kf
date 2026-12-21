@@ -1,0 +1,36 @@
+// What the checker says when a variant's type arguments do not fit its enum.
+
+import core.assert.assert_eq
+import testing.test
+
+/// Whether building `construction` over a two-parameter enum is refused with
+/// `message`.
+fun refuses(name: str, construction: str, message: str): bool {
+    val source = """pub enum Pair<A, B> { Left(A) Right(B) }
+pub enum Plain { One(int32) Two }
+
+pub fun build(): void {
+    val built = ${construction}
+}
+"""
+    return reports(name, source, message)
+}
+
+@test
+fun a_variant_with_too_few_type_arguments_says_so(): void {
+    val said = refuses("kf_variant_few", "Pair.Left<int32>(1)", "type `Pair` expects 2 type arguments, found 1")
+    assert_eq(said, true, "`B` is left open")
+}
+
+@test
+fun a_variant_with_too_many_type_arguments_says_so(): void {
+    val written = "Pair.Left<int32, int32, int32>(1)"
+    val said = refuses("kf_variant_many", written, "type `Pair` expects 2 type arguments, found 3")
+    assert_eq(said, true, "there is no third parameter")
+}
+
+@test
+fun a_variant_of_a_plain_enum_takes_no_type_arguments(): void {
+    val said = refuses("kf_variant_plain", "Plain.One<int32>(1)", "type `Plain` expects 0 type arguments, found 1")
+    assert_eq(said, true, "the enum has no parameter")
+}
