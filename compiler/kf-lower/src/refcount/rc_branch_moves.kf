@@ -90,6 +90,35 @@ fun List<SwitchArm>.all_leave(): bool {
     return true
 }
 
+/// Whether every path through `body` returns from the function: it ends in a
+/// return, and nothing in it jumps to a loop's end first.
+fun List<Stmt>.always_returns(): bool {
+    return self.always_leaves() && !self.jumps()
+}
+
+/// A `break` or `continue` anywhere, a nested loop's own included.
+fun List<Stmt>.jumps(): bool {
+    while s in &self {
+        val found = when (s.kind) {
+            Break => true
+            Continue => true
+            If(_c, then_body, else_body) => then_body.jumps() || else_body.jumps()
+            While(_c, body) => body.jumps()
+            Switch(_s, arms) => arms.any_jumps()
+            _ => false
+        }
+        if found { return true }
+    }
+    return false
+}
+
+fun List<SwitchArm>.any_jumps(): bool {
+    while arm in &self {
+        if arm.body.jumps() { return true }
+    }
+    return false
+}
+
 /// What a branch moved, as far as the code after it sees: nothing when it
 /// always leaves.
 fun RcCtx.moved_past(body: &List<Stmt>, before: &List<String>): List<String> {
