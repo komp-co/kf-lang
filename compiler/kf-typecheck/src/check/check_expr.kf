@@ -29,7 +29,10 @@ fun check_expr_kind(e: &var Expr, ctx: &var TypeCtx): void {
     val written = e.coerce
     if e.coerce == Coercion.WrittenAmp { e.coerce = Coercion.Identity }
     if e.coerce == Coercion.WrittenAmpVar { e.coerce = Coercion.Identity }
-    when (e.kind) {
+    // CONSTRAINT: an arm rewrites the node while it holds the children, so what
+    // replaces `kind` takes them over.
+    val node: Ptr<Expr> = e
+    when (unsafe { (*node).kind }) {
         LitInt(value) => {
             e.ty = Type.new_int32(e.span)
             if value > 2147483647 { note_wide_literal_seen(e.span, ctx) }
