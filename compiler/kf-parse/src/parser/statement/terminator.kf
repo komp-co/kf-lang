@@ -12,11 +12,14 @@ impl Parser {
             val span = t.span
             val msg = "expected end of line after this statement, found ${t.tok_str()}"
             self.parse_err(span, msg)
-            while !self.at_stmt_terminator() {
-                unsafe { self.advance() }
-            }
         }
-        if is_op(self.peek(), Operator.Semicolon) { unsafe { self.advance() } }
+        self.skip_to_stmt_terminator()
+    }
+
+    /// Skips to the end of the statement, past a `;`.
+    pub mutating fun skip_to_stmt_terminator(): void {
+        while !self.at_stmt_terminator() { self.advance() }
+        if is_op(self.peek(), Operator.Semicolon) { self.advance() }
     }
 
     /// End of line, `;`, `}` or EOF. The last two belong to whoever opened

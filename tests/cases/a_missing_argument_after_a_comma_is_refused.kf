@@ -1,0 +1,12 @@
+//! build: fail
+//! deps: core, alloc
+// `sum(3, )` has one argument, not two with a hole in the second, so the
+// arity check refuses it.
+
+fun sum(a: int32, b: int32): int32 {
+    return a + b
+}
+
+fun main(): int32 {
+    return sum(3, )
+}

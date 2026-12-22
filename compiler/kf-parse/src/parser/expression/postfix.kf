@@ -106,11 +106,11 @@ impl Parser {
             if label.byte_len() > 0 { argument.arg_name = intern(label) }
             arg_vec.push(argument)
             self.skip_newlines()
-            if is_op(self.peek(), Operator.Comma) {
-                unsafe { self.advance() }
-            } else {
-                break
-            }
+            if !is_op(self.peek(), Operator.Comma) { break }
+            self.advance()
+            self.skip_newlines()
+            // A comma before `)` ends the list.
+            if is_op(self.peek(), Operator.RParen) { break }
         }
         self.skip_newlines()
         val _rp = self.expect_op(Operator.RParen, "to close the argument list")
@@ -143,8 +143,10 @@ impl Parser {
                 if self.ends_a_field() {
                     val m = "field `${fname}` needs a value after `:`; to take a local of the same name, drop the `:`"
                     self.parse_err(self.peek().span, m)
+                    unsafe { *value_ptr = Expr.new_poison(self.peek().span) }
+                } else {
+                    unsafe { *value_ptr = self.parse_expr() }
                 }
-                unsafe { *value_ptr = self.parse_expr() }
             } else {
                 // `Point { x, y }` is `Point { x: x, y: y }`.
                 unsafe { *value_ptr = Expr.new(name_span, ExprKind.Variable(intern(fname))) }

@@ -1,0 +1,37 @@
+// How far one spelling is from another, for "did you mean".
+
+/// Levenshtein distance, abandoned past `cap`.
+pub fun edit_distance(a: str, b: str, cap: uint64): uint64 {
+    val an = a.byte_len()
+    val bn = b.byte_len()
+    if an > bn + cap { return cap + 1 }
+    if bn > an + cap { return cap + 1 }
+    var prev = List.new<uint64>()
+    var k = 0
+    while k <= bn {
+        prev.push(k)
+        k = k + 1
+    }
+    var i = 0
+    while i < an {
+        var cur = List.new<uint64>()
+        cur.push(i + 1)
+        var row_best = i + 1
+        var j = 0
+        while j < bn {
+            val cost: uint64 = if a.byte_at(i) == b.byte_at(j) { 0 } else { 1 }
+            var m = prev.get(j) + cost
+            val del = prev.get(j + 1) + 1
+            val ins = cur.get(j) + 1
+            if del < m { m = del }
+            if ins < m { m = ins }
+            cur.push(m)
+            if m < row_best { row_best = m }
+            j = j + 1
+        }
+        if row_best > cap { return cap + 1 }
+        prev = cur
+        i = i + 1
+    }
+    return prev.get(bn)
+}

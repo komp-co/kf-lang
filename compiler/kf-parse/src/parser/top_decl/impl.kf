@@ -204,6 +204,10 @@ impl Parser {
             } else if is_keyword(self.peek(), Keyword.Unsafe) {
                 if first_iter { method_span = self.peek().span }
                 unsafe { self.advance() }
+            } else if self.at_unknown_modifier() {
+                if first_iter { method_span = self.peek().span }
+                self.report_unknown_modifier()
+                self.advance()
             } else {
                 saw_modifier = false
             }

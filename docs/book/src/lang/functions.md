@@ -76,6 +76,18 @@ arguments too; the receiver is never named. A function used as a value keeps
 its full type, `(str, int32, int32) -> int32` above, so a call through a value
 gives every argument by position.
 
+A call's arguments may span lines, and a comma may follow the last one. It
+ends the list, so `connect("example.com", )` is a call with one argument:
+
+```kflat
+fun main(): int32 {
+    return connect(
+        "example.com",
+        port = 8080,
+    ) - 8083
+}
+```
+
 ## The return-path check
 
 The compiler verifies that every path through a value-returning function

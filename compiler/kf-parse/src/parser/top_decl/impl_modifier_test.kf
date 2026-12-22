@@ -1,0 +1,34 @@
+// A word before `fun` in an impl that is not a modifier.
+
+import core.assert.assert_eq
+
+import kf_parse.parser.parser_for
+import testing.test
+
+fun first_message(source: str): String {
+    var p = parser_for(source)
+    val _m = p.parse_module(List.new<String>())
+    if p.diags.size() == 0 { return String.from("") }
+    return p.diags.at(0).primary.message.clone()
+}
+
+@test
+fun a_misspelled_modifier_is_named(): void {
+    val message = first_message("impl G {\n    pub mutatin fun alma(): void {}\n}\n")
+    assert_eq(message.as_str(), "`mutatin` is not a modifier; did you mean `mutating`?", "the near miss is suggested")
+}
+
+@test
+fun an_unknown_word_before_fun_lists_the_modifiers(): void {
+    val message = first_message("impl G {\n    open fun alma(): void {}\n}\n")
+    assert_eq(message.as_str(),
+        "`open` is not a modifier; a method may be `pub`, `internal`, `static`, `mutating`, `consuming` or `unsafe`",
+        "nothing is close, so all are listed")
+}
+
+@test
+fun the_method_after_an_unknown_modifier_still_parses(): void {
+    var p = parser_for("impl G {\n    pub mutatin fun alma(): void {}\n    fun beta(): void {}\n}\n")
+    val _m = p.parse_module(List.new<String>())
+    assert_eq(p.diags.size(), 1, "one report, and the impl goes on")
+}
