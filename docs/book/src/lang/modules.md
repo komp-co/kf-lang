@@ -211,15 +211,16 @@ src/main.kf:4:12: error: cannot find function `double` in this scope
 A public generic may still call an `internal` helper from its own module: the
 helper travels in the interface with the generic, for the generic alone.
 
-`internal` is also accepted on a struct, an enum, a trait, a method and a
-field. There it means what leaving `pub` off means today, since those are not
-yet held to their module.
+A field is held to its module too: without `pub` or `internal`, only its
+own module may read it, write it or name it in a struct literal, and an
+`internal` field stops at its crate. [Structs](structs.md) has an example.
 
-On a struct or a field, `pub` is not checked yet: a private field can be
-read and written from any module and any crate, and naming a dependency's
-private struct fails in cc rather than in the checker ([#190]).
+`internal` is also accepted on a struct, an enum, a trait and a method.
+There it means what leaving `pub` off means today, since those are not yet
+held to their module. On a struct, `pub` is not checked yet: naming a
+dependency's private struct fails in cc rather than in the checker ([#53]).
 
-[#190]: https://github.com/komp-co/komp/issues/190
+[#53]: https://github.com/komp-co/kf-lang/issues/53
 
 ## Interface files (.kfi)
 

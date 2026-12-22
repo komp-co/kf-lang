@@ -115,7 +115,8 @@ fun resolve_dyn_trait_keeps_generic_argument(): bool {
         name: String.from("Widget"),
         fields: List.new<StructFieldInfo>(),
         is_refcounted: false,
-        owner_crate: CrateId.new_poison()
+        owner_crate: CrateId.new_poison(),
+        owner_module: intern("")
     })
     val message = dyn_resolution_message("Widget", List.new<TypeRef>(), signatures)
     assert_eq(message.as_str(), "`Widget` is not a trait", "declared non-traits receive a specific diagnostic")

@@ -171,7 +171,8 @@ fun borrow_test_apply(e: Expr, to: Type, ctx: &var TypeCtx): ArgCoerceResult {
 
 fun borrow_test_register_struct(name: str, ctx: &var TypeCtx): void {
     val signatures = ctx.sigs
-    unsafe { signatures.insert_struct(StructLayout { name: String.from(name), fields: List.new<StructFieldInfo>(), is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    unsafe { signatures.insert_struct(StructLayout { name: String.from(name), fields: List.new<StructFieldInfo>(), is_refcounted: false, owner_crate: CrateId.new_poison(),
+        owner_module: intern("") }) }
 }
 
 fun borrow_test_register_method(owner: str, name: str, expected: Type, is_static: bool, ctx: &var TypeCtx): void {

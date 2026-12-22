@@ -16,20 +16,49 @@ a semicolon — so a struct cannot be written on a single line. The same is true
 of enum variants.
 
 Fields are mutable by default when the struct itself is in a `var` binding.
-You can mark a field `pub` to export it from the crate:
+
+A field is private to its [module](modules.md), the directory its struct is
+declared in. `internal` opens it to the whole crate, and `pub` to every crate
+that depends on this one:
 
 ```kflat
-pub struct Point {
-    pub val x: int32    // both struct and field are public
-    pub val y: int32
+// src/player/player.kf
+pub struct Player {
+    var paddle: int32
+    internal var lives: int32
+    pub var points: int32
+}
+
+pub fun new_player(): Player {
+    return Player { paddle: 0, lives: 3, points: 0 }
 }
 ```
 
-`pub` on a struct or a field is not checked yet ([#190]): a private field
-can be read from anywhere, and naming a dependency's struct without `pub`
-passes `komp check` and fails when cc compiles it.
+`src/main.kf` is the crate's root module, so it may read `points` and
+`lives`, but not `paddle`. The same goes for writing to a field and for
+naming it in a struct literal:
 
-[#190]: https://github.com/komp-co/komp/issues/190
+```kflat
+import game.player.new_player
+
+fun main(): int32 {
+    val player = new_player()
+    println(player.points + player.lives)
+    return player.paddle
+}
+```
+
+```console
+$ komp check .
+src/main.kf:6:12: error: field `paddle` of `Player` is private to `game.player`
+        return player.paddle
+               ^~~~~~~~~~~~~
+```
+
+`pub` on the struct itself is not checked yet ([#53]): naming a dependency's
+struct without `pub` passes `komp check` and fails when cc compiles it.
+
+[#53]: https://github.com/komp-co/kf-lang/issues/53
 
 A struct with no fields may leave out its braces and end at its name. Such a
 struct is a handy place to group [static methods](#impl-blocks):

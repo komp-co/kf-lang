@@ -45,6 +45,9 @@ pub struct StructFieldInfo {
     pub val name: String
     pub val ty: Type
     pub val is_var: bool
+    pub val is_pub: bool
+    /// Visible in the declaring crate; from another crate, private.
+    pub val is_internal: bool
 }
 
 @derive(Clone)
@@ -54,6 +57,8 @@ pub struct StructLayout {
     pub val is_refcounted: bool
     /// The declaring crate, which a lookup from that crate prefers.
     pub val owner_crate: CrateId
+    /// The declaring module, which alone sees a private field.
+    pub val owner_module: Sym
 }
 
 pub struct VariantInfo {

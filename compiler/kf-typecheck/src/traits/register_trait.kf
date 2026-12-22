@@ -65,10 +65,16 @@ pub fun register_struct(td: &var TopDecl, sig_ptr: Ptr<SigTable>, diags: &var Di
                 if judges_storage { f_tr.validate_borrow_storage("a struct field", &var ctx0) }
                 val fty = f_tr.resolve_type_ref(&var ctx0)
                 fty.validate_dyn_placement(f_tr.span, &var ctx0)
-                fs.push(StructFieldInfo { name: f.name.as_string(), ty: fty, is_var: f.is_var })
+                fs.push(StructFieldInfo {
+                    name: f.name.as_string(), ty: fty, is_var: f.is_var, is_pub: f.is_pub, is_internal: f.is_internal
+                })
             }
             val sp = sig_ptr
-            unsafe { sp.insert_struct(StructLayout { name: td.name.as_string(), fields: fs, is_refcounted: false, owner_crate: td.crate }) }
+            val layout = StructLayout {
+                name: td.name.as_string(), fields: fs, is_refcounted: false, owner_crate: td.crate,
+                owner_module: td.module_path
+            }
+            unsafe { sp.insert_struct(layout) }
         }
         TraitImpl(tref, _methods) => {
             // Recorded in the first pre-pass, before any generic layout

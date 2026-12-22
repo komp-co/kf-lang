@@ -324,9 +324,15 @@ pub fun instantiate_generic_layout(name: String, args: &List<TypeRef>, mangled: 
             var fs = List.new<StructFieldInfo>()
             while f in &tmpl.fields {
                 val cty = subst_all_generics(f.ty, gi.type_params, argtys)
-                fs.push(StructFieldInfo { name: f.name, ty: cty, is_var: f.is_var })
+                fs.push(StructFieldInfo {
+                    name: f.name, ty: cty, is_var: f.is_var, is_pub: f.is_pub, is_internal: f.is_internal
+                })
             }
-            unsafe { sp.insert_struct(StructLayout { name: mangled, fields: fs, is_refcounted: false, owner_crate: tmpl.owner_crate }) }
+            val layout = StructLayout {
+                name: mangled, fields: fs, is_refcounted: false, owner_crate: tmpl.owner_crate,
+                owner_module: tmpl.owner_module
+            }
+            unsafe { sp.insert_struct(layout) }
             return
         }
         None => { }

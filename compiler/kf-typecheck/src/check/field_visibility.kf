@@ -1,0 +1,23 @@
+// A field without `pub` is used only in its declaring module; one marked
+// `internal`, only in its declaring crate.
+
+import kf_core.span.Span
+import kf_core.diagnostic.Diagnostic
+
+impl StructLayout {
+    /// Reports `field` when the code being checked may not use it; true if
+    /// it did.
+    pub fun reported_hidden_field(field: &StructFieldInfo, shown: str, span: Span, ctx: &var TypeCtx): bool {
+        if field.is_pub { return false }
+        val same_crate = ctx.owner_crate.raw == self.owner_crate.raw
+        val same_module = ctx.owner_module.id == self.owner_module.id || ctx.decl_module.id == self.owner_module.id
+        if same_crate && (field.is_internal || same_module) { return false }
+        val home = if field.is_internal {
+            String.from("`internal` to its crate")
+        } else {
+            "private to `${self.owner_module.as_str()}`"
+        }
+        ctx.emit(Diagnostic.error_at(span, "field `${field.name}` of `${shown}` is ${home}"))
+        return true
+    }
+}

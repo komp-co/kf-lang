@@ -1,0 +1,149 @@
+// A field without `pub` is used only in its own module, and one marked
+// `internal` only in its own crate.
+
+import core.assert.assert_eq
+import kf_core.diagnostic.Diagnostics
+import kf_driver.fresh_source_map
+import kf_driver.new_lint_config
+import kf_driver.checked_diagnostics
+import kf_integration.harness.assemble_project
+import kf_integration.harness.komp_build
+import testing.test
+
+fun player_module(): str {
+    return """pub struct Player {
+    var paddle: int32
+    internal var lives: int32
+    pub var points: int32
+}
+
+pub fun new_player(): Player { return Player { paddle: 1, lives: 3, points: 0 } }
+
+fun nudge(p: &var Player): void { p.paddle = p.paddle + 1 }
+"""
+}
+
+/// What checking `main` beside `src/player/player.kf` reports, a message a line.
+fun field_messages(name: str, main: str, sibling: str): String {
+    val dir = Dir.scratch_path(name)
+    val _cleared = Dir.remove_all(dir)
+    val _made = Dir.create_all("${dir}/src/player")
+    val libs = Dir.current().join("libs").normalized().raw
+    val deps = "[dependencies]\ncore = { path = \"${libs}/core\" }\nalloc = { path = \"${libs}/alloc\" }\n"
+    val _manifest = File.write("${dir}/kf.toml", "[project]\nname = \"${name}\"\nkind = \"bin\"\n${deps}")
+    val _main = File.write("${dir}/src/main.kf", main)
+    val _player = File.write("${dir}/src/player/player.kf", player_module())
+    if sibling.byte_len() > 0 { val _sibling = File.write("${dir}/src/player/sibling.kf", sibling) }
+    val smap = fresh_source_map()
+    var pdiags = Diagnostics.new()
+    var merged = assemble_project(dir, smap, &var pdiags)
+    var out = String.from("")
+    while d in &merged.checked_diagnostics(smap, &new_lint_config()) {
+        out.append("${d.primary.message}\n")
+    }
+    return out
+}
+
+@test
+fun a_private_field_is_not_read_from_another_module(): void {
+    val main = "import fv_read.player.new_player\n\nfun main(): int32 { return new_player().paddle }\n"
+    assert_eq(field_messages("fv_read", main, "").as_str(),
+        "field `paddle` of `Player` is private to `fv_read.player`\n", "read from the crate root")
+}
+
+@test
+fun a_private_field_is_not_written_from_another_module(): void {
+    val main = """import fv_write.player.new_player
+
+fun main(): int32 {
+    var p = new_player()
+    p.paddle = 9
+    return 0
+}
+"""
+    assert_eq(field_messages("fv_write", main, "").as_str(),
+        "field `paddle` of `Player` is private to `fv_write.player`\n", "an assignment is a use")
+}
+
+@test
+fun a_private_field_is_not_named_in_a_literal_from_another_module(): void {
+    val main = """import fv_lit.player.Player
+
+fun main(): int32 {
+    val p = Player { paddle: 1, lives: 3, points: 0 }
+    return p.points
+}
+"""
+    assert_eq(field_messages("fv_lit", main, "").as_str(),
+        "field `paddle` of `Player` is private to `fv_lit.player`\n", "a literal names every field")
+}
+
+@test
+fun a_private_field_is_used_anywhere_in_its_own_module(): void {
+    val sibling = """fun peek(p: &Player): int32 { return p.paddle }
+"""
+    val main = "import fv_same.player.new_player\n\nfun main(): int32 { return new_player().points }\n"
+    assert_eq(field_messages("fv_same", main, sibling).as_str(), "", "another file of the same directory")
+}
+
+@test
+fun an_internal_field_is_used_anywhere_in_its_crate(): void {
+    val main = "import fv_internal.player.new_player\n\nfun main(): int32 { return new_player().lives }\n"
+    assert_eq(field_messages("fv_internal", main, "").as_str(), "", "`internal` crosses modules")
+}
+
+@test
+fun a_derived_impl_sees_the_private_fields_beside_it(): void {
+    val sibling = """@derive(Clone, Equal)
+pub struct Ball {
+    val x: int32
+    val y: int32
+}
+
+pub fun ball(): Ball { return Ball { x: 1, y: 2 } }
+"""
+    val main = """import fv_derive.player.ball
+
+fun main(): int32 { return if ball() == ball().clone() { 0 } else { 1 } }
+"""
+    assert_eq(field_messages("fv_derive", main, sibling).as_str(), "", "the expansion is written beside the struct")
+}
+
+fun field_across_dir(name: str): str {
+    return Dir.scratch_path("kf_field_across_${name}")
+}
+
+fun write_field_across(name: str, kind: str, deps: str, source: str): void {
+    val dir = field_across_dir(name)
+    val _cleared = Dir.remove_all(dir)
+    val _made = Dir.create_all("${dir}/src")
+    val file = if kind == "lib" { "lib.kf" } else { "main.kf" }
+    val _manifest = File.write("${dir}/kf.toml", "[project]\nname = \"${name}\"\nkind = \"${kind}\"\n${deps}")
+    val _source = File.write("${dir}/src/${file}", source)
+}
+
+fun uses_player_library(): String {
+    write_field_across("fv_lib", "lib", "", player_module())
+    return String.from("[dependencies]\nfv_lib = { path = \"../kf_field_across_fv_lib\" }\n")
+}
+
+@test
+fun a_dependency_s_private_field_is_refused(): void {
+    write_field_across("fv_app_private", "bin", uses_player_library().as_str(),
+        "import fv_lib.new_player\n\nfun main(): int32 { return new_player().paddle }\n")
+    assert_eq(komp_build(field_across_dir("fv_app_private"), "") != 0, true, "the interface keeps the field private")
+}
+
+@test
+fun a_dependency_s_internal_field_is_refused(): void {
+    write_field_across("fv_app_internal", "bin", uses_player_library().as_str(),
+        "import fv_lib.new_player\n\nfun main(): int32 { return new_player().lives }\n")
+    assert_eq(komp_build(field_across_dir("fv_app_internal"), "") != 0, true, "`internal` stops at the crate")
+}
+
+@test
+fun a_dependency_s_pub_field_is_used(): void {
+    write_field_across("fv_app_pub", "bin", uses_player_library().as_str(),
+        "import fv_lib.new_player\n\nfun main(): int32 { return new_player().points }\n")
+    assert_eq(komp_build(field_across_dir("fv_app_pub"), ""), 0, "the control")
+}
