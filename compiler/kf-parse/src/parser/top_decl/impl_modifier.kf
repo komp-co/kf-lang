@@ -1,4 +1,5 @@
-// A word before `fun` in an impl that is not one of the method modifiers.
+// What may stand before `fun` in an impl, and what is reported when
+// something else does.
 
 import kf_core.diagnostic.alternatives
 import kf_core.diagnostic.edit_distance
@@ -38,5 +39,38 @@ impl Parser {
         var quoted = List.new<String>()
         while modifier in &METHOD_MODIFIERS { quoted.push("`${modifier}`") }
         self.parse_err(self.peek().span, "`${word}` is not a modifier; a method may be ${alternatives(&quoted)}")
+    }
+
+    mutating fun note_modifier(written: &var List<String>, word: str): void {
+        if written.any(|w| w.as_str() == word) { self.parse_err(self.peek().span, "`${word}` is written twice") }
+        written.push(String.from(word))
+    }
+
+    /// No `fun` came. Modifiers with nothing after them leave the line break
+    /// or `}` to the body loop; anything else is skipped to the end of its
+    /// line, brackets and all, so it costs one report.
+    mutating fun report_not_a_method(written: &List<String>): void {
+        val found = tok_str(self.peek())
+        if written.size() > 0 {
+            var spelled = ""
+            while w in written {
+                if spelled.byte_len() > 0 { spelled.append(" ") }
+                spelled.append(w)
+            }
+            self.parse_err(self.peek().span, "expected `fun` after `${spelled}`, found ${found}")
+        } else {
+            self.parse_err(self.peek().span, "expected a method (`fun`) or `type` in an impl, found ${found}")
+        }
+        var depth = 0
+        while !self.at_eof() {
+            val t = self.peek()
+            if depth == 0 && (t.tok_is_newline() || is_op(t, Operator.RBrace)) { break }
+            val opens = is_op(t, Operator.LBrace) || is_op(t, Operator.LParen) || is_op(t, Operator.LBracket)
+            if opens { depth = depth + 1 }
+            if depth > 0 && (is_op(t, Operator.RBrace) || is_op(t, Operator.RParen) || is_op(t, Operator.RBracket)) {
+                depth = depth - 1
+            }
+            self.advance()
+        }
     }
 }

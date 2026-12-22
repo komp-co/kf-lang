@@ -32,3 +32,35 @@ fun the_method_after_an_unknown_modifier_still_parses(): void {
     val _m = p.parse_module(List.new<String>())
     assert_eq(p.diags.size(), 1, "one report, and the impl goes on")
 }
+
+@test
+fun modifiers_with_no_fun_after_them_are_reported(): void {
+    val message = first_message("impl G {\n    pub mutating\n\n    pub mutating fun bump(): void {}\n}\n")
+    assert_eq(message.as_str(), "expected `fun` after `pub mutating`, found end of line", "a half-written method")
+}
+
+@test
+fun modifiers_before_the_closing_brace_are_reported(): void {
+    val message = first_message("impl G {\n    pub static }\n")
+    assert_eq(message.as_str(), "expected `fun` after `pub static`, found `}`", "the impl ended first")
+}
+
+@test
+fun a_repeated_modifier_is_reported(): void {
+    val message = first_message("impl G {\n    pub pub fun get(): int32 { return 1 }\n}\n")
+    assert_eq(message.as_str(), "`pub` is written twice", "once is enough")
+}
+
+@test
+fun a_declaration_that_is_not_a_method_is_reported_once(): void {
+    var p = parser_for("impl G {\n    val x = Foo {\n        a: 1\n    }\n    fun get(): int32 { return 1 }\n}\n")
+    val _m = p.parse_module(List.new<String>())
+    assert_eq(p.diags.size(), 1, "the whole line, braces and all, is one report")
+}
+
+@test
+fun a_declaration_that_is_not_a_method_is_named(): void {
+    val message = first_message("impl G {\n    val x = 3\n}\n")
+    val wanted = "expected a method (`fun`) or `type` in an impl, found keyword `val`"
+    assert_eq(message.as_str(), wanted, "what is allowed")
+}
