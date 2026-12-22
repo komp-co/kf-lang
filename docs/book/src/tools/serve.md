@@ -258,6 +258,15 @@ receiver would pick: one whose bound the type does not meet is left out, and
 a type's own method hides an extension of the same name. Hover on a method
 call picks the same way.
 
+After a type's name rather than a value, as in `Color.` or `Key.`, the items
+are the type's static functions, with kind `function`, and an enum's variants,
+with kind `variant` and the payload in `detail` (`Dark(int32)`).
+`receiver_type` is the type's name:
+
+```json
+{"schema_version":2,"file":"/w/src/lib.kf","offset":212,"prefix":"","receiver_type":"Shade","items":[{"label":"Light","kind":"variant","detail":"Light"},{"label":"Dark","kind":"variant","detail":"Dark(int32)"}]}
+```
+
 Anywhere else, the items are the names in scope at `offset`, and
 `receiver_type` is null:
 

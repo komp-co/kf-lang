@@ -1,0 +1,89 @@
+// Completion after a type's name: its static functions, and an enum's
+// variants. Offsets are found in the fixture text.
+
+import kf_integration.harness.typed_crate_for
+import kf_integration.harness.typed_crate_for_overlay
+import core.assert.assert_eq
+import kf_query.editor.render_completion_json
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+fun type_completion_path(): str {
+    return Dir.scratch_path("kf_query_type_completion/src/main.kf")
+}
+
+fun type_completion_source(): String {
+    var src = String.from("pub struct Point {\n    pub val x: int32\n}\n\n")
+    src.append("impl Point {\n")
+    src.append("    pub static fun origin(): Point { return Point { x: 0 } }\n")
+    src.append("    pub fun shifted(by: int32): Point { return Point { x: self.x + by } }\n")
+    src.append("}\n\n")
+    src.append("pub enum Shade {\n    Light\n    Dark(int32)\n}\n\n")
+    src.append("pub fun probe(): int32 {\n")
+    src.append("    val p = Point.origin()\n")
+    src.append("    val s = Shade.Light\n")
+    src.append("    return p.x\n")
+    src.append("}\n")
+    return src
+}
+
+fun prepare_type_completion(): void {
+    val root = Dir.scratch_path("kf_query_type_completion")
+    unsafe { system("rm -rf ${root} && mkdir -p ${root}/src") }
+    File.write(Dir.scratch_path("kf_query_type_completion/kf.toml"),
+        "[project]\nname = \"query_type_completion\"\nkind = \"lib\"\n").unwrap()
+    File.write(type_completion_path(), type_completion_source()).unwrap()
+}
+
+/// Just past the `.` that follows `written`.
+fun completion_after(written: str): String {
+    prepare_type_completion()
+    val src = type_completion_source()
+    val at = src.index_of(written) ?: return String.from("")
+    val crate = typed_crate_for(type_completion_path())
+    return render_completion_json("main.kf", (at + written.byte_len()) as uint32, &crate)
+}
+
+@test
+fun a_types_name_offers_its_static_functions(): void {
+    val json = completion_after("Point.")
+    assert_eq(json.contains("\"label\":\"origin\",\"kind\":\"function\",\"detail\":\"origin(): Point\""), true,
+        "a static is called through the type")
+}
+
+@test
+fun a_types_name_leaves_out_its_instance_methods(): void {
+    val json = completion_after("Point.")
+    assert_eq(json.contains("\"label\":\"shifted\""), false, "an instance method needs a value")
+}
+
+@test
+fun a_types_name_is_the_receiver(): void {
+    val json = completion_after("Point.")
+    assert_eq(json.contains("\"receiver_type\":\"Point\""), true, "the type itself is what the dot follows")
+}
+
+@test
+fun an_enums_name_offers_its_variants(): void {
+    val json = completion_after("Shade.")
+    assert_eq(json.contains("\"label\":\"Light\",\"kind\":\"variant\""), true, "a variant is written after its enum")
+}
+
+@test
+fun a_variant_shows_its_payload(): void {
+    val json = completion_after("Shade.")
+    assert_eq(json.contains("\"label\":\"Dark\",\"kind\":\"variant\",\"detail\":\"Dark(int32)\""), true,
+        "the payload says what to pass")
+}
+
+@test
+fun an_enums_name_answers_on_an_unfinished_line(): void {
+    prepare_type_completion()
+    var buffer = type_completion_source()
+    buffer = buffer.replace("val s = Shade.Light", "val s = Shade.")
+    val at = buffer.index_of("Shade.") ?: return
+    val crate = typed_crate_for_overlay(type_completion_path(), buffer)
+    val json = render_completion_json("main.kf", (at + 6) as uint32, &crate)
+    assert_eq(json.contains("\"label\":\"Light\""), true, "what is being typed does not parse yet")
+}

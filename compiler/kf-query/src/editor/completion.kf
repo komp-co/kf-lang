@@ -5,6 +5,7 @@
 import kf_core.ast.types.Type
 import kf_core.ast.types.TypeRef
 import kf_core.ast.declaration.TopDecl
+import kf_core.ast.declaration.Variant
 import kf_interface.emit.tyref_to_source
 import json.writer.*
 
@@ -14,8 +15,9 @@ import json.writer.*
 /// `receiver_type` is null off a member position, where the items are the
 /// names in scope, and null with no items when the receiver has no type: a
 /// list built from spelling looks authoritative and is worse than none.
-/// `kind` is `local`, `parameter`, `function`, `struct`, `enum`, `trait`,
-/// `field` or `method`.
+/// After a type's name the items are its static functions and an enum's
+/// variants. `kind` is `local`, `parameter`, `function`, `struct`, `enum`,
+/// `trait`, `field`, `method` or `variant`.
 pub fun render_completion_json(path: str, offset: uint32, crate: &TypedCrate): String {
     var out = JsonWriter.object()
     out.field_uint32("schema_version", 2)
@@ -42,8 +44,11 @@ pub fun render_completion_json(path: str, offset: uint32, crate: &TypedCrate): S
         return out.finish()
     }
     if !hit.found || hit.ty.is_poison() {
-        out.field_null("receiver_type")
-        out.field_raw("items", "[]")
+        // `Key.`: a type's name is no value, so the checker gave it no type.
+        val named = word_at(src, dot - 1)
+        val listed = crate.type_members_json(named)
+        if listed == null { out.field_null("receiver_type") } else { out.field_string("receiver_type", named) }
+        out.field_raw("items", (listed ?: String.from("[]")).as_str())
         return out.finish()
     }
     val owner = hit.ty.type_base_name()
@@ -126,6 +131,56 @@ fun TopDecl.add_methods(seen: &var List<String>, arr: &var JsonWriter): void {
             val rendered = mm.signature_of()
             if rendered.found {
                 push_item(seen, arr, mm.name.as_str(), "method", rendered.label)
+            }
+        }
+    }
+}
+
+/// What a dot after the type `name` reaches: the static functions of every impl
+/// naming it, and its variants when it is an enum. Null when no struct or enum
+/// is called `name`.
+fun TypedCrate.type_members_json(name: str): String? {
+    var found = false
+    var seen = List.new<String>()
+    var arr = JsonWriter.array()
+    while td in &self.module.decls {
+        if name != "" && td.name.as_str() == name {
+            when (td.kind) {
+                Struct(_fields, _pub) => found = true
+                EnumDecl(variants, _pub) => {
+                    found = true
+                    while v in &variants {
+                        push_item(&var seen, &var arr, v.name.as_str(), "variant", v.written().as_str())
+                    }
+                }
+                _ => {}
+            }
+            td.add_static_functions(&var seen, &var arr)
+        }
+    }
+    return if found { arr.finish() } else { null }
+}
+
+/// `Dark(int32)`, or the bare name without a payload.
+fun Variant.written(): String {
+    if self.payloads.is_empty() { return self.name.as_string() }
+    var out = String.from(self.name.as_str())
+    out.append("(")
+    while i in 0..self.payloads.size() {
+        if i > 0 { out.append(", ") }
+        out.append(self.payloads.at(i).tyref_to_source().as_str())
+    }
+    out.append(")")
+    return out
+}
+
+fun TopDecl.add_static_functions(seen: &var List<String>, arr: &var JsonWriter): void {
+    val members = self.impl_members()
+    while mm in &members {
+        if mm.method_is_static() {
+            val rendered = mm.signature_of()
+            if rendered.found {
+                push_item(seen, arr, mm.name.as_str(), "function", rendered.label)
             }
         }
     }
