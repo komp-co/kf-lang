@@ -278,8 +278,10 @@ The keywords come first, then the locals live at that point and the
 enclosing function's parameters and `self`, then the declarations the file
 can name, gated by the same import rules the checker uses. A local declared below the cursor, or inside a block the cursor is not
 in, is not offered. `@test` functions are left out: nothing calls them by
-name. Kinds are `keyword`, `local`, `parameter`, `function`, `struct`,
-`enum` and `trait` in scope, and `field` or `method` after a `.`.
+name. Kinds are `keyword`, `local`, `parameter`, `function`, `constant` (a
+top-level `val`, its type in `detail`), `struct`, `enum` and `trait` in
+scope; `field` or `method` after a value and a `.`; and `function` or
+`variant` after a type's name and a `.`.
 
 When the receiver has no type the checker could name, `receiver_type` is
 null and there are no items: a list built from spelling would be worse than

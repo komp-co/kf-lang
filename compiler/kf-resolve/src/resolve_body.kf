@@ -1,24 +1,57 @@
 // Stamps every name that refers to a top-level declaration with the DeclId
 // of the one it means where it is written (see scope.kf). Parameters and
 // locals keep the None they were parsed with; typecheck resolves those.
+// Parameter defaults are stamped too.
 
 import kf_core.ast.pattern.Arm
 import kf_core.ast.expression.view
 import kf_core.ast.expression.Expr
 import kf_core.ast.expression.FieldInit
 import kf_core.ast.declaration.DeclId
+import kf_core.ast.declaration.Param
 import kf_core.ast.declaration.TopDecl
+import kf_core.ast.declaration.TopDeclKind
 import kf_core.ast.statement.Stmt
 import kf_core.ast.statement.SwitchArm
 
 pub mutating fun TopDecl.resolve_decl_body(table: &var DeclTable): void {
     when (self.kind) {
-        Function(_p, _r, body, _pub, _u, _mut, _st) => resolve_stmt_list(&var body, table)
+        Function(params, ret, body, is_pub, is_unsafe, is_mutating, is_static) => {
+            resolve_stmt_list(&var body, table)
+            if params.has_a_default() {
+                val resolved = params.with_resolved_defaults(table)
+                self.kind = TopDeclKind.Function(resolved, ret, body, is_pub, is_unsafe, is_mutating, is_static)
+            }
+        }
         ImplBlock(methods) => resolve_decl_body_list(&var methods, table)
         TraitDecl(methods, _pub, _supers) => resolve_decl_body_list(&var methods, table)
         TraitImpl(_trait_ref, methods) => resolve_decl_body_list(&var methods, table)
         _ => {}
     }
+}
+
+fun List<Param>.has_a_default(): bool {
+    while param in &self {
+        if param.default != null { return true }
+    }
+    return false
+}
+
+/// A default names a top-level `val` or a variant like any expression does.
+fun List<Param>.with_resolved_defaults(table: &var DeclTable): List<Param> {
+    var out = List.new<Param>()
+    while param in &self {
+        var copied = param.clone()
+        val written = param.default
+        if written != null {
+            val boxed = written ?: continue
+            var value = (*boxed).clone()
+            value.resolve_expr(table)
+            copied.default = Box.new(value)
+        }
+        out.push(copied)
+    }
+    return out
 }
 
 fun resolve_decl_body_list(decls: &var List<TopDecl>, table: &var DeclTable): void {
