@@ -70,6 +70,31 @@ Every declared field must appear exactly once, and every initializer must have
 the field's declared type. A literal with an unknown, duplicate, or missing
 field is an error.
 
+A field written alone takes the local or parameter of the same name: `x` is
+short for `x: x`. The two forms mix in one literal:
+
+```kflat
+fun at(x: int32, y: int32): Point {
+    return Point { x, y }
+}
+
+fun on_the_axis(x: int32): Point {
+    return Point { x, y: 0 }
+}
+```
+
+A `:` with nothing after it is an error, not a default:
+
+```console
+$ komp check .
+src/main.kf:11:26: error: field `y` needs a value after `:`; to take a local of the same name, drop the `:`
+```
+
+Fields are always named. `Point { 1, 2 }` is an error, so reordering a
+struct's fields never silently swaps the values passed to it. A type with an
+obvious order gives itself a constructor, `static fun new(x: int32, y: int32)`,
+and is built with `Point.new(1, 2)`.
+
 Struct literals work anywhere an expression is expected — as a function
 argument, in a condition, as a return value:
 

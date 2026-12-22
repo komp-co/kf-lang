@@ -118,6 +118,12 @@ impl Parser {
         return arg_vec
     }
 
+    /// `,` or `}`: what follows a field, so no value came. A line break is
+    /// reported by `parse_expr` itself.
+    mutating fun ends_a_field(): bool {
+        return is_op(self.peek(), Operator.Comma) || is_op(self.peek(), Operator.RBrace)
+    }
+
     /// `Name { field: value, field }`; `{` is next. A field with no `:` is
     /// shorthand for `field: field`.
     mutating fun parse_struct_lit(name: Sym, span: Span): Expr {
@@ -134,6 +140,10 @@ impl Parser {
             val value_ptr: Ptr<Expr> = unsafe { alloc<Expr>() }
             if is_op(self.peek(), Operator.Colon) {
                 unsafe { self.advance() } // consume `:`
+                if self.ends_a_field() {
+                    val m = "field `${fname}` needs a value after `:`; to take a local of the same name, drop the `:`"
+                    self.parse_err(self.peek().span, m)
+                }
                 unsafe { *value_ptr = self.parse_expr() }
             } else {
                 // `Point { x, y }` is `Point { x: x, y: y }`.
