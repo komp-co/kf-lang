@@ -1,0 +1,55 @@
+// A lambda whose parameter type is inferred, in a library, over a struct:
+// the impl it becomes reaches the library's interface, and a crate that
+// depends on the library must read it. Needs two crates, so not a
+// tests/cases file.
+
+import core.assert.assert_eq
+import kf_integration.harness.komp_build
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+fun prepare_inferring_library(root: str): int32 {
+    val cmd = "rm -rf ${root} && mkdir -p ${root}/shapes/src ${root}/app/src && cp -r libs ${root}/libs"
+    val prepared = unsafe { system(cmd) }
+    if prepared != 0 { return prepared }
+    val libs = """core = { path = "../libs/core" }
+alloc = { path = "../libs/alloc" }
+"""
+    File.write(
+        "${root}/shapes/kf.toml".as_str(),
+        "[project]\nname = \"shapes\"\nkind = \"lib\"\n\n[dependencies]\n${libs}".as_str()
+    ).unwrap()
+    File.write("${root}/shapes/src/lib.kf".as_str(), """pub struct Item {
+    pub val size: int32
+}
+
+pub fun all(): List<Item> {
+    return [Item { size: 3 }, Item { size: 39 }]
+}
+
+pub fun larger_than(floor: int32): uint64 {
+    return all().count(|item| item.size > floor)
+}
+""").unwrap()
+    val shapes = "shapes = { path = \"../shapes\" }\n"
+    val app_toml = "[project]\nname = \"app\"\nkind = \"bin\"\n\n[dependencies]\n${libs}${shapes}"
+    File.write("${root}/app/kf.toml".as_str(), app_toml).unwrap()
+    File.write("${root}/app/src/main.kf".as_str(), """import shapes.larger_than
+
+fun main(): int32 {
+    return larger_than(0) as int32 + larger_than(10) as int32
+}
+""").unwrap()
+    return 0
+}
+
+@test
+fun a_dependent_builds_against_a_library_whose_lambdas_infer_a_struct(): void {
+    val root = "${Dir.scratch()}/kf_inferred_lambda_library"
+    assert_eq(prepare_inferring_library(root), 0, "the fixture is prepared")
+    val built = komp_build("${root}/app".as_str(), "")
+    assert_eq(built, 0, "the lambda's impl names `Item` in a form the dependent reads")
+    val ran = unsafe { system("${root}/app/target/kflat/app; test \"$?\" -eq 3") }
+    assert_eq(ran, 0, "both counts are right")
+}

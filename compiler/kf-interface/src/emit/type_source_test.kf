@@ -1,0 +1,26 @@
+import core.assert.assert_eq
+
+import kf_core.span.Span
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.TypeRefKind
+import kf_core.intern.intern
+import testing.test
+
+fun identity_type_ref(name: str, args: List<TypeRef>): TypeRef {
+    return TypeRef.new(Span.none(), TypeRefKind.Named(intern(name), args))
+}
+
+@test
+fun a_type_identity_is_written_as_its_name(): void {
+    // The checker's `crate::module::Name`; no type parser reads a `::`.
+    val written = identity_type_ref("base::shapes::Item", List.new<TypeRef>()).tyref_to_source()
+    assert_eq(written.as_str(), "Item", "the name a signature would have written")
+}
+
+@test
+fun a_type_identity_inside_arguments_is_written_as_its_name(): void {
+    var args = List.new<TypeRef>()
+    args.push(identity_type_ref("base::shapes::Item", List.new<TypeRef>()))
+    val written = identity_type_ref("Call1", args).tyref_to_source()
+    assert_eq(written.as_str(), "Call1<Item>", "an argument is written the same way")
+}
