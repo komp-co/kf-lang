@@ -258,6 +258,15 @@ receiver would pick: one whose bound the type does not meet is left out, and
 a type's own method hides an extension of the same name. Hover on a method
 call picks the same way.
 
+After a type's name rather than a value, as in `Color.` or `Key.`, the items
+are the type's static functions, with kind `function`, and an enum's variants,
+with kind `variant` and the payload in `detail` (`Dark(int32)`).
+`receiver_type` is the type's name:
+
+```json
+{"schema_version":2,"file":"/w/src/lib.kf","offset":212,"prefix":"","receiver_type":"Shade","items":[{"label":"Light","kind":"variant","detail":"Light"},{"label":"Dark","kind":"variant","detail":"Dark(int32)"}]}
+```
+
 Anywhere else, the items are the names in scope at `offset`, and
 `receiver_type` is null:
 
@@ -269,8 +278,10 @@ The keywords come first, then the locals live at that point and the
 enclosing function's parameters and `self`, then the declarations the file
 can name, gated by the same import rules the checker uses. A local declared below the cursor, or inside a block the cursor is not
 in, is not offered. `@test` functions are left out: nothing calls them by
-name. Kinds are `keyword`, `local`, `parameter`, `function`, `struct`,
-`enum` and `trait` in scope, and `field` or `method` after a `.`.
+name. Kinds are `keyword`, `local`, `parameter`, `function`, `constant` (a
+top-level `val`, its type in `detail`), `struct`, `enum` and `trait` in
+scope; `field` or `method` after a value and a `.`; and `function` or
+`variant` after a type's name and a `.`.
 
 When the receiver has no type the checker could name, `receiver_type` is
 null and there are no items: a list built from spelling would be worse than

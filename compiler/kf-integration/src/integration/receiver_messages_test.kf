@@ -10,7 +10,7 @@ fun elvis_on_a_result_names_the_written_type(): void {
     val v = xs ?: return 0
     return v.size()
 }
-""", "no variant `Some` on `Result<List<int32>, int32>` — `Some`, `None` and `?:` take an optional")
+""", "`Result<List<int32>, int32>` is not an optional")
     assert_eq(said, true, "the message spells the type as written")
 }
 
@@ -30,7 +30,7 @@ fun elvis_on_a_void_call_names_void(): void {
     val last = xs.pop() ?: return 0
     return last.byte_len()
 }
-""", "no variant `Some` on `void` — `Some`, `None` and `?:` take an optional")
+""", "`void` is not an optional")
     assert_eq(said, true, "a call returning void is not an optional")
 }
 
@@ -49,7 +49,7 @@ fun defaulting_elvis_on_an_integer_names_the_type(): void {
     val said = reports("kf_recv_elvis_int", """pub fun pick(n: int32): int32 {
     return n ?: 3
 }
-""", "no variant `Some` on `int32` — `Some`, `None` and `?:` take an optional")
+""", "`int32` is not an optional")
     assert_eq(said, true, "the defaulting form checks its left side too")
 }
 

@@ -155,6 +155,7 @@ fun TopDecl.decl_noun(): String {
         EnumDecl(_v, _p) => noun = String.from("an enum")
         TraitDecl(_m, _p, _s) => noun = String.from("a trait")
         Extern(_p, _r, _pu, _u) => noun = String.from("an extern")
+        Constant(_t, _v, _p) => noun = String.from("a top-level `val`")
         _ => {}
     }
     return noun

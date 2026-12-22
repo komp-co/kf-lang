@@ -1,0 +1,105 @@
+// What the editor answers about a top-level `val`: completion offers it, and
+// references and rename reach its uses. Offsets are found in the fixture.
+
+import kf_integration.harness.typed_crate_for
+import core.assert.assert_eq
+import kf_query.editor.render_completion_json
+import kf_query.editor.render_references_json
+import kf_query.editor.render_rename_json
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+fun constant_fixture_path(): str {
+    return Dir.scratch_path("kf_query_constant/src/main.kf")
+}
+
+val CONSTANT_SOURCE: str = """pub val PADDLE_HEIGHT: float32 = 100
+
+pub fun probe(): float32 {
+    val half = PADDLE_HEIGHT / 2.0
+    return half + PADDLE_HEIGHT
+}
+"""
+
+fun constant_crate(): TypedCrate {
+    val root = Dir.scratch_path("kf_query_constant")
+    unsafe { system("rm -rf ${root} && mkdir -p ${root}/src") }
+    File.write(Dir.scratch_path("kf_query_constant/kf.toml"),
+        "[project]\nname = \"query_constant\"\nkind = \"lib\"\n").unwrap()
+    File.write(constant_fixture_path(), CONSTANT_SOURCE).unwrap()
+    return typed_crate_for(constant_fixture_path())
+}
+
+/// The byte where the `nth` (from 0) `PADDLE_HEIGHT` starts.
+fun constant_at(nth: uint64): uint64 {
+    var from: uint64 = 0
+    var found: uint64 = 0
+    while _i in 0..nth + 1 {
+        found = CONSTANT_SOURCE.index_of_from("PADDLE_HEIGHT", from).unwrap()
+        from = found + 1
+    }
+    return found
+}
+
+fun span_json(start: uint64): String {
+    return "\"byte_start\":${start},\"byte_end\":${start + 13}"
+}
+
+@test
+fun completion_offers_a_top_level_val(): void {
+    val crate = constant_crate()
+    val at = CONSTANT_SOURCE.index_of("val half").unwrap()
+    val json = render_completion_json("main.kf", at as uint32, &crate)
+    assert_eq(json.contains("\"label\":\"PADDLE_HEIGHT\",\"kind\":\"constant\",\"detail\":\"float32\""), true,
+        "a top-level val is a name in scope, with its type")
+}
+
+@test
+fun references_reach_a_top_level_vals_uses(): void {
+    val crate = constant_crate()
+    val json = render_references_json("main.kf", constant_at(0) as uint32, &crate)
+    assert_eq(json.contains(span_json(constant_at(2)).as_str()), true, "the second use is a reference")
+}
+
+@test
+fun references_start_from_a_use_of_a_top_level_val(): void {
+    val crate = constant_crate()
+    val json = render_references_json("main.kf", constant_at(1) as uint32, &crate)
+    assert_eq(json.contains(span_json(constant_at(2)).as_str()), true, "a use finds the other uses")
+}
+
+@test
+fun rename_edits_a_top_level_val_and_its_uses(): void {
+    val crate = constant_crate()
+    val json = render_rename_json("main.kf", constant_at(1) as uint32, "PLAYER_HEIGHT", &crate)
+    val edited = json.contains("\"ok\":true") && json.contains(span_json(constant_at(0)).as_str()) &&
+        json.contains(span_json(constant_at(1)).as_str()) && json.contains(span_json(constant_at(2)).as_str())
+    assert_eq(edited, true, "the declaration and both uses: ${json}")
+}
+
+val DEFAULT_SOURCE: str = """pub val PADDLE_HEIGHT: float32 = 100
+
+pub fun scaled(by: float32 = PADDLE_HEIGHT): float32 {
+    return by * 2.0
+}
+
+pub fun probe(): float32 {
+    return scaled() + scaled(PADDLE_HEIGHT)
+}
+"""
+
+/// A call that leaves out a defaulted argument gets the default's literal,
+/// not another use to edit: each written name is edited once.
+@test
+fun rename_of_a_top_level_val_in_a_default_edits_each_name_once(): void {
+    val root = Dir.scratch_path("kf_query_constant_default")
+    unsafe { system("rm -rf ${root} && mkdir -p ${root}/src") }
+    File.write("${root}/kf.toml", "[project]\nname = \"query_constant_default\"\nkind = \"lib\"\n").unwrap()
+    File.write("${root}/src/main.kf", DEFAULT_SOURCE).unwrap()
+    val crate = typed_crate_for(Dir.scratch_path("kf_query_constant_default/src/main.kf"))
+    val at = DEFAULT_SOURCE.index_of("PADDLE_HEIGHT").unwrap() as uint32
+    val json = render_rename_json("main.kf", at, "TALL", &crate)
+    val edits = json.substring(json.index_of("\"edits\"").unwrap(), json.byte_len())
+    assert_eq(edits.split("byte_start").size(), 4, "three written names, three edits: ${json}")
+}

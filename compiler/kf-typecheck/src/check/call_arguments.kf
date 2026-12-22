@@ -160,7 +160,16 @@ fun Expr.is_constant_default(ctx: &var TypeCtx): bool {
 /// The default, typed where the callee is declared, so it may name what that
 /// module sees and nothing of the caller's. Poison when the declaration
 /// reports it.
+/// Filled in where the call leaves the argument out, so it names nothing:
+/// an editor would take it for a use written at the declaration.
 fun Param.default_value(target: &ArgumentTarget, slot: uint64, ctx: &var TypeCtx): Expr? {
+    var value = self.checked_default(target, slot, ctx) ?: return null
+    value.decl = null
+    value.constant = intern("")
+    return value
+}
+
+fun Param.checked_default(target: &ArgumentTarget, slot: uint64, ctx: &var TypeCtx): Expr? {
     val written = self.default ?: return null
     var value = (*written).clone()
     if !value.is_constant_default(ctx) || slot >= target.types.size() {

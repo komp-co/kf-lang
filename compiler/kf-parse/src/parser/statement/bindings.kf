@@ -74,7 +74,9 @@ impl Parser {
     ///
     /// Binding through the arm keeps ownership right: the payload is neither
     /// cloned nor dropped twice. Typecheck enforces that the bail diverges.
+    /// The patterns carry OPT's span: an error about them is about OPT.
     mutating fun desugar_elvis(name: String, subject: Expr, span: Span, is_var: bool): Stmt {
+        val subject_span = subject.span
         val bail = self.parse_elvis_bail()
         if !stmts_diverge(&bail) {
             self.parse_err(span, String.from("a braced `?:` right-hand side is a BAIL, so it must diverge (end it with `return`, `break` or `continue`) — after it the binding does not exist. To supply a default value instead, drop the braces: `?: <value>`"))
@@ -101,11 +103,11 @@ impl Parser {
         var some_payloads = List.new<Pattern>()
         some_payloads.push(Pattern.new(span, PatternKind.Identifier(intern(binder))))
         val some_pat_box: Ptr<Pattern> = unsafe { alloc<Pattern>() }
-        unsafe { *some_pat_box = Pattern.new(span, PatternKind.Variant(intern("Some"), some_payloads)) }
+        unsafe { *some_pat_box = Pattern.new(subject_span, PatternKind.Variant(intern("Some"), some_payloads)) }
         val some_arm = Arm.new(span, some_pat_box, null, rest)
 
         val none_pat_box: Ptr<Pattern> = unsafe { alloc<Pattern>() }
-        unsafe { *none_pat_box = Pattern.new(span, PatternKind.Variant(intern("None"), List.new<Pattern>())) }
+        unsafe { *none_pat_box = Pattern.new(subject_span, PatternKind.Variant(intern("None"), List.new<Pattern>())) }
         val none_arm = Arm.new(span, none_pat_box, null, bail)
 
         var arms = List.new<Arm>()
