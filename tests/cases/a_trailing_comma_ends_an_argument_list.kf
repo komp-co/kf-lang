@@ -1,0 +1,14 @@
+//! run: exit 7
+//! deps: core, alloc
+// A comma before `)` ends the list; it does not add an argument.
+
+fun sum(a: int32, b: int32): int32 {
+    return a + b
+}
+
+fun main(): int32 {
+    return sum(
+        3,
+        4,
+    )
+}

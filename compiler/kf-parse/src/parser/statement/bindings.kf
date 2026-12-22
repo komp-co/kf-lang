@@ -128,8 +128,8 @@ impl Parser {
         var one = List.new<Stmt>()
         val diags_before: uint64 = self.diags.size()
         one.push(self.parse_stmt())
-        // A statement that already reported keeps its own wreckage.
-        if self.diags.size() == diags_before { self.require_stmt_terminator() }
+        // A statement that already reported skips the rest of its line quietly.
+        if self.diags.size() == diags_before { self.require_stmt_terminator() } else { self.skip_to_stmt_terminator() }
         return one
     }
 

@@ -263,16 +263,18 @@ impl Parser {
             At => return self.advance_and_poison_expr(span)
             // `!!` needs a value on its left.
             BangBang => return self.advance_and_poison_expr(span)
-            RParen => return Expr.new_poison(span)
+            // A closer, `,` or `:` ends whatever held the expression, so it
+            // is reported and left for that to consume.
+            RParen => return self.missing_expression(span)
             LBrace => return Expr.new_poison(span)
-            RBrace => return Expr.new_poison(span)
+            RBrace => return self.missing_expression(span)
             LBracket => {
                 val literal = self.parse_list_literal(span)
                 return self.parse_postfix(literal)
             }
-            RBracket => return Expr.new_poison(span)
-            Comma => return Expr.new_poison(span)
-            Colon => return Expr.new_poison(span)
+            RBracket => return self.missing_expression(span)
+            Comma => return self.missing_expression(span)
+            Colon => return self.missing_expression(span)
         }
     }
 
@@ -290,6 +292,11 @@ impl Parser {
     mutating fun cast_prefixed(prefixed: Expr): Expr {
         if self.cast_after_prefix || !is_keyword(self.peek(), Keyword.As) { return prefixed }
         return self.parse_postfix(prefixed)
+    }
+
+    mutating fun missing_expression(span: Span): Expr {
+        self.expr_expected_err(span, tok_str(self.peek()))
+        return Expr.new_poison(span)
     }
 
     mutating fun advance_and_poison_expr(span: Span): Expr {
