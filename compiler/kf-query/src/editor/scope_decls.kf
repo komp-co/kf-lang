@@ -22,6 +22,11 @@ fun collect_crate_decls(decls: &List<TopDecl>, crate: &TypedCrate, out: &var Lis
             Struct(_fields, _pub) => add_item(out, seen, td.name.as_str(), "struct", "")
             EnumDecl(_variants, _pub) => add_item(out, seen, td.name.as_str(), "enum", "")
             TraitDecl(_methods, _pub, _supers) => add_item(out, seen, td.name.as_str(), "trait", "")
+            Constant(ty, _value, is_pub) => {
+                if td.function_is_callable_here(is_pub, own, crate) {
+                    add_item(out, seen, td.name.as_str(), "constant", tyref_ptr_text(ty).as_str())
+                }
+            }
             _ => {}
         }
     }
@@ -42,7 +47,8 @@ fun own_module(decls: &List<TopDecl>, file_id: uint32): Sym {
 
 /// Same module: yes. Any other, in this crate or another: `pub` and the
 /// declaring module imported. Skipped when the checker's own gate is off, so
-/// completion offers exactly what compiles.
+/// completion offers exactly what compiles. A top-level `val` imports the same
+/// way.
 fun TopDecl.function_is_callable_here(is_pub: bool, own: Sym, crate: &TypedCrate): bool {
     if own.id != 0 && self.module_path.id == own.id { return true }
     if !unsafe { &*crate.sigs }.gate_visibility { return true }

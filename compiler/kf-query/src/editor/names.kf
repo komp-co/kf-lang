@@ -46,7 +46,13 @@ fun name_decl_list(decls: &List<TopDecl>, found: &var List<NameSpan>): void {
 fun TopDecl.name_decl(found: &var List<NameSpan>): void {
     self.name_decl_own(found)
     when (self.kind) {
-        Function(_p, _r, body, _pub, _u, _mut, _st) => name_stmt_list(body, found)
+        Function(params, _r, body, _pub, _u, _mut, _st) => {
+            while param in &params {
+                val default = param.default ?: continue
+                default.name_expr(found)
+            }
+            name_stmt_list(body, found)
+        }
         Struct(fields, _pub) => {
             while field in &fields {
                 found.push(member_name(field.span, "field", self.name.as_str(), field.name.as_str(), true))
@@ -87,6 +93,7 @@ fun TopDecl.decl_role(): Sym {
         Struct(_f, _p) => role = intern("type")
         EnumDecl(_v, _p) => role = intern("type")
         TraitDecl(_m, _p, _s) => role = intern("type")
+        Constant(_t, _v, _p) => role = intern("variable")
         _ => {}
     }
     return role
@@ -228,8 +235,14 @@ fun Expr.name_receiver(recv: Ptr<Expr>, found: &var List<NameSpan>): void {
     found.set(at, retyped)
 }
 
-/// Literals, operators and casts have no name.
+/// Literals, operators and casts have no name. A top-level `val`'s use was
+/// replaced by its literal, and remembers the name in `constant`.
 fun Expr.record_name(found: &var List<NameSpan>): void {
+    if self.constant.as_str() != "" {
+        val role = intern("variable")
+        found.push(NameSpan { span: self.span, decl: self.decl, role: role, is_decl: false, member: intern("") })
+        return
+    }
     if self.is_variant_ctor {
         self.record_variant(found)
         return

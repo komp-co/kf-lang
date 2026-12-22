@@ -17,7 +17,7 @@ import json.writer.*
 /// list built from spelling looks authoritative and is worse than none.
 /// After a type's name the items are its static functions and an enum's
 /// variants. `kind` is `local`, `parameter`, `function`, `struct`, `enum`,
-/// `trait`, `field`, `method` or `variant`.
+/// `trait`, `constant`, `field`, `method` or `variant`.
 pub fun render_completion_json(path: str, offset: uint32, crate: &TypedCrate): String {
     var out = JsonWriter.object()
     out.field_uint32("schema_version", 2)
