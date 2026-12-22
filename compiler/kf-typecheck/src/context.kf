@@ -43,6 +43,10 @@ pub view struct TypeCtx {
     pub var fn_owner: String
     pub var owner_crate: CrateId
     pub var owner_module: Sym
+    /// Where the declaration being checked is written. It differs from
+    /// `owner_module` for a template's expansion, whose names resolve in the
+    /// template's module but which sees the private fields beside it.
+    pub var decl_module: Sym
     /// The file whose imports gate lookups; several files share a directory.
     pub var owner_file: uint32
     /// Owns dynamic layouts requested here; null for lookup-only contexts.
@@ -125,6 +129,7 @@ pub fun new_type_ctx(return_ty: Type, diags: &var Diagnostics, table: Ptr<DeclTa
         fn_owner: "",
         owner_crate: CrateId.new_poison(),
         owner_module: intern(""),
+        decl_module: intern(""),
         owner_file: 0,
         metadata_owner: unsafe { 0 as Ptr<TopDecl> },
         params: List.new<String>(),

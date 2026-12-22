@@ -135,9 +135,8 @@ on a struct holding one ([#299]). Compare or print the elements instead.
 
 ## Modules
 
-- `pub` is not checked on a struct or a field: a private field can be read
-  and written from any module and any crate, and naming a dependency's
-  private struct passes `komp check` and fails in cc ([#190]).
+- `pub` is not checked on a struct: naming a dependency's private struct
+  passes `komp check` and fails in cc ([kf-lang#53]).
 
 ## std is thin, and not implicit
 
@@ -215,7 +214,7 @@ not agree with it in every case.
 [#58]: https://github.com/komp-co/komp/issues/58
 [#73]: https://github.com/komp-co/komp/issues/73
 [#79]: https://github.com/komp-co/komp/issues/79
-[#190]: https://github.com/komp-co/komp/issues/190
+[kf-lang#53]: https://github.com/komp-co/kf-lang/issues/53
 [#194]: https://github.com/komp-co/komp/issues/194
 [#216]: https://github.com/komp-co/komp/issues/216
 [#187]: https://github.com/komp-co/kf-lang/issues/187

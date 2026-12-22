@@ -19,10 +19,27 @@ import kf_typecheck.check.check_stmt
 import kf_typecheck.check.control.when_is_exhaustive
 import kf_typecheck.check.value_params_of
 
+/// Where a declaration is written, and the module its names resolve in,
+/// which differs for a template's expansion.
+struct DeclSite {
+    val crate: CrateId
+    val scope_module: Sym
+    val module: Sym
+    val file: uint32
+}
+
+impl DeclSite {
+    static fun of(td: &TopDecl): DeclSite {
+        return DeclSite {
+            crate: td.crate, scope_module: td.scope_module(), module: td.module_path, file: td.span.file_id
+        }
+    }
+}
+
 /// Checked again from a fresh copy while uses decide a binding after earlier
 /// uses saw its provisional type, each time with every decision so far.
-fun check_fn_body(metadata_owner: Ptr<TopDecl>, owner: String, owner_crate: CrateId, owner_module: Sym,
-    owner_file: uint32, self_name: String, impl_target: String, impl_trait: String, impl_trait_args: String,
+fun check_fn_body(metadata_owner: Ptr<TopDecl>, owner: String, site: DeclSite, self_name: String,
+    impl_target: String, impl_trait: String, impl_trait_args: String,
     impl_method: String, self_mutable: bool, generics: List<String>, params: &List<Param>, ret_ptr: Ptr<TypeRef>,
     body: &var List<Stmt>, diags: &var Diagnostics, sigs: Ptr<SigTable>): void {
     var subst = Substitution.new()
@@ -37,9 +54,10 @@ fun check_fn_body(metadata_owner: Ptr<TopDecl>, owner: String, owner_crate: Crat
         ctx.impl_trait_args = impl_trait_args.clone()
         ctx.impl_method = impl_method.clone()
         ctx.seed_generics(generics.clone())
-        ctx.owner_crate = owner_crate
-        ctx.owner_module = owner_module
-        ctx.owner_file = owner_file
+        ctx.owner_crate = site.crate
+        ctx.owner_module = site.scope_module
+        ctx.decl_module = site.module
+        ctx.owner_file = site.file
         ctx.metadata_owner = metadata_owner
         ctx.declare_value_params()
         if !impl_target.as_str().equals("") {
@@ -197,6 +215,7 @@ fun emit_missing_return_err(diags: &var Diagnostics, span: Span, fn_name: String
 }
 
 fun check_method_body(struct_name: String, generics: List<String>, impl_trait: String, impl_trait_args: String, td: &var TopDecl, diags: &var Diagnostics, sigs: Ptr<SigTable>): void {
+    val site = DeclSite.of(td)
     when (td.kind) {
         Function(params, ret_ptr, body, _pub, _unsafe, is_mutating, is_static) => {
             // An instance `clone` must return Self: the glue assumes it.
@@ -228,7 +247,7 @@ fun check_method_body(struct_name: String, generics: List<String>, impl_trait: S
             while own_body_generic in &own_body_generics {
                 body_generics.push(own_body_generic)
             }
-            check_fn_body(td, owner, td.crate, td.scope_module(), td.span.file_id, self_name, struct_name, impl_trait, impl_trait_args, td.name.as_string(), is_mutating, body_generics, params, ret_ptr, &var body, diags, sigs)
+            check_fn_body(td, owner, site, self_name, struct_name, impl_trait, impl_trait_args, td.name.as_string(), is_mutating, body_generics, params, ret_ptr, &var body, diags, sigs)
         }
         _ => { }
     }

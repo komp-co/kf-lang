@@ -69,12 +69,14 @@ fun stdout_layout(crate: str, field_count: uint64): StructLayout {
     var fs = List.new<StructFieldInfo>()
     var i: uint64 = 0
     while i < field_count {
-        fs.push(StructFieldInfo { name: String.from("f"), ty: Type.new_int32(Span.none()), is_var: true })
+        fs.push(StructFieldInfo { name: String.from("f"), ty: Type.new_int32(Span.none()), is_var: true,
+            is_pub: true, is_internal: false })
         i = i + 1
     }
     return StructLayout { name: String.from("Stdout"), fields: fs, is_refcounted: false, owner_crate: CrateId.new(
         crate
-    ) }
+    ),
+        owner_module: intern("") }
 }
 
 /// Core registers a field-less `Stdout` first; the program declares its own.
@@ -108,7 +110,8 @@ fun a_crate_declaring_no_such_type_takes_the_first(): void {
 @test
 fun a_crates_own_enum_hides_another_crates_struct(): void {
     var sigs = new_sig_table()
-    sigs.insert_struct(StructLayout { name: String.from("Duration"), fields: List.new<StructFieldInfo>(), is_refcounted: false, owner_crate: CrateId.new("core") })
+    sigs.insert_struct(StructLayout { name: String.from("Duration"), fields: List.new<StructFieldInfo>(), is_refcounted: false, owner_crate: CrateId.new("core"),
+        owner_module: intern("") })
     sigs.insert_type_identity(TypeIdentity.new(CrateId.new("program"), intern("program"), intern("Duration")))
     sigs.insert_enum(EnumLayout { name: String.from("Duration"), variants: List.new<VariantInfo>(), owner_crate: CrateId.new("program") })
     assert_eq(

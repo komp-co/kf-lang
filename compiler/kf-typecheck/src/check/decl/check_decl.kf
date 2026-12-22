@@ -446,6 +446,7 @@ fun register_impl_method(struct_name: String, impl_tps: List<TypeParam>, td: &va
 fun check_top_decl(td: &var TopDecl, _table: &var DeclTable, diags: &var Diagnostics, sigs: Ptr<SigTable>): void {
     // An interface-loaded declaration has no body here.
     if td.linkage.is_imported() { return }
+    val site = DeclSite.of(td)
     when (td.kind) {
         Function(params, ret_ptr, body, _pub, _unsafe, _mutating, _static) => {
             // A free `fun take` is rejected: codegen dispatches the intrinsic
@@ -461,7 +462,7 @@ fun check_top_decl(td: &var TopDecl, _table: &var DeclTable, diags: &var Diagnos
                 emit_builtin_type_name_reserved_err(diags, td_span, td.name.as_string())
             }
             val no_self = ""
-            check_fn_body(td, td.name.as_string(), td.crate, td.scope_module(), td.span.file_id, no_self, "", "", "", "", false, type_param_names(td.generics), params, ret_ptr, &var body, diags, sigs)
+            check_fn_body(td, td.name.as_string(), site, no_self, "", "", "", "", false, type_param_names(td.generics), params, ret_ptr, &var body, diags, sigs)
         }
         ImplBlock(methods) => {
             // Impl method bodies are walked like any function, with `self`

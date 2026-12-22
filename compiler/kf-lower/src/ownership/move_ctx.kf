@@ -200,11 +200,11 @@ fun tref_is_mut_sink(trp: Ptr<TypeRef>): bool {
 
 // found=false when the callee or index is unknown, so nothing is flagged.
 pub struct ParamLookup {
-    val found: bool
-    val is_borrow_sink: bool
+    internal val found: bool
+    internal val is_borrow_sink: bool
     val is_mut_sink: bool
     val is_lend: bool
-    val is_extern: bool
+    internal val is_extern: bool
 }
 
 pub fun param_lookup(table: &ParamTable, callee: String, idx: uint64): ParamLookup {

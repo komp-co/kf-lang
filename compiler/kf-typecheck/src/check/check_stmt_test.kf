@@ -32,7 +32,8 @@ pub fun mk_stmt_ctx(): TypeCtx {
     unsafe { *tab_ptr = table }
     val sig_ptr: Ptr<SigTable> = unsafe { alloc<SigTable>() }
     unsafe { *sig_ptr = sigs }
-    unsafe { (*sig_ptr).insert_struct(StructLayout { name: String.from("String"), fields: List.new<StructFieldInfo>(), is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    unsafe { (*sig_ptr).insert_struct(StructLayout { name: String.from("String"), fields: List.new<StructFieldInfo>(), is_refcounted: false, owner_crate: CrateId.new_poison(),
+        owner_module: intern("") }) }
     unsafe { (*sig_ptr).lang_string = intern("String") }
     unsafe { (*sig_ptr).insert(FnSignature { name: String.from("String_from"), params: str_type_list(), ret: intern("String").lang_struct_ty(Span.none()), generics: List.new<String>(), is_static: true, is_mutating: false, is_consuming: false, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: -1, is_prelude: false, is_extern: false }) }
     return new_type_ctx(
