@@ -50,6 +50,12 @@ pub enum Operator {
     SafeCall
     /// `(int32) -> bool`: a function type's result.
     ThinArrow
+    /// `+=`, `-=`, `*=`, `/=`, `%=`: an assignment through that operator.
+    PlusEq
+    MinusEq
+    StarEq
+    SlashEq
+    PercentEq
 }
 
 /// The one place an operator's spelling is written. The editor-grammar
@@ -94,6 +100,11 @@ pub fun op_str(o: Operator): str {
         BangBang => "!!"
         SafeCall => "?."
         ThinArrow => "->"
+        PlusEq => "+="
+        MinusEq => "-="
+        StarEq => "*="
+        SlashEq => "/="
+        PercentEq => "%="
     }
 }
 
@@ -139,8 +150,23 @@ pub fun operator_at(i: uint64): Operator? {
         35 => Operator.BangBang
         36 => Operator.SafeCall
         37 => Operator.ThinArrow
+        38 => Operator.PlusEq
+        39 => Operator.MinusEq
+        40 => Operator.StarEq
+        41 => Operator.SlashEq
+        42 => Operator.PercentEq
         _ => null
     }
+}
+
+/// The operator `b` followed by `=` spells, or null.
+fun compound_operator(b: uint8): Operator? {
+    if b == '+' as uint8 { return Operator.PlusEq }
+    if b == '-' as uint8 { return Operator.MinusEq }
+    if b == '*' as uint8 { return Operator.StarEq }
+    if b == '/' as uint8 { return Operator.SlashEq }
+    if b == '%' as uint8 { return Operator.PercentEq }
+    return null
 }
 
 impl Lexer {
@@ -217,6 +243,13 @@ impl Lexer {
             unsafe { self.advance() }
             unsafe { self.advance() }
             return Operator.ThinArrow
+        }
+        if b2 == 61 {
+            val compound = compound_operator(b)
+            if compound != null {
+                self.advance_n(2)
+                return compound
+            }
         }
         if b == 43 {
             unsafe { self.advance() }

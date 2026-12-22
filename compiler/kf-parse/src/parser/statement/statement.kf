@@ -114,13 +114,29 @@ impl Parser {
     }
 
     /// `place = rhs` or an expression statement. A bare-name target is
-    /// `Assign`; `*p` or `e.field` is `AssignTo`.
+    /// `Assign`; `*p` or `e.field` is `AssignTo`. `place += rhs` is
+    /// `place = place + rhs`, and likewise for `-=`, `*=`, `/=` and `%=`.
     mutating fun parse_expr_or_assign(): Stmt {
         val span = self.peek().span
         val lhs = self.parse_expr()
-        if is_op(self.peek(), Operator.Eq) {
-            unsafe { self.advance() } // consume `=`
-            val rhs = self.parse_expr()
+        val compound = self.peek().compound_binop()
+        if is_op(self.peek(), Operator.Eq) || compound != null {
+            val written = tok_str(self.peek())
+            val op_span = self.peek().span
+            unsafe { self.advance() } // consume `=` or `+=`
+            var rhs = self.parse_expr()
+            when (compound) {
+                Some(op) => {
+                    if !lhs.repeats_safely() {
+                        val m = "the left side of ${written} would run its call twice; " +
+                            "store the result in a local first"
+                        self.parse_err(op_span, m)
+                    }
+                    val whole = lhs.span.merge(rhs.span)
+                    rhs = Expr.new(whole, ExprKind.Binary(Box.new(lhs.clone()), op, Box.new(take<Expr>(rhs))))
+                }
+                None => {}
+            }
             val rhs_ptr: Ptr<Expr> = unsafe { alloc<Expr>() }
             unsafe { *rhs_ptr = rhs }
             when (lhs.kind) {

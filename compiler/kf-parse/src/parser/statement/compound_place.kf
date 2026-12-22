@@ -1,0 +1,32 @@
+// Which places `+=` and its kin may repeat: the left side is read and written,
+// so it is evaluated twice, which a call must not be.
+
+import kf_core.ast.expression.Expr
+
+/// Variables, literals, fields, arithmetic, and `a[i]` over those.
+pub fun Expr.repeats_safely(): bool {
+    return when (self.kind) {
+        Variable(_name) => true
+        LitInt(_v) => true
+        LitFloat(_v) => true
+        LitChar(_v) => true
+        LitBool(_v) => true
+        LitStr(_v) => true
+        FieldAccess(object, _field) => object.repeats_safely()
+        Unary(_op, operand) => operand.repeats_safely()
+        Binary(left, _op, right) => left.repeats_safely() && right.repeats_safely()
+        Cast(inner, _ty) => inner.repeats_safely()
+        Deref(inner) => inner.is_safe_index() || inner.repeats_safely()
+        _ => false
+    }
+}
+
+/// The `a.index(i)` that `a[i]` parses to.
+fun Expr.is_safe_index(): bool {
+    return when (self.kind) {
+        MethodCall(receiver, method, args) => {
+            method.as_str() == "index" && receiver.repeats_safely() && args.all(|key| key.repeats_safely())
+        }
+        _ => false
+    }
+}
