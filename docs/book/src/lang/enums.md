@@ -170,6 +170,31 @@ src/main.kf:8:26: error: the `?:` right-hand side must diverge (end it with `ret
 The payoff is that the binding is not optional afterwards: `v` is an `int32`,
 not an `int32?`, with no unwrap and no `when`.
 
+`?:` takes an optional and nothing else. A `Result` carries the reason it
+failed, and `?:` would drop it without a word, so it is refused. `.ok()` makes
+the drop visible: it turns the `Result` into an optional, which `?:` takes.
+
+```kflat
+fun parse_port(text: str): Result<int32, String> {
+    if text == "8080" { return Result.Ok(8080) }
+    return Result.Err("not a port: ${text}")
+}
+
+fun port_or_zero(text: str): int32 {
+    val port = parse_port(text).ok() ?: return 0
+    return port
+}
+```
+
+Without `.ok()`:
+
+```console
+$ komp check .
+src/main.kf:7:16: error: `Result<int32, String>` is not an optional (`T?`): it has no `Some` or `None`, and `?:` cannot take it — `.ok()` turns it into one
+```
+
+To keep the reason, match the `Result` with `when`.
+
 ## The ?. (safe call) operator
 
 `?.` reads a field or calls a method through an `Option`, and answers an

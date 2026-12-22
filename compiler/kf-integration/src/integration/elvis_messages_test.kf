@@ -1,0 +1,63 @@
+// What the checker says when `?:` is given something that is not an optional,
+// and where it says it.
+
+import core.assert.assert_eq
+
+import kf_core.diagnostic.Diagnostics
+import kf_driver.fresh_source_map
+import kf_driver.new_lint_config
+import kf_driver.checked_diagnostics
+import kf_integration.harness.assemble_project
+import testing.test
+
+/// The byte where checking `source` as a one-file crate reports `needle`.
+fun reported_at(name: str, source: str, needle: str): uint32? {
+    val dir = Dir.scratch_path(name)
+    val _cleared = Dir.remove_all(dir)
+    val _made = Dir.create_all("${dir}/src")
+    val _manifest = File.write("${dir}/kf.toml", "[project]\nname = \"elvis_probe\"\nkind = \"lib\"\n")
+    val _source = File.write("${dir}/src/lib.kf", source)
+    val smap = fresh_source_map()
+    var pdiags = Diagnostics.new()
+    var merged = assemble_project(dir, smap, &var pdiags)
+    val checked = merged.checked_diagnostics(smap, &new_lint_config())
+    while d in &checked {
+        if d.primary.message.contains(needle) { return d.primary.span.start }
+    }
+    return null
+}
+
+val BAILING_ON_A_RESULT: str = """pub fun first(xs: Result<int32, bool>): int32 {
+    var v = xs ?: return 0
+    return v
+}
+"""
+
+val DEFAULTING_ON_AN_INTEGER: str = """pub fun pick(n: int32): int32 {
+    return n ?: 3
+}
+"""
+
+@test
+fun elvis_on_a_result_says_it_is_not_an_optional(): void {
+    val at = reported_at("kf_elvis_result_text", BAILING_ON_A_RESULT, "`Result<int32, bool>` is not an optional")
+    assert_eq(at != null, true, "the message names the type it was given, not a variant nobody wrote")
+}
+
+@test
+fun elvis_on_a_result_suggests_ok(): void {
+    val at = reported_at("kf_elvis_result_ok", BAILING_ON_A_RESULT, "`.ok()` turns it into one")
+    assert_eq(at != null, true, "a type with `ok()` can be made an optional")
+}
+
+@test
+fun elvis_on_an_integer_suggests_nothing(): void {
+    val at = reported_at("kf_elvis_int_no_ok", DEFAULTING_ON_AN_INTEGER, ".ok()")
+    assert_eq(at == null, true, "`int32` has no `ok()`")
+}
+
+@test
+fun a_bailing_elvis_marks_its_left_side(): void {
+    val at = reported_at("kf_elvis_bail_span", BAILING_ON_A_RESULT, "not an optional") ?: 0
+    assert_eq(at, BAILING_ON_A_RESULT.index_of("xs ?:").unwrap() as uint32, "not the `var` that opens the statement")
+}

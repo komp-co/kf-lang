@@ -361,7 +361,8 @@ fun report_missing_variant(variant_name: String, subject_ty: Type, span: Span, c
     val shown = subject_ty.display_type(ctx)
     var message = "no variant `${variant_name.as_str()}` on `${shown}`"
     if variant_name.as_str() == "Some" || variant_name.as_str() == "None" {
-        message.append(" — `Some`, `None` and `?:` take an optional (`T?`)")
+        message = "`${shown}` is not an optional (`T?`): it has no `Some` or `None`, and `?:` cannot take it"
+        if subject_ty.has_method_named("ok", ctx) { message.append(" — `.ok()` turns it into one") }
     }
     ctx.emit(Diagnostic.new(Severity.Error, Label.new(span, message)))
 }
