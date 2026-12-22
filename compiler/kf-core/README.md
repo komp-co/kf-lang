@@ -11,7 +11,7 @@ no compiler crate may be imported from here.
 | `kf_core.names` | Every emitted C name that more than one crate spells: mangle fragments, reserved prefixes, crate prefixes. Codegen writes these and kf-interface publishes them, so each has exactly one definition, here. |
 | `kf_core.lang` | What the language fixes and the libraries or the user fill in, as data: lang items, intrinsics, derives, the annotations the compiler accepts. |
 | `kf_core.runtime` | The functions every generated translation unit may call without a declaration. |
-| `kf_core.diagnostic` | Diagnostics, their rendering, and the lint registry. |
+| `kf_core.diagnostic` | Diagnostics, their rendering, the lint registry, and the edit distance a "did you mean" ranks by. |
 | `kf_core.span` | Source positions and the map from them back to files and lines. |
 
 ## Inside `kf_core.ast`
