@@ -1,6 +1,7 @@
 import kf_core.ast.Module
 import kf_core.ast.borrow.type_ref_borrow_origin
 import kf_core.ast.types.TypeRef
+import kf_core.ast.types.type_identity_display
 import kf_core.ast.annotation.Annotation
 import kf_core.ast.declaration.Param
 import kf_core.ast.declaration.TopDecl
@@ -245,13 +246,15 @@ fun emit_interface_params(params: &List<Param>): String {
 }
 
 /// KFlat surface syntax, which the consumer feeds to the ordinary type parser.
+/// A checker-made `crate::module::Name` is written as `Name`, as a signature
+/// would spell it: the parser reads no `::`.
 pub fun TypeRef.tyref_to_source(): String {
     when (self.kind) {
         Named(n, args) => {
             if args.size() == 0 {
-                return n.as_string()
+                return type_identity_display(n)
             }
-            var out = n.as_string()
+            var out = type_identity_display(n)
             out.append("<")
             while i in 0..args.size() {
                 if i > 0 { out.append(", ") }
@@ -263,7 +266,7 @@ pub fun TypeRef.tyref_to_source(): String {
         }
         DynTrait(n, args) => {
             var out = String.from("dyn ")
-            out.append(n.as_str())
+            out.append(type_identity_display(n))
             if args.size() == 0 { return out }
             out.append("<")
             while i in 0..args.size() {
