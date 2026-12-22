@@ -143,9 +143,10 @@ fun has_id(m: &Message): bool {
 
 ## The ?: (elvis) operator
 
-`?:` unwraps an `Option` or bails. `val v = opt ?: <bail>` binds the payload
-when `opt` is `Some`, and runs the right-hand side when it is `None` — after
-which `v` does not exist, so the right-hand side **must diverge**:
+`?:` unwraps an `Option`, or bails or falls back to a default.
+`val v = opt ?: <bail>` binds the payload when `opt` is `Some`, and runs the
+right-hand side when it is `None`, after which `v` does not exist, so a bail
+**must diverge**:
 
 ```kflat
 fun lookup(key: str): int32? {
@@ -159,12 +160,14 @@ fun resolve(key: str): int32 {
 }
 ```
 
-`return`, `break` and `continue` are all accepted. A plain value is not — this
-is not a defaulting operator:
+`return`, `break` and `continue` are all accepted, alone or ending a braced
+block. A plain value is a default instead: `val v = lookup(key) ?: 0` is the
+payload, or `0` when there is none. A braced block that does not diverge is
+neither:
 
 ```console
 $ komp check .
-src/main.kf:8:26: error: the `?:` right-hand side must diverge (end it with `return`, `break` or `continue`) — after it the binding does not exist, so control cannot continue
+src/main.kf:7:5: error: a braced `?:` right-hand side is a BAIL, so it must diverge (end it with `return`, `break` or `continue`) — after it the binding does not exist. To supply a default value instead, drop the braces: `?: <value>`
 ```
 
 The payoff is that the binding is not optional afterwards: `v` is an `int32`,
