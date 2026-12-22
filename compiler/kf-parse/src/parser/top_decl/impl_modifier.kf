@@ -1,0 +1,42 @@
+// A word before `fun` in an impl that is not one of the method modifiers.
+
+import kf_core.diagnostic.alternatives
+import kf_core.diagnostic.edit_distance
+import kf_parse.parser.*
+
+val METHOD_MODIFIERS: str[] = ["pub", "internal", "static", "mutating", "consuming", "unsafe"]
+
+impl Parser {
+    /// A plain word followed by `fun` or a modifier: a misspelled modifier,
+    /// not the start of something else.
+    fun at_unknown_modifier(): bool {
+        if !self.peek().is_identifier() { return false }
+        val next = self.peek_at(1)
+        return is_keyword(next, Keyword.Fun) || is_keyword(next, Keyword.Pub) ||
+            is_keyword(next, Keyword.Internal) || is_keyword(next, Keyword.Mutating) ||
+            is_keyword(next, Keyword.Static) || is_keyword(next, Keyword.Unsafe)
+    }
+
+    mutating fun report_unknown_modifier(): void {
+        val word = when (self.peek().kind) {
+            Identifier(s) => String.from(s.as_str())
+            _ => String.from("")
+        }
+        var nearest = ""
+        var best: uint64 = 3
+        while modifier in &METHOD_MODIFIERS {
+            val distance = edit_distance(word, modifier, best - 1)
+            if distance < best {
+                best = distance
+                nearest = modifier
+            }
+        }
+        if nearest != "" {
+            self.parse_err(self.peek().span, "`${word}` is not a modifier; did you mean `${nearest}`?")
+            return
+        }
+        var quoted = List.new<String>()
+        while modifier in &METHOD_MODIFIERS { quoted.push("`${modifier}`") }
+        self.parse_err(self.peek().span, "`${word}` is not a modifier; a method may be ${alternatives(&quoted)}")
+    }
+}
