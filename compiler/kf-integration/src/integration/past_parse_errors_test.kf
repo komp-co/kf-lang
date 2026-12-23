@@ -1,0 +1,122 @@
+// A parse error in one function leaves the rest of the crate checked: the
+// half-typed line hides no error in the code finished above it.
+
+import core.assert.assert_eq
+import kf_integration.harness.komp_check_output
+import testing.test
+
+/// What `komp check` prints for `main` as a one-file bin.
+fun checked_output(name: str, main: str): String {
+    val dir = Dir.scratch_path(name)
+    val _cleared = Dir.remove_all(dir)
+    val _made = Dir.create_all("${dir}/src")
+    val libs = Dir.current().join("libs").normalized().raw
+    val deps = "[dependencies]\ncore = { path = \"${libs}/core\" }\nalloc = { path = \"${libs}/alloc\" }\n"
+    val _manifest = File.write("${dir}/kf.toml", "[project]\nname = \"${name}\"\nkind = \"bin\"\n${deps}")
+    val _main = File.write("${dir}/src/main.kf", main)
+    return komp_check_output(dir)
+}
+
+fun finished_then_typing(): str {
+    return """fun finished(): int32 {
+    return left
+}
+
+fun typing(y: int32): int32 {
+    if y <
+}
+
+fun caller(): int32 {
+    return typing(1)
+}
+
+fun main(): int32 {
+    return 0
+}
+"""
+}
+
+@test
+fun an_error_above_a_parse_error_is_reported(): void {
+    val printed = checked_output("ppe_above", finished_then_typing())
+    assert_eq(printed.contains("left"), true, "the undeclared name in the finished function")
+}
+
+@test
+fun the_parse_error_is_still_reported(): void {
+    val printed = checked_output("ppe_parse", finished_then_typing())
+    assert_eq(printed.contains("expected an expression"), true, "the half-typed condition")
+}
+
+@test
+fun a_function_that_did_not_parse_is_not_said_to_miss_a_return(): void {
+    val printed = checked_output("ppe_return", finished_then_typing())
+    assert_eq(printed.contains("does not return"), false, "its body is the parse error's to report")
+}
+
+/// How many diagnostics `printed` holds that are errors.
+fun error_count(printed: &String): int32 {
+    return printed.split("\n").count(|line| line.contains(": error: ")) as int32
+}
+
+@test
+fun a_call_to_a_function_that_did_not_parse_checks_against_its_signature(): void {
+    val printed = checked_output("ppe_caller", finished_then_typing())
+    assert_eq(error_count(&printed), 2, "the parse error and `left`, nothing more")
+}
+
+fun method_typing(): str {
+    return """struct Paddle {
+    var y: int32
+}
+
+impl Paddle {
+    fun moved(): int32 {
+        return self.height
+    }
+
+    fun typing(): int32 {
+        return self.y +
+    }
+}
+
+fun main(): int32 {
+    return 0
+}
+"""
+}
+
+@test
+fun an_error_in_a_method_beside_one_that_did_not_parse_is_reported(): void {
+    val printed = checked_output("ppe_method", method_typing())
+    assert_eq(printed.contains("height"), true, "the missing field in the finished method")
+}
+
+@test
+fun a_method_that_did_not_parse_adds_no_error_of_its_own(): void {
+    val printed = checked_output("ppe_method_count", method_typing())
+    assert_eq(error_count(&printed), 2, "the parse error and `height`")
+}
+
+fun struct_typing(): str {
+    return """fun finished(): int32 {
+    return left
+}
+
+struct Paddle {
+    var y:
+}
+
+fun main(): int32 {
+    return 0
+}
+"""
+}
+
+// A struct that did not parse may have lost a field other code uses, so what
+// uses it is not checked.
+@test
+fun a_parse_error_outside_every_function_stops_the_check(): void {
+    val printed = checked_output("ppe_struct", struct_typing())
+    assert_eq(printed.contains("left"), false, "only the parse error")
+}

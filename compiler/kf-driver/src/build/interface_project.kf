@@ -50,8 +50,9 @@ pub struct CrateCheck {
 }
 
 /// The crate with its tests, from disk or `overlay`, checked against the
-/// interfaces of `self.loads` that `interfaces` finds. Parse errors stop it
-/// before Resolve.
+/// interfaces of `self.loads` that `interfaces` finds. A function that did not
+/// parse is checked by its signature alone; a parse error outside every
+/// function stops it before Resolve. Lints wait for a crate that parses.
 pub fun CompileUnit.check_crate(interfaces: &InterfaceLookup, overlay: &Overlay, cfg: &LintConfig): CrateCheck {
     val smap = fresh_source_map()
     var parse_diags = Diagnostics.new()
@@ -69,7 +70,16 @@ pub fun CompileUnit.check_crate(interfaces: &InterfaceLookup, overlay: &Overlay,
     val source_crate = assemble_crate_sources(self.source_dir().as_str(), name, smap, &var parse_diags, true, overlay)
     append_modules(&var modules, &source_crate.modules)
     val parsed: List<Diagnostic> = parse_diags.items.clone()
-    if parsed.size() > 0 { return CrateCheck { failure: "", diagnostics: parsed, smap: smap } }
+    if parsed.size() > 0 {
+        if !opaque_damaged_bodies(&var modules, &parsed) {
+            return CrateCheck { failure: "", diagnostics: parsed, smap: smap }
+        }
+        var merged = merge_module_list(modules)
+        merged.crate = CrateId.new(self.name.as_str())
+        var diagnostics = parsed.clone()
+        while d in &merged.checked_diagnostics(smap, cfg) { diagnostics.push(d.clone()) }
+        return CrateCheck { failure: "", diagnostics: diagnostics, smap: smap }
+    }
     var merged = merge_module_list(modules)
     // The checked crate, or every "is this file mine?" lint returns nothing.
     merged.crate = CrateId.new(self.name.as_str())
@@ -133,6 +143,7 @@ fun CompileUnit.compile_crate_mode(artifacts: str, is_bin_root: bool, include_te
     val source_crate = assemble_crate_sources(self.source_dir().as_str(), String.from(self.name.as_str()), smap,
         &var diagnostics, include_tests, &no_overlay)
     append_modules(&var modules, &source_crate.modules)
+    val _whole = opaque_damaged_bodies(&var modules, &diagnostics.items)
     val own_crate = CrateId.new(self.name.as_str())
     val chose = choose_annotated_entry(&var modules, own_crate, include_tests, is_bin_root, &var diagnostics)
     var diagnostic_index = 0
