@@ -245,7 +245,9 @@ fun classify_capture_expr(p_opt: Ptr<Expr>?, consumed: bool, captures: &var List
     val p = p_opt ?: return
     when (unsafe { p.kind }) {
         Variable(nm) => {
-            if consumed && capture_owns_value(unsafe { p.ty }) {
+            // A `Copy` value used up is copied, so the capture is only read.
+            val ty = unsafe { p.ty }
+            if consumed && capture_owns_value(ty) && !ty.type_is_copy(ctx) {
                 strengthen_capture(captures, nm.as_str(), CaptureMode.Owned)
             }
         }
