@@ -26,6 +26,8 @@ pub struct ScopeItem {
     pub val label: String
     pub val kind: String
     pub val detail: String
+    /// What choosing it writes, when that is not `label`: `self.speed`.
+    pub val insert_text: String
 }
 
 /// Innermost first: locals, parameters, reachable declarations, then the
@@ -48,6 +50,7 @@ pub fun TypedCrate.scope_items_json(offset: uint32): String {
         o.field_string("label", it.label)
         o.field_string("kind", it.kind)
         o.field_string("detail", it.detail)
+        if it.insert_text.byte_len() > 0 { o.field_string("insert_text", it.insert_text) }
         arr.write_raw(o.finish().as_str())
     }
     return arr.finish()
@@ -66,6 +69,7 @@ fun collect_enclosing_fn(decls: &List<TopDecl>, crate: &TypedCrate, offset: uint
                     }
                     add_params(&params, crate, out, seen)
                     collect_locals(&body, crate, offset, out, seen)
+                    if owner != "" && !is_static { crate.add_self_members(owner, out, seen) }
                     return true
                 }
                 ImplBlock(methods) => return collect_enclosing_fn(&methods, crate, offset, td.name.as_str(), out, seen)
@@ -275,5 +279,7 @@ fun add_item(out: &var List<ScopeItem>, seen: &var List<String>, label: str, kin
         if item.as_str() == label { return }
     }
     seen.push(String.from(label))
-    out.push(ScopeItem { label: String.from(label), kind: String.from(kind), detail: String.from(detail) })
+    out.push(ScopeItem {
+        label: String.from(label), kind: String.from(kind), detail: String.from(detail), insert_text: ""
+    })
 }

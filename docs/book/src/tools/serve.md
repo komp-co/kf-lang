@@ -283,6 +283,22 @@ top-level `val`, its type in `detail`), `struct`, `enum` and `trait` in
 scope; `field` or `method` after a value and a `.`; and `function` or
 `variant` after a type's name and a `.`.
 
+In an instance method, the receiver's fields and instance methods follow the
+locals and parameters, private ones included. An item carries
+`insert_text` when choosing it writes something other than its `label`;
+here that is the name through `self`:
+
+```json
+{"label":"speed","kind":"field","detail":"float32","insert_text":"self.speed"}
+```
+
+Where an argument starts, just after a call's `(` or a `,`, the callee's
+parameters lead the list as named arguments, with kind `argument`:
+
+```json
+{"label":"scale =","kind":"argument","detail":"float32","insert_text":"scale = "}
+```
+
 When the receiver has no type the checker could name, `receiver_type` is
 null and there are no items: a list built from spelling would be worse than
 none.

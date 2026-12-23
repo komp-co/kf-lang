@@ -122,7 +122,8 @@ pub fun keyword_items(pos: CompletionPos): List<ScopeItem> {
     while true {
         val k = keyword_at(i) ?: break
         if keyword_fits(k, pos) {
-            out.push(ScopeItem { label: String.from(kw_str(k)), kind: String.from("keyword"), detail: String.from("") })
+            val label = String.from(kw_str(k))
+            out.push(ScopeItem { label: label, kind: String.from("keyword"), detail: "", insert_text: "" })
         }
         i = i + 1
     }
@@ -183,7 +184,8 @@ pub fun primitive_type_items(): List<ScopeItem> {
 }
 
 fun push_primitive(out: &var List<ScopeItem>, name: str): void {
-    out.push(ScopeItem { label: String.from(name), kind: String.from("primitive"), detail: String.from("builtin type") })
+    val label = String.from(name)
+    out.push(ScopeItem { label: label, kind: String.from("primitive"), detail: "builtin type", insert_text: "" })
 }
 
 /// Types fit type and item positions; everything fits an expression position,
@@ -203,6 +205,7 @@ pub fun scope_kind_fits(kind: str, pos: CompletionPos): bool {
 pub fun TypedCrate.positional_items_json(offset: uint32, src: str): String {
     val pos = completion_pos_at(src, offset)
     var arr = JsonWriter.array()
+    arr.push_items(&self.named_argument_items(offset, src))
     arr.push_items(&keyword_items(pos))
     if pos_is_type(pos) { arr.push_items(&primitive_type_items()) }
     val scoped = self.scope_items_at(offset)
@@ -223,5 +226,6 @@ mutating fun JsonWriter.push_item_json(it: &ScopeItem): void {
     o.field_string("label", it.label)
     o.field_string("kind", it.kind)
     o.field_string("detail", it.detail)
+    if it.insert_text.byte_len() > 0 { o.field_string("insert_text", it.insert_text) }
     self.write_raw(o.finish().as_str())
 }
