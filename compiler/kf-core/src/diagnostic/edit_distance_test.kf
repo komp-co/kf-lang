@@ -1,0 +1,18 @@
+import core.assert.assert_eq
+
+import testing.test
+
+@test
+fun one_missing_letter_is_one_edit(): void {
+    assert_eq(edit_distance("mutatin", "mutating", 3), 1, "a dropped last letter")
+}
+
+@test
+fun a_swapped_letter_is_one_edit(): void {
+    assert_eq(edit_distance("statik", "static", 3), 1, "k for c")
+}
+
+@test
+fun a_distance_past_the_cap_is_cap_plus_one(): void {
+    assert_eq(edit_distance("open", "consuming", 2), 3, "abandoned, not computed")
+}

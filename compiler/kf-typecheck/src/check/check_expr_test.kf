@@ -127,8 +127,8 @@ pub fun mk_ctx(): TypeCtx {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("x"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Bare"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("x"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("Bare"), fs, false, CrateId.new_poison())) }
     ctx.declare(String.from("a"), Type { kind: TypeKind.Struct(intern("Bare")), provenance: Provenance.Declared(Span.none()) })
     ctx.declare(String.from("b"), Type { kind: TypeKind.Struct(intern("Bare")), provenance: Provenance.Declared(Span.none()) })
     val lhs_ptr: Ptr<Expr> = unsafe { alloc<Expr>() }
@@ -145,8 +145,8 @@ pub fun mk_ctx(): TypeCtx {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("x"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Eqd"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("x"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("Eqd"), fs, false, CrateId.new_poison())) }
     unsafe { sp.insert_trait_impl(TraitImplInfo { type_name: String.from("Eqd"), receiver_identity: intern("Eqd"), trait_name: String.from("Equal"), trait_args: "", generics: "", arg_count: 0 }) }
     ctx.declare(String.from("a"), Type { kind: TypeKind.Struct(intern("Eqd")), provenance: Provenance.Declared(Span.none()) })
     ctx.declare(String.from("b"), Type { kind: TypeKind.Struct(intern("Eqd")), provenance: Provenance.Declared(Span.none()) })
@@ -183,8 +183,8 @@ pub fun mk_ctx(): TypeCtx {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("x"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Bare"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("x"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("Bare"), fs, false, CrateId.new_poison())) }
     ctx.declare(String.from("a"), Type { kind: TypeKind.Struct(intern("Bare")), provenance: Provenance.Declared(Span.none()) })
     ctx.declare(String.from("b"), Type { kind: TypeKind.Struct(intern("Bare")), provenance: Provenance.Declared(Span.none()) })
     val lhs_ptr: Ptr<Expr> = unsafe { alloc<Expr>() }
@@ -201,8 +201,8 @@ pub fun mk_ctx(): TypeCtx {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("x"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Ord"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("x"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("Ord"), fs, false, CrateId.new_poison())) }
     unsafe { sp.insert_trait_impl(TraitImplInfo { type_name: String.from("Ord"), receiver_identity: intern("Ord"), trait_name: String.from("Compare"), trait_args: "", generics: "", arg_count: 0 }) }
     ctx.declare(String.from("a"), Type { kind: TypeKind.Struct(intern("Ord")), provenance: Provenance.Declared(Span.none()) })
     ctx.declare(String.from("b"), Type { kind: TypeKind.Struct(intern("Ord")), provenance: Provenance.Declared(Span.none()) })
@@ -223,8 +223,8 @@ pub fun mk_ctx(): TypeCtx {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("x"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Bare"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("x"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("Bare"), fs, false, CrateId.new_poison())) }
     ctx.declare(String.from("a"), Type { kind: TypeKind.Struct(intern("Bare")), provenance: Provenance.Declared(Span.none()) })
     ctx.declare(String.from("b"), Type { kind: TypeKind.Struct(intern("Bare")), provenance: Provenance.Declared(Span.none()) })
     val lhs_ptr: Ptr<Expr> = unsafe { alloc<Expr>() }
@@ -241,8 +241,8 @@ pub fun mk_ctx(): TypeCtx {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("x"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Vec"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("x"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("Vec"), fs, false, CrateId.new_poison())) }
     unsafe { sp.insert_trait_impl(TraitImplInfo { type_name: String.from("Vec"), receiver_identity: intern("Vec"), trait_name: String.from("Add"), trait_args: "", generics: "", arg_count: 0 }) }
     ctx.declare(String.from("a"), Type { kind: TypeKind.Struct(intern("Vec")), provenance: Provenance.Declared(Span.none()) })
     ctx.declare(String.from("b"), Type { kind: TypeKind.Struct(intern("Vec")), provenance: Provenance.Declared(Span.none()) })
@@ -272,8 +272,8 @@ pub fun mk_ctx(): TypeCtx {
     val ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("data"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("RC"), fields: fs, is_refcounted: true, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("data"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("RC"), fs, true, CrateId.new_poison())) }
     val found = unsafe { sp.find_struct("RC", CrateId.new_poison()) }
     assert_eq(found.is_some(), true, "RC found")
     val layout = found ?: return
@@ -284,9 +284,9 @@ pub fun mk_ctx(): TypeCtx {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("x"), ty: Type.new_int32(Span.none()), is_var: true })
-    fs.push(StructFieldInfo { name: String.from("y"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Point"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("x"), Type.new_int32(Span.none()), true))
+    fs.push(test_field(String.from("y"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("Point"), fs, false, CrateId.new_poison())) }
 
     var inits = List.new<FieldInit>()
     val xp: Ptr<Expr> = unsafe { alloc<Expr>() }
@@ -387,8 +387,8 @@ pub fun mk_ctx(): TypeCtx {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("w"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Foo"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("w"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("Foo"), fs, false, CrateId.new_poison())) }
     var params = List.new<Type>()
     params.push(Type { kind: TypeKind.Struct(intern("Foo")), provenance: Provenance.Declared(Span.none()) })
     val sig = FnSignature { name: String.from("Foo_area"), params: params, ret: Type.new_int32(Span.none()), generics: List.new<String>(), is_static: false, is_mutating: false, is_consuming: false, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false }
@@ -408,7 +408,7 @@ pub fun mk_ctx(): TypeCtx {
 @test fun method_call_records_its_resolved_callee(): void {
     var ctx = mk_ctx()
     val sp = ctx.sigs
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Foo"), fields: List.new<StructFieldInfo>(), is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    unsafe { sp.insert_struct(test_layout(String.from("Foo"), List.new<StructFieldInfo>(), false, CrateId.new_poison())) }
     var params = List.new<Type>()
     params.push(Type { kind: TypeKind.Struct(intern("Foo")), provenance: Provenance.Declared(Span.none()) })
     unsafe { sp.insert(FnSignature { name: String.from("Foo_area"), params: params, ret: Type.new_int32(Span.none()), generics: List.new<String>(), is_static: false, is_mutating: false, is_consuming: false, owner_module: intern(""), owner_crate: CrateId.new_poison(), is_pub: true, borrows: 0 - 1, is_prelude: false, is_extern: false }) }
@@ -502,8 +502,8 @@ pub fun mk_ctx(): TypeCtx {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("x"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("P"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("x"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("P"), fs, false, CrateId.new_poison())) }
 
     ctx.declare(String.from("p"), Type { kind: TypeKind.Struct(intern("P")), provenance: Provenance.Declared(Span.none()) })
     val obj_ptr: Ptr<Expr> = unsafe { alloc<Expr>() }
@@ -801,8 +801,8 @@ mutating fun TypeCtx.register_prim_op(trait_name: str): void {
     var ctx = mk_ctx()
     val sp = ctx.sigs
     var fs = List.new<StructFieldInfo>()
-    fs.push(StructFieldInfo { name: String.from("x"), ty: Type.new_int32(Span.none()), is_var: true })
-    unsafe { sp.insert_struct(StructLayout { name: String.from("Bare"), fields: fs, is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+    fs.push(test_field(String.from("x"), Type.new_int32(Span.none()), true))
+    unsafe { sp.insert_struct(test_layout(String.from("Bare"), fs, false, CrateId.new_poison())) }
     val bare = Type { kind: TypeKind.Struct(intern("Bare")), provenance: Provenance.Declared(Span.none()) }
     ctx.declare(String.from("a"), mk_borrow_ty(bare, false))
     ctx.declare(String.from("b"), mk_borrow_ty(bare, false))
@@ -830,4 +830,14 @@ fun the_impl_suggestion_leaves_a_bare_name_alone(): void {
 @test
 fun the_impl_suggestion_names_a_primitive_plainly(): void {
     assert_eq(source_type_name(&Type.new_int32(Span.none())).as_str(), "int32", "a primitive has no owner to strip")
+}
+
+fun test_field(name: String, ty: Type, is_var: bool): StructFieldInfo {
+    return StructFieldInfo { name: name, ty: ty, is_var: is_var, is_pub: true, is_internal: false }
+}
+
+fun test_layout(name: String, fields: List<StructFieldInfo>, is_refcounted: bool, owner_crate: CrateId): StructLayout {
+    return StructLayout {
+        name: name, fields: fields, is_refcounted: is_refcounted, owner_crate: owner_crate, owner_module: intern("")
+    }
 }

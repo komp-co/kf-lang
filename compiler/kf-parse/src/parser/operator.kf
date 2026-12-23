@@ -58,6 +58,28 @@ pub fun op_to_binop(o: Operator): BinOpInfo? {
         SafeCall => null
         // Only in a function type.
         ThinArrow => null
+        PlusEq => null
+        MinusEq => null
+        StarEq => null
+        SlashEq => null
+        PercentEq => null
+    }
+}
+
+/// The operator `+=` and its kin apply before storing; null for any other.
+pub fun Token.compound_binop(): BinOp? {
+    return when (self.kind) {
+        Op(o) => {
+            when (o) {
+                PlusEq => BinOp.Add
+                MinusEq => BinOp.Sub
+                StarEq => BinOp.Mul
+                SlashEq => BinOp.Div
+                PercentEq => BinOp.Mod
+                _ => null
+            }
+        }
+        _ => null
     }
 }
 
@@ -101,6 +123,11 @@ pub fun is_op_rbrace(o: Operator): bool {
         BangBang => false
         SafeCall => false
         ThinArrow => false
+        PlusEq => false
+        MinusEq => false
+        StarEq => false
+        SlashEq => false
+        PercentEq => false
     }
 }
 

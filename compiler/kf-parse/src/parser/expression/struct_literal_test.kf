@@ -1,0 +1,38 @@
+// What a struct literal's fields may be written as.
+
+import core.assert.assert_eq
+
+import kf_parse.parser.parser_for
+import testing.test
+
+fun struct_literal_message(body: str): String {
+    var p = parser_for("fun f(paddle: int32): Player {\n    return ${body}\n}\n")
+    val _m = p.parse_module(List.new<String>())
+    if p.diags.size() == 0 { return String.from("") }
+    return p.diags.at(0).primary.message.clone()
+}
+
+@test
+fun a_field_with_a_colon_and_no_value_is_an_error(): void {
+    val message = struct_literal_message("Player { paddle: paddle, score: }")
+    assert_eq(message.as_str(), "field `score` needs a value after `:`; to take a local of the same name, drop the `:`",
+        "a missing value must not become a zero")
+}
+
+@test
+fun a_missing_value_before_a_comma_is_an_error(): void {
+    val message = struct_literal_message("Player { score:, paddle }")
+    assert_eq(message.contains("field `score` needs a value"), true, "the comma ends the field as `}` does")
+}
+
+@test
+fun a_shorthand_field_is_not_an_error(): void {
+    assert_eq(struct_literal_message("Player { paddle, score: 0 }").as_str(), "", "`paddle` alone is `paddle: paddle`")
+}
+
+@test
+fun a_field_value_on_the_next_line_is_reported_once(): void {
+    var p = parser_for("fun f(): Player {\n    return Player {\n        score:\n            0\n    }\n}\n")
+    val _m = p.parse_module(List.new<String>())
+    assert_eq(p.diags.at(0).primary.message.contains("needs a value"), false, "the line break has its own message")
+}

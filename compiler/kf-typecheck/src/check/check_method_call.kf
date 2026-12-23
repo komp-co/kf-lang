@@ -9,6 +9,7 @@ import kf_core.ast.expression.Expr
 import kf_core.diagnostic.Label
 import kf_core.diagnostic.Diagnostic
 import kf_core.diagnostic.with_fix_applic
+import kf_core.diagnostic.edit_distance
 import kf_core.ast.types.type_node
 import kf_core.intern.intern
 import kf_typecheck.types.*
@@ -84,42 +85,6 @@ fun nearest_method_of(owner: str, wanted: str, budget: uint64, ctx: &var TypeCtx
         }
     }
     return NearMethod { name: best, tied: tied }
-}
-
-/// Levenshtein distance, abandoned past `cap`.
-pub fun edit_distance(a: str, b: str, cap: uint64): uint64 {
-    val an = a.byte_len()
-    val bn = b.byte_len()
-    if an > bn + cap { return cap + 1 }
-    if bn > an + cap { return cap + 1 }
-    var prev = List.new<uint64>()
-    var k = 0
-    while k <= bn {
-        prev.push(k)
-        k = k + 1
-    }
-    var i = 0
-    while i < an {
-        var cur = List.new<uint64>()
-        cur.push(i + 1)
-        var row_best = i + 1
-        var j = 0
-        while j < bn {
-            val cost: uint64 = if a.byte_at(i) == b.byte_at(j) { 0 } else { 1 }
-            var m = prev.get(j) + cost
-            val del = prev.get(j + 1) + 1
-            val ins = cur.get(j) + 1
-            if del < m { m = del }
-            if ins < m { m = ins }
-            cur.push(m)
-            if m < row_best { row_best = m }
-            j = j + 1
-        }
-        if row_best > cap { return cap + 1 }
-        prev = cur
-        i = i + 1
-    }
-    return prev.get(bn)
 }
 
 fun emit_method_arity(method_name: String, expected: uint64, found: uint64, span: Span, ctx: &var TypeCtx): void {

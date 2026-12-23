@@ -1,0 +1,78 @@
+// Completion of the receiver's own members in a method, written through
+// `self.`, and of a call's parameters as named arguments.
+
+import kf_integration.harness.typed_crate_for_overlay
+import core.assert.assert_eq
+import kf_query.editor.render_completion_json
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+fun member_completion_path(): str {
+    return Dir.scratch_path("kf_query_member_completion/src/main.kf")
+}
+
+/// The fixture with `typing` written where the cursor stands, `@` marking it.
+fun member_completion_source(typing: str): String {
+    var src = String.from("pub struct Paddle {\n    pub var y: float32\n    var speed: float32\n}\n\n")
+    src.append("impl Paddle {\n")
+    src.append("    pub fun moved(by: float32, scale: float32 = 1.0): Paddle {\n")
+    src.append("        return Paddle { y: self.y + by * scale, speed: self.speed }\n    }\n\n")
+    src.append("    pub mutating fun nudge(): void {\n        ${typing}\n    }\n\n")
+    src.append("    pub static fun make(): Paddle {\n        return Paddle { y: 0.0, speed: 1.0 }\n    }\n")
+    src.append("}\n\n")
+    src.append("pub fun probe(p: Paddle): float32 {\n    return p.y\n}\n")
+    return src
+}
+
+/// What completion offers at `@` in `typing`, written into the method body.
+fun completion_at_marker(typing: str): String {
+    val root = Dir.scratch_path("kf_query_member_completion")
+    unsafe { system("rm -rf ${root} && mkdir -p ${root}/src") }
+    File.write(Dir.scratch_path("kf_query_member_completion/kf.toml"),
+        "[project]\nname = \"query_member_completion\"\nkind = \"lib\"\n").unwrap()
+    val with_marker = member_completion_source(typing)
+    val at = with_marker.index_of("@") ?: return String.from("")
+    val src = with_marker.replace("@", "")
+    File.write(member_completion_path(), src.as_str()).unwrap()
+    val crate = typed_crate_for_overlay(member_completion_path(), src)
+    return render_completion_json("main.kf", at as uint32, &crate)
+}
+
+@test
+fun a_method_body_offers_the_receivers_fields_through_self(): void {
+    val json = completion_at_marker("val step = spe@")
+    val item = """{"label":"speed","kind":"field","detail":"float32","insert_text":"self.speed"}"""
+    assert_eq(json.contains(item), true, "a private field of its own type, inserted as `self.speed`")
+}
+
+@test
+fun a_method_body_offers_the_receivers_methods_through_self(): void {
+    val json = completion_at_marker("val next = mov@")
+    assert_eq(json.contains("\"label\":\"moved\",\"kind\":\"method\""), true, "listed as a method")
+}
+
+@test
+fun a_receiver_method_is_inserted_through_self(): void {
+    val json = completion_at_marker("val next = mov@")
+    assert_eq(json.contains("\"insert_text\":\"self.moved\""), true, "a call on `self`")
+}
+
+@test
+fun a_static_function_of_the_receiver_is_not_offered_through_self(): void {
+    val json = completion_at_marker("val next = mak@")
+    assert_eq(json.contains("\"insert_text\":\"self.make\""), false, "`make` takes no receiver")
+}
+
+@test
+fun a_call_offers_its_parameters_as_named_arguments(): void {
+    val json = completion_at_marker("val next = self.moved(1.0, sc@)")
+    val item = """{"label":"scale =","kind":"argument","detail":"float32","insert_text":"scale = "}"""
+    assert_eq(json.contains(item), true, "a parameter with a default, as `scale = `")
+}
+
+@test
+fun a_named_argument_is_not_offered_inside_an_operand(): void {
+    val json = completion_at_marker("val next = self.moved(1.0 + sc@)")
+    assert_eq(json.contains("\"kind\":\"argument\""), false, "`1.0 + scale = ` is no argument")
+}

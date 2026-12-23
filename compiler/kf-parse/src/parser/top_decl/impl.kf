@@ -180,30 +180,41 @@ impl Parser {
         var saw_modifier: bool = true
         var method_span = self.peek().span
         var first_iter: bool = true
+        var written = List.new<String>()
         while saw_modifier {
             if is_keyword(self.peek(), Keyword.Pub) {
                 if first_iter { method_span = self.peek().span }
+                self.note_modifier(&var written, "pub")
                 unsafe { self.advance() }
                 is_pub = true
             } else if is_keyword(self.peek(), Keyword.Internal) {
                 if first_iter { method_span = self.peek().span }
+                self.note_modifier(&var written, "internal")
                 self.advance()
                 is_internal = true
             } else if is_keyword(self.peek(), Keyword.Mutating) {
                 if first_iter { method_span = self.peek().span }
+                self.note_modifier(&var written, "mutating")
                 unsafe { self.advance() }
                 is_mutating = true
             } else if is_keyword(self.peek(), Keyword.Static) {
                 if first_iter { method_span = self.peek().span }
+                self.note_modifier(&var written, "static")
                 unsafe { self.advance() }
                 is_static = true
             } else if self.at_consuming() {
                 if first_iter { method_span = self.peek().span }
+                self.note_modifier(&var written, "consuming")
                 consuming_at = self.peek().span
                 self.advance()
             } else if is_keyword(self.peek(), Keyword.Unsafe) {
                 if first_iter { method_span = self.peek().span }
+                self.note_modifier(&var written, "unsafe")
                 unsafe { self.advance() }
+            } else if self.at_unknown_modifier() {
+                if first_iter { method_span = self.peek().span }
+                self.report_unknown_modifier()
+                self.advance()
             } else {
                 saw_modifier = false
             }
@@ -219,8 +230,7 @@ impl Parser {
             methods.push(method)
             return true
         }
-        // Unknown token: advance so the loop cannot spin.
-        unsafe { self.advance() }
+        self.report_not_a_method(&written)
         return true
     }
 

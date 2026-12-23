@@ -1,0 +1,41 @@
+// What may stand on the left of `+=` and its kin.
+
+import core.assert.assert_eq
+
+import kf_parse.parser.parser_for
+import testing.test
+
+fun compound_message(statement: str): String {
+    var p = parser_for("fun f(): void {\n    ${statement}\n}\n")
+    val _m = p.parse_module(List.new<String>())
+    if p.diags.size() == 0 { return String.from("") }
+    return p.diags.at(0).primary.message.clone()
+}
+
+@test
+fun a_compound_assignment_to_a_local_parses(): void {
+    assert_eq(compound_message("total += 1").as_str(), "", "the plainest place")
+}
+
+@test
+fun a_compound_assignment_to_a_field_parses(): void {
+    assert_eq(compound_message("game.left.points -= 1").as_str(), "", "a field path repeats safely")
+}
+
+@test
+fun a_compound_assignment_to_an_element_parses(): void {
+    assert_eq(compound_message("xs[i + 1] *= 2").as_str(), "", "an index with no call in it repeats safely")
+}
+
+@test
+fun a_compound_assignment_through_a_call_is_refused(): void {
+    val message = compound_message("xs[next()] += 1")
+    assert_eq(message.as_str(), "the left side of `+=` would run its call twice; store the result in a local first",
+        "the call would run once to read and once to write")
+}
+
+@test
+fun a_compound_assignment_through_a_method_call_is_refused(): void {
+    val message = compound_message("game.player().points %= 3")
+    assert_eq(message.contains("run its call twice"), true, "a method call is a call")
+}

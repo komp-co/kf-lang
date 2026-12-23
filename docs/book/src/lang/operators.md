@@ -48,6 +48,44 @@ fun main(): int32 {
 }
 ```
 
+## Compound assignment
+
+`place += value` is `place = place + value`, and `-=`, `*=`, `/=` and `%=`
+work the same way. The place may be a `var` local, a field or an element, and
+the operator is the type's own, so a type that implements `Add` gets `+=` too:
+
+```kflat
+struct Player {
+    var points: int32
+}
+
+fun main(): void {
+    var lives = 3
+    lives -= 1
+    var player = Player { points: 0 }
+    player.points += 10
+    var scores = [4, 8]
+    scores[0] *= 2
+    println("${lives} ${player.points} ${scores[0]}")
+}
+```
+
+```console
+$ komp run .
+2 10 8
+```
+
+The left side is read and then written, so it is evaluated twice. A call on it
+would run twice, so it is refused:
+
+```console
+$ komp check .
+src/main.kf:5:20: error: the left side of `+=` would run its call twice; store the result in a local first
+```
+
+On a `String`, `text += "more"` builds a new string, as `text + "more"` does.
+To build a long string in a loop, `append` to it instead.
+
 ## Comparison
 
 | Operator | Trait | Method |

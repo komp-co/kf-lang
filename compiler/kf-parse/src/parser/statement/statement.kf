@@ -114,13 +114,29 @@ impl Parser {
     }
 
     /// `place = rhs` or an expression statement. A bare-name target is
-    /// `Assign`; `*p` or `e.field` is `AssignTo`.
+    /// `Assign`; `*p` or `e.field` is `AssignTo`. `place += rhs` is
+    /// `place = place + rhs`, and likewise for `-=`, `*=`, `/=` and `%=`.
     mutating fun parse_expr_or_assign(): Stmt {
         val span = self.peek().span
         val lhs = self.parse_expr()
-        if is_op(self.peek(), Operator.Eq) {
-            unsafe { self.advance() } // consume `=`
-            val rhs = self.parse_expr()
+        val compound = self.peek().compound_binop()
+        if is_op(self.peek(), Operator.Eq) || compound != null {
+            val written = tok_str(self.peek())
+            val op_span = self.peek().span
+            unsafe { self.advance() } // consume `=` or `+=`
+            var rhs = self.parse_expr()
+            when (compound) {
+                Some(op) => {
+                    if !lhs.repeats_safely() {
+                        val m = "the left side of ${written} would run its call twice; " +
+                            "store the result in a local first"
+                        self.parse_err(op_span, m)
+                    }
+                    val whole = lhs.span.merge(rhs.span)
+                    rhs = Expr.new(whole, ExprKind.Binary(Box.new(lhs.clone()), op, Box.new(take<Expr>(rhs))))
+                }
+                None => {}
+            }
             val rhs_ptr: Ptr<Expr> = unsafe { alloc<Expr>() }
             unsafe { *rhs_ptr = rhs }
             when (lhs.kind) {
@@ -183,8 +199,8 @@ impl Parser {
             body.push(st)
             return true
         }
-        // A statement that already reported keeps its own wreckage.
-        if self.diags.size() == diags_before { self.require_stmt_terminator() }
+        // A statement that already reported skips the rest of its line quietly.
+        if self.diags.size() == diags_before { self.require_stmt_terminator() } else { self.skip_to_stmt_terminator() }
         // A postfix `?` takes the rest of the block into its `Continue` arm.
         if self.pending_try.size() > try_mark {
             body.push(self.desugar_pending_try(st, try_mark))

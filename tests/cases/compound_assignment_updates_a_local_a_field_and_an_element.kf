@@ -1,0 +1,36 @@
+//! run: exit 42
+//! deps: core, alloc
+// `place op= value` is `place = place op value`, on every kind of place.
+
+struct Score {
+    var points: int32
+}
+
+@derive(Copy)
+struct V {
+    var x: int32
+    var y: int32
+}
+
+impl Add for V {
+    fun add(other: &V): V { return V { x: self.x + other.x, y: self.y + other.y } }
+}
+
+fun main(): int32 {
+    var total = 10
+    total += 5
+    total -= 3
+    total *= 2
+    total /= 3
+    total %= 5
+    var score = Score { points: 1 }
+    score.points += 9
+    var xs = [1, 2, 3]
+    xs[1] += 20
+    var v = V { x: 1, y: 2 }
+    v += V { x: 2, y: 3 }
+    var text = String.from("ab")
+    text += "cd"
+    // 3 + 10 + 22 + 3 + 4
+    return total + score.points + xs[1] + v.x + text.byte_len() as int32
+}

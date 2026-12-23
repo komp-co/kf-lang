@@ -27,9 +27,9 @@ import kf_core.names.GenericTwin
 /// name it. A public signature naming a private type emits two incompatible
 /// C structs.
 pub struct Inst {
-    val base: String
-    val args: List<TypeRef>
-    val owner: String
+    internal val base: String
+    internal val args: List<TypeRef>
+    internal val owner: String
 }
 
 pub fun free_inst(base: String, args: List<TypeRef>): Inst {

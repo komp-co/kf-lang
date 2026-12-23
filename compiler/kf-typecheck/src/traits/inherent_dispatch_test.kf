@@ -35,7 +35,8 @@ fun holder_table(inherent: bool): Ptr<SigTable> {
     val sp: Ptr<SigTable> = unsafe { alloc<SigTable>() }
     unsafe { *sp = new_sig_table() }
     unsafe { sp.insert_struct(StructLayout { name: String.from("Holder"), fields: List.new<StructFieldInfo>(),
-        is_refcounted: false, owner_crate: CrateId.new_poison() }) }
+        is_refcounted: false, owner_crate: CrateId.new_poison(),
+        owner_module: intern("") }) }
     unsafe { sp.insert_trait_impl(TraitImplInfo { type_name: String.from("Holder"), receiver_identity: intern("Holder"),
         trait_name: String.from("Text"), trait_args: "", generics: "", arg_count: 0 }) }
     insert_size_method(sp, "Holder_size__Text", false, 1)

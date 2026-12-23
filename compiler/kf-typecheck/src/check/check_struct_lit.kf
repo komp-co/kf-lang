@@ -49,6 +49,8 @@ fun check_struct_lit(struct_name: str, fields: &var List<FieldInit>, span: Span,
         while j < layout.fields.size() {
             val lf = *layout.fields.at(j)
             if lf.name.as_str().equals(fi.name.as_str()) {
+                val shown = type_identity_display(intern(struct_name))
+                if layout.reported_hidden_field(&lf, shown, fi.span, ctx) { saw_error = true }
                 // Through the pointer, so `.ty` lands on the real node.
                 val v_ptr: Ptr<Expr> = fi.value
                 if !prechecked { check_expr(unsafe { &var *v_ptr }, ctx) }
