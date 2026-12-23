@@ -178,6 +178,8 @@ fun Stmt.all_paths_return_stmt(ctx: &var TypeCtx): bool {
             return is_literal_true(unsafe { *cond_ptr })
         }
         Expression(e_ptr) => return tail_expr_diverges(unsafe { *e_ptr }, ctx)
+        // What did not parse is already reported, and may have been a `return`.
+        Poison => return true
         _ => return false
     }
 }
