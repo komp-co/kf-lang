@@ -45,31 +45,31 @@ fun token_for(after: str, written: str, kind: str): String {
 @test
 fun a_parameter_is_a_parameter_where_it_is_declared(): void {
     val token = token_for("moved(", "by", "parameter")
-    assert_eq(roles_tokens().contains(token.as_str()), true, "`by` in `moved(by: int32)`")
+    assert_eq(roles_tokens().contains(token), true, "`by` in `moved(by: int32)`")
 }
 
 @test
 fun a_parameter_is_a_parameter_where_it_is_used(): void {
     val token = token_for("+ by", "by", "parameter")
-    assert_eq(roles_tokens().contains(token.as_str()), true, "`by` in `self.y + by`")
+    assert_eq(roles_tokens().contains(token), true, "`by` in `self.y + by`")
 }
 
 @test
 fun a_top_level_val_is_a_constant_where_it_is_used(): void {
     val token = token_for("next +", "LIMIT", "constant")
-    assert_eq(roles_tokens().contains(token.as_str()), true, "`LIMIT` in `next + LIMIT`")
+    assert_eq(roles_tokens().contains(token), true, "`LIMIT` in `next + LIMIT`")
 }
 
 @test
 fun a_top_level_val_is_a_constant_where_it_is_declared(): void {
     val token = token_for("val ", "LIMIT", "constant")
-    assert_eq(roles_tokens().contains(token.as_str()), true, "`LIMIT` in `val LIMIT`")
+    assert_eq(roles_tokens().contains(token), true, "`LIMIT` in `val LIMIT`")
 }
 
 @test
 fun a_local_is_a_variable_where_it_is_declared(): void {
     val token = token_for("val next", "next", "variable")
-    assert_eq(roles_tokens().contains(token.as_str()), true, "`next` in `val next`")
+    assert_eq(roles_tokens().contains(token), true, "`next` in `val next`")
 }
 
 @test
@@ -81,11 +81,11 @@ fun self_is_no_token(): void {
 @test
 fun a_field_is_a_field_where_it_is_declared(): void {
     val token = token_for("pub var ", "y", "field")
-    assert_eq(roles_tokens().contains(token.as_str()), true, "`y` in `pub var y: int32`")
+    assert_eq(roles_tokens().contains(token), true, "`y` in `pub var y: int32`")
 }
 
 @test
 fun a_variant_is_an_enum_member_where_it_is_declared(): void {
     val token = token_for("Side {", "Left", "enum_member")
-    assert_eq(roles_tokens().contains(token.as_str()), true, "`Left` in the enum")
+    assert_eq(roles_tokens().contains(token), true, "`Left` in the enum")
 }
