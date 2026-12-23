@@ -192,7 +192,8 @@ pub fun select_instance_trait_method(receiver_ty: Type, method_name: String, arg
     var i = 0
     while i < unsafe { (*ctx.sigs).trait_impls.size() } {
         val trait_impl = unsafe { *(*ctx.sigs).trait_impls.at(i) }
-        if trait_impl.type_name.as_str().equals(base) {
+        val twin = ctx.sig_table().has_reading_twin(&base, &trait_impl.trait_name)
+        if trait_impl.type_name.as_str().equals(base) && !twin {
             if !ctx.is_auto_trait(trait_impl.trait_name) {
                 // The template's suffix uses the impl's own `T`; the symbol on
                 // a monomorphized receiver uses what `T` stands for.

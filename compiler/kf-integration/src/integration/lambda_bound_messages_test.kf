@@ -1,0 +1,58 @@
+// A lambda a callable bound refuses is described as a lambda, and the
+// bound's arguments as written, never by the names the compiler gave them.
+
+import core.assert.assert_eq
+import kf_integration.harness.check_messages
+import testing.test
+
+fun refused_lambda(): String {
+    return check_messages("messages_lambda_bound", """fun T.reading<F: Call1<&T>>(f: F): F.Out {
+    return f(self)
+}
+
+fun main(): int32 {
+    var total = 0
+    3.reading(|v| { total += *v })
+    return total
+}
+""")
+}
+
+@test
+fun a_lambda_that_changes_a_capture_is_told_the_bound_only_reads(): void {
+    val said = refused_lambda()
+    val expected = String.from("the lambda passed to `reading` changes a value it captures, ") +
+        "and `reading` takes a lambda that only reads (`Call1`)"
+    assert_eq(said.contains(expected), true, "said as a lambda and a bound")
+}
+
+@test
+fun a_refused_lambda_is_never_named_by_its_struct(): void {
+    assert_eq(refused_lambda().contains("Lambda_"), false, "no synthesized name")
+}
+
+@test
+fun a_lambda_taking_too_many_parameters_is_not_said_to_change_a_capture(): void {
+    val said = check_messages("messages_lambda_arity", """fun T.reading<F: Call1<&T>>(f: F): int32 {
+    return 0
+}
+
+fun main(): int32 {
+    return 3.reading(|a: &int32, b: &int32| 1)
+}
+""")
+    assert_eq(said.contains("changes a value it captures"), false, "an arity mismatch is not a mutation")
+}
+
+@test
+fun a_bound_argument_that_borrows_is_written_with_an_ampersand(): void {
+    val said = check_messages("messages_bound_borrow", """fun T.reading<F: Call1<&T>>(f: F): int32 {
+    return 0
+}
+
+fun main(): int32 {
+    return 3.reading(5)
+}
+""")
+    assert_eq(said.contains("Call1<&T>"), true, "the bound as written")
+}

@@ -1,3 +1,4 @@
+import kf_typecheck.types.type_eq
 import kf_core.ast.types.Type
 import kf_core.ast.types.TypeIdentity
 import kf_core.ast.types.TypeRef
@@ -164,24 +165,25 @@ impl SigTable {
         self.assoc_bindings.push(ab)
     }
 
-    /// Impls on `type_name` binding `assoc_name`, checked before a lookup:
-    /// two traits may each bind `Item`, and the count says "ambiguous".
+    /// The distinct types impls on `type_name` bind `assoc_name` to, checked
+    /// before a lookup: two traits may each bind `Item`, and a count past one
+    /// says "ambiguous". Bindings that agree count once, as a lambda binds
+    /// `Out` through both `CallN` and `CallMutN`.
     pub fun count_assoc_bindings(type_name: str, assoc_name: str): uint64 {
-        var found: uint64 = 0
-        while ab in &self.assoc_bindings {
-            if ab.assoc_binding_matches(type_name, assoc_name, "", "") { found = found + 1 }
-        }
-        return found
+        return self.count_assoc_bindings_in(type_name, "", "", assoc_name)
     }
 
     /// Narrowed to one trait instantiation: inside an impl the instantiation
     /// is known, so `Index<uint64>` and `Index<Range<uint64>>` do not collide.
     pub fun count_assoc_bindings_in(type_name: str, trait_name: str, trait_args: str, assoc_name: str): uint64 {
-        var found: uint64 = 0
+        var chosen = List.new<Type>()
         while ab in &self.assoc_bindings {
-            if ab.assoc_binding_matches(type_name, assoc_name, trait_name, trait_args) { found = found + 1 }
+            if ab.assoc_binding_matches(type_name, assoc_name, trait_name, trait_args) &&
+                !chosen.any(|seen| seen.type_eq(&ab.chosen)) {
+                chosen.push(ab.chosen.clone())
+            }
         }
-        return found
+        return chosen.size()
     }
 
     /// Poison when unbound. First match wins; call after confirming a count

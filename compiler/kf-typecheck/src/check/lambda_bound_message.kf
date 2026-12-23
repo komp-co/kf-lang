@@ -1,0 +1,43 @@
+// Why a lambda fails a callable bound, and a bound's arguments as written,
+// without the names the compiler gave them.
+
+import kf_core.ast.types.Type
+import kf_core.names.MangledProjection
+import kf_typecheck.types.ref_key_inner
+import kf_typecheck.types.ref_key_is_mut
+
+/// For a lambda that changes what it captures, refused by a `CallN` bound
+/// that takes one only reading; null for any other failure.
+fun Type.lambda_bound_message(trait_name: str, callee: str, ctx: &TypeCtx): String? {
+    if !self.ty_base_name().starts_with("Lambda_") || trait_name.starts_with("CallMut") { return null }
+    if !trait_name.starts_with("Call") { return null }
+    val arity = trait_name.substring(4, trait_name.byte_len())
+    val identity = when (self.kind) {
+        Struct(identity) => identity
+        _ => return null
+    }
+    val sigs = ctx.sig_table()
+    if sigs.identity_implements_any(identity, trait_name) { return null }
+    if !sigs.identity_implements_any(identity, "CallMut${arity}") { return null }
+    return "the lambda passed to `${callee}` changes a value it captures, " +
+        "and `${callee}` takes a lambda that only reads (`${trait_name}`)"
+}
+
+/// `<&T, int32>`, from a bound's positional argument keys; "" for none.
+fun bound_args_display(arg_names: &List<String>): String {
+    if arg_names.is_empty() { return "" }
+    var out = String.from("<")
+    while i in 0..arg_names.size() {
+        if i > 0 { out.append(", ") }
+        out.append(arg_display(arg_names.at(i).as_str()).as_str())
+    }
+    out.append(">")
+    return out
+}
+
+fun arg_display(key: str): String {
+    val borrowed = ref_key_inner(key)
+    if borrowed.is_empty() { return MangledProjection.display(key) }
+    val marker = if ref_key_is_mut(key) { "&var " } else { "&" }
+    return "${marker}${arg_display(borrowed.as_str())}"
+}
