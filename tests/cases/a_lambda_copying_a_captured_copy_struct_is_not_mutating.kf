@@ -1,0 +1,21 @@
+//! run: exit 7
+//! deps: core, alloc
+// Passing a captured `Copy` struct by value copies it, so the lambda still
+// reads its captures only and `any`, which takes a `Call1`, can run it.
+
+@derive(Copy)
+struct Point {
+    val v: int32
+}
+
+impl Point {
+    fun beats(other: Point): bool { return self.v > other.v }
+}
+
+fun points(): List<Point> { return [Point { v: 1 }, Point { v: 2 }] }
+
+fun any_beats(limit: Point): bool { return points().any(|p| p.beats(limit)) }
+
+fun main(): int32 {
+    return if any_beats(Point { v: 1 }) { 7 } else { 3 }
+}
