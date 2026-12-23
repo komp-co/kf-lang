@@ -1,0 +1,38 @@
+// In a method, the receiver's fields and instance methods, offered by name and
+// written through `self.`.
+
+import kf_interface.emit.tyref_to_source
+
+impl TypedCrate {
+    /// After the method's locals, so a local of the same name comes first.
+    fun add_self_members(owner: str, out: &var List<ScopeItem>, seen: &var List<String>): void {
+        while td in &self.module.decls {
+            if td.name.as_str() != owner { continue }
+            when (td.kind) {
+                Struct(fields, _pub) => {
+                    while f in &fields {
+                        add_self_member(out, seen, f.name.as_str(), "field", f.ty.tyref_to_source().as_str())
+                    }
+                }
+                _ => {}
+            }
+            val members = td.impl_members()
+            while mm in &members {
+                if mm.method_is_static() { continue }
+                val rendered = mm.signature_of()
+                if rendered.found { add_self_member(out, seen, mm.name.as_str(), "method", rendered.label) }
+            }
+        }
+    }
+}
+
+/// Seen as `self.name`, so a local or a function of the same name does not
+/// hide it.
+fun add_self_member(out: &var List<ScopeItem>, seen: &var List<String>, name: str, kind: str, detail: str): void {
+    val written = "self.${name}"
+    if seen.any(|s| s.as_str() == written.as_str()) { return }
+    seen.push(written.clone())
+    out.push(ScopeItem {
+        label: String.from(name), kind: String.from(kind), detail: String.from(detail), insert_text: written
+    })
+}

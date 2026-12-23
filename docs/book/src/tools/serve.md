@@ -233,12 +233,14 @@ declaration, for references, definition, rename and hover.
 which is what semantic highlighting paints:
 
 ```json
-{"schema_version":1,"file":"/w/src/lib.kf","tokens":[{"byte_start":41,"byte_end":42,"type":"variable"},{"byte_start":84,"byte_end":93,"type":"function"}]}
+{"schema_version":1,"file":"/w/src/lib.kf","tokens":[{"byte_start":4,"byte_end":10,"type":"function"},{"byte_start":11,"byte_end":12,"type":"parameter"},{"byte_start":41,"byte_end":42,"type":"parameter"},{"byte_start":54,"byte_end":61,"type":"function"},{"byte_start":84,"byte_end":90,"type":"function"}]}
 ```
 
-Types are `variable`, `function`, `method`, `field`, `type` and
-`enum_member`. Each token covers one identifier: `Point` of `Point.new()` is
-a `type`, and `Red` of `Color.Red` an `enum_member`.
+Types are `variable` (a local), `parameter`, `constant` (a top-level
+`val`), `function`, `method`, `field`, `type` and `enum_member`. Each token
+covers one identifier: `Point` of `Point.new()` is a `type`, and `Red` of
+`Color.Red` an `enum_member`. A name is a token where it is declared as well
+as where it is used. `self` is none: it is a keyword.
 
 **`completion`** after a `.` is the fields and instance methods of the
 receiver's type:
@@ -282,6 +284,22 @@ name. Kinds are `keyword`, `local`, `parameter`, `function`, `constant` (a
 top-level `val`, its type in `detail`), `struct`, `enum` and `trait` in
 scope; `field` or `method` after a value and a `.`; and `function` or
 `variant` after a type's name and a `.`.
+
+In an instance method, the receiver's fields and instance methods follow the
+locals and parameters, private ones included. An item carries
+`insert_text` when choosing it writes something other than its `label`;
+here that is the name through `self`:
+
+```json
+{"label":"speed","kind":"field","detail":"float32","insert_text":"self.speed"}
+```
+
+Where an argument starts, just after a call's `(` or a `,`, the callee's
+parameters lead the list as named arguments, with kind `argument`:
+
+```json
+{"label":"scale =","kind":"argument","detail":"float32","insert_text":"scale = "}
+```
 
 When the receiver has no type the checker could name, `receiver_type` is
 null and there are no items: a list built from spelling would be worse than

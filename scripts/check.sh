@@ -529,7 +529,7 @@ serve_diagnostic='{"schema_version":3,"severity":"error","code":null,"message":"
     echo '{"id":"comp","result":{"schema_version":2,"file":"'"$serve_file"'","offset":57,"receiver_type":null,"prefix":"","items":\[.*{"label":"x","kind":"local","detail":"[^"]*"}.*\]}}'
     echo '{"id":"ren","result":{"schema_version":1,"file":"'"$serve_file"'","offset":4,"new_name":"start","ok":true,"error":null,"range":'"$serve_name_span"',"edits":\['"$serve_name_span"'\]}}'
     echo '{"id":"inl","result":{"schema_version":1,"file":"'"$serve_file"'","inlays":\[\]}}'
-    echo '{"id":"tok","result":{"schema_version":1,"file":"'"$serve_file"'","tokens":\[{"byte_start":4,"byte_end":8,"type":"function"},{"byte_start":57,"byte_end":58,"type":"variable"}\]}}'
+    echo '{"id":"tok","result":{"schema_version":1,"file":"'"$serve_file"'","tokens":\[{"byte_start":4,"byte_end":8,"type":"function"},{"byte_start":28,"byte_end":29,"type":"variable"},{"byte_start":57,"byte_end":58,"type":"variable"}\]}}'
     echo '{"id":"nooff","error":{"code":"invalid_params","message":"[^"]*"}}'
     echo '{"id":8,"error":{"code":"check_failed","message":"[^"]*"}}'
     echo '{"id":9,"error":{"code":"invalid_params","message":"[^"]*"}}'
