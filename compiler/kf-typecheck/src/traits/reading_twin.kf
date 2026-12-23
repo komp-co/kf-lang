@@ -1,0 +1,13 @@
+// A lambda that only reads implements `CallN` and `CallMutN` with one body;
+// a method call on it is answered by `CallN` alone.
+
+impl SigTable {
+    /// `trait_name` is a `CallMutN` that `type_base` also implements as
+    /// `CallN`, so a call need not consider it.
+    fun has_reading_twin(type_base: str, trait_name: str): bool {
+        if !trait_name.starts_with("CallMut") { return false }
+        val reading = "Call${trait_name.substring(7, trait_name.byte_len())}"
+        return self.trait_impls.any(|ti| ti.type_name.as_str() == type_base &&
+                ti.trait_name.as_str() == reading.as_str())
+    }
+}

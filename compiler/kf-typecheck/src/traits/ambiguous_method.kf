@@ -25,6 +25,7 @@ pub fun providing_traits(receiver_ty: Type, method_name: String, args: &List<Exp
         i = i + 1
         if !trait_impl.type_name.as_str().equals(base) { continue }
         if ctx.is_auto_trait(trait_impl.trait_name) { continue }
+        if ctx.sig_table().has_reading_twin(&base, &trait_impl.trait_name) { continue }
         var suffix = trait_impl.trait_name.clone()
         if !trait_impl.trait_args.as_str().equals("") {
             suffix = suffix + String.from("__") + trait_impl.trait_args.clone()

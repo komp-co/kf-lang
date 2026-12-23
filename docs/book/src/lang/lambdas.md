@@ -251,7 +251,25 @@ fun main(): int32 {
 ```
 
 `Call` and `CallMut` are separate bounds. A lambda with a mutable or owned
-capture does not satisfy `Call`.
+capture does not satisfy `Call`. A lambda that only reads satisfies both:
+calling it mutably changes nothing. So a function that calls its lambda one
+call at a time takes a `CallMut` bound, and accepts either kind:
+
+```kflat
+fun T.with_it<F: CallMut1<&T>>(f: F): F.Out { return f(self) }
+
+fun main(): int32 {
+    var total = 0
+    3.with_it(|v| { total = total + *v })   // changes `total`
+    return 4.with_it(|v| *v + 1) + total    // only reads: 5 + 3
+}
+```
+
+A lambda refused by a `Call` bound because it changes a capture is told so:
+
+```text
+error: the lambda passed to `reading` changes a value it captures, and `reading` takes a lambda that only reads (`Call1`)
+```
 
 Borrow-capturing lambdas must be passed directly to a call. A locally stored
 lambda uses owned captures instead.
