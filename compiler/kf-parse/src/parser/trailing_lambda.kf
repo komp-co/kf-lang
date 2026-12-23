@@ -1,0 +1,56 @@
+// `xs.map |x| { ... }`, `run || { ... }`: a lambda after a call's
+// parentheses, or in place of them, is its last argument. It needs a braced
+// body, and must start on the call's line.
+
+import kf_core.ast.expression.Expr
+
+impl Parser {
+    /// The arguments of a call to `callee`: `(...)` if written, then a
+    /// trailing lambda.
+    mutating fun parse_call_arguments(callee: str): List<Expr> {
+        var args = if is_op(self.peek(), Operator.LParen) { self.parse_arg_list() } else { List.new<Expr>() }
+        if self.at_trailing_lambda() {
+            if self.no_struct_lit {
+                self.parse_err(self.peek().span, trailing_lambda_in_header_message(callee))
+            }
+            val span = self.peek().span
+            val lambda = if is_op(self.peek(), Operator.PipePipe) {
+                self.parse_lambda_no_params(span)
+            } else {
+                self.parse_lambda(span)
+            }
+            args.push(lambda)
+        }
+        return args
+    }
+
+    /// `||` or `|params|`, then `{`, before the line ends. A block is no
+    /// operand of `|` or `||`, so this is never a binary operator.
+    fun at_trailing_lambda(): bool {
+        if is_op(self.peek(), Operator.PipePipe) { return is_op(self.peek_at(1), Operator.LBrace) }
+        if !is_op(self.peek(), Operator.Pipe) { return false }
+        var offset = 1
+        while true {
+            val token = self.peek_at(offset)
+            if is_op(token, Operator.Pipe) { return is_op(self.peek_at(offset + 1), Operator.LBrace) }
+            if token.ends_lambda_parameters() { return false }
+            offset = offset + 1
+        }
+        return false
+    }
+}
+
+fun trailing_lambda_in_header_message(callee: str): String {
+    return String.from("a trailing lambda cannot end an `if`, `while` or `when` header, where `{` opens the body; ") +
+        "pass it inside the parentheses, `${callee}(|x| { ... })`, or parenthesize the call"
+}
+
+/// No parameter list runs past it.
+fun Token.ends_lambda_parameters(): bool {
+    return when (self.kind) {
+        Newline => true
+        Eof => true
+        Op(_) => [Operator.LBrace, Operator.RBrace, Operator.Eq, Operator.Semicolon].any(|o| is_op(self, *o))
+        _ => false
+    }
+}
