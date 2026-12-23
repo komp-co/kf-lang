@@ -1,0 +1,91 @@
+// What a token says a name is: a parameter, a constant, a local, and the
+// names a declaration writes.
+
+import kf_integration.harness.typed_crate_for
+import core.assert.assert_eq
+import kf_query.editor.render_tokens_json
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+fun roles_source(): str {
+    return """val LIMIT: int32 = 3
+
+pub struct Paddle {
+    pub var y: int32
+}
+
+pub enum Side { Left, Right }
+
+impl Paddle {
+    pub fun moved(by: int32): int32 {
+        val next = self.y + by
+        return next + LIMIT
+    }
+}
+"""
+}
+
+fun roles_tokens(): String {
+    val root = Dir.scratch_path("kf_query_token_roles")
+    unsafe { system("rm -rf ${root} && mkdir -p ${root}/src") }
+    File.write("${root}/kf.toml", "[project]\nname = \"query_token_roles\"\nkind = \"lib\"\n").unwrap()
+    File.write("${root}/src/lib.kf", roles_source()).unwrap()
+    val crate = typed_crate_for("${root}/src/lib.kf")
+    return render_tokens_json("lib.kf", &crate)
+}
+
+/// The token over the first `written` after `after`, as rendered.
+fun token_for(after: str, written: str, kind: str): String {
+    val from = roles_source().index_of(after)!!
+    val start = from + roles_source().substring(from, roles_source().byte_len()).index_of(written)!!
+    return "{\"byte_start\":${start},\"byte_end\":${start + written.byte_len()},\"type\":\"${kind}\"}"
+}
+
+@test
+fun a_parameter_is_a_parameter_where_it_is_declared(): void {
+    val token = token_for("moved(", "by", "parameter")
+    assert_eq(roles_tokens().contains(token.as_str()), true, "`by` in `moved(by: int32)`")
+}
+
+@test
+fun a_parameter_is_a_parameter_where_it_is_used(): void {
+    val token = token_for("+ by", "by", "parameter")
+    assert_eq(roles_tokens().contains(token.as_str()), true, "`by` in `self.y + by`")
+}
+
+@test
+fun a_top_level_val_is_a_constant_where_it_is_used(): void {
+    val token = token_for("next +", "LIMIT", "constant")
+    assert_eq(roles_tokens().contains(token.as_str()), true, "`LIMIT` in `next + LIMIT`")
+}
+
+@test
+fun a_top_level_val_is_a_constant_where_it_is_declared(): void {
+    val token = token_for("val ", "LIMIT", "constant")
+    assert_eq(roles_tokens().contains(token.as_str()), true, "`LIMIT` in `val LIMIT`")
+}
+
+@test
+fun a_local_is_a_variable_where_it_is_declared(): void {
+    val token = token_for("val next", "next", "variable")
+    assert_eq(roles_tokens().contains(token.as_str()), true, "`next` in `val next`")
+}
+
+@test
+fun self_is_no_token(): void {
+    val start = roles_source().index_of("self.y")!!
+    assert_eq(roles_tokens().contains("\"byte_start\":${start},"), false, "the grammar colours `self` as a keyword")
+}
+
+@test
+fun a_field_is_a_field_where_it_is_declared(): void {
+    val token = token_for("pub var ", "y", "field")
+    assert_eq(roles_tokens().contains(token.as_str()), true, "`y` in `pub var y: int32`")
+}
+
+@test
+fun a_variant_is_an_enum_member_where_it_is_declared(): void {
+    val token = token_for("Side {", "Left", "enum_member")
+    assert_eq(roles_tokens().contains(token.as_str()), true, "`Left` in the enum")
+}

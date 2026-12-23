@@ -233,12 +233,14 @@ declaration, for references, definition, rename and hover.
 which is what semantic highlighting paints:
 
 ```json
-{"schema_version":1,"file":"/w/src/lib.kf","tokens":[{"byte_start":41,"byte_end":42,"type":"variable"},{"byte_start":84,"byte_end":93,"type":"function"}]}
+{"schema_version":1,"file":"/w/src/lib.kf","tokens":[{"byte_start":4,"byte_end":10,"type":"function"},{"byte_start":11,"byte_end":12,"type":"parameter"},{"byte_start":41,"byte_end":42,"type":"parameter"},{"byte_start":54,"byte_end":61,"type":"function"},{"byte_start":84,"byte_end":90,"type":"function"}]}
 ```
 
-Types are `variable`, `function`, `method`, `field`, `type` and
-`enum_member`. Each token covers one identifier: `Point` of `Point.new()` is
-a `type`, and `Red` of `Color.Red` an `enum_member`.
+Types are `variable` (a local), `parameter`, `constant` (a top-level
+`val`), `function`, `method`, `field`, `type` and `enum_member`. Each token
+covers one identifier: `Point` of `Point.new()` is a `type`, and `Red` of
+`Color.Red` an `enum_member`. A name is a token where it is declared as well
+as where it is used. `self` is none: it is a keyword.
 
 **`completion`** after a `.` is the fields and instance methods of the
 receiver's type:

@@ -51,14 +51,19 @@ fun TopDecl.local_decl(found: &var List<NameSpan>): void {
 /// name of its own.
 fun bind_params(params: &List<Param>, scope: &var List<Binding>, found: &var List<NameSpan>): void {
     while param in &params {
-        if param.name.as_str() != "self" { bind(param.name, param.span, scope, found) }
+        if param.name.as_str() != "self" { bind_keyed(param.name, param.span, "local param", scope, found) }
     }
 }
 
 /// A binder written at `at`; nothing for one the compiler made up.
 fun bind(name: Sym, at: Span, scope: &var List<Binding>, found: &var List<NameSpan>): void {
+    bind_keyed(name, at, "local", scope, found)
+}
+
+/// Every key starts `local `; a parameter's starts `local param `.
+fun bind_keyed(name: Sym, at: Span, kind: str, scope: &var List<Binding>, found: &var List<NameSpan>): void {
     if at.is_none() || at.end <= at.start { return }
-    val key = intern("local ${at.file_id}:${at.start}")
+    val key = intern("${kind} ${at.file_id}:${at.start}")
     scope.push(Binding { name: name, key: key })
     found.push(NameSpan { span: at, decl: null, role: intern("variable"), is_decl: true, member: key })
 }

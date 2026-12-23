@@ -58,6 +58,13 @@ fun TopDecl.name_decl(found: &var List<NameSpan>): void {
                 found.push(member_name(field.span, "field", self.name.as_str(), field.name.as_str(), true))
             }
         }
+        EnumDecl(variants, _pub) => {
+            while v in &variants {
+                val end = v.span.start + v.name.as_str().byte_len() as uint32
+                val at = Span { file_id: v.span.file_id, start: v.span.start, end: end }
+                found.push(member_name(at, "enum_member", self.name.as_str(), v.name.as_str(), true))
+            }
+        }
         ImplBlock(methods) => self.name_methods(&methods, found)
         TraitDecl(methods, _pub, _supers) => self.name_methods(&methods, found)
         TraitImpl(_trait_ref, methods) => self.name_methods(&methods, found)
@@ -93,7 +100,7 @@ fun TopDecl.decl_role(): Sym {
         Struct(_f, _p) => role = intern("type")
         EnumDecl(_v, _p) => role = intern("type")
         TraitDecl(_m, _p, _s) => role = intern("type")
-        Constant(_t, _v, _p) => role = intern("variable")
+        Constant(_t, _v, _p) => role = intern("constant")
         _ => {}
     }
     return role
@@ -239,7 +246,7 @@ fun Expr.name_receiver(recv: Ptr<Expr>, found: &var List<NameSpan>): void {
 /// replaced by its literal, and remembers the name in `constant`.
 fun Expr.record_name(found: &var List<NameSpan>): void {
     if self.constant.as_str() != "" {
-        val role = intern("variable")
+        val role = intern("constant")
         found.push(NameSpan { span: self.span, decl: self.decl, role: role, is_decl: false, member: intern("") })
         return
     }

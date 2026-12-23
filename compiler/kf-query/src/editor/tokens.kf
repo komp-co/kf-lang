@@ -2,6 +2,7 @@
 // each name's role.
 
 import kf_core.span.*
+import kf_core.intern.intern
 
 import json.writer.*
 
@@ -12,7 +13,10 @@ pub fun render_tokens_json(path: str, crate: &TypedCrate): String {
     var out = JsonWriter.object()
     out.field_uint32("schema_version", 1)
     out.field_string("file", path)
-    var names = crate.module.all_name_spans()
+    // Locals first: at a place both index, theirs is the token.
+    var names = List.new<NameSpan>()
+    while local in &crate.module.local_name_spans() { names.push(local.as_token()) }
+    while named in &crate.module.all_name_spans() { names.push(named) }
     while written in &crate.module.type_name_spans() { names.push(written) }
     val ordered = tokens_in_file(&names, crate.file_id)
     var arr = JsonWriter.array()
@@ -20,6 +24,8 @@ pub fun render_tokens_json(path: str, crate: &TypedCrate): String {
     var any = false
     while t in &ordered {
         if !crate.source.is_identifier_at(t.span) { continue }
+        // The grammar colours `self` as the keyword it is.
+        if crate.source.substring(t.span.start as uint64, t.span.end as uint64) == "self" { continue }
         if any && t.span.start == last_start { continue }
         any = true
         last_start = t.span.start
@@ -31,6 +37,14 @@ pub fun render_tokens_json(path: str, crate: &TypedCrate): String {
     }
     out.field_raw("tokens", arr.finish().as_str())
     return out.finish()
+}
+
+/// A parameter's binder and uses read as a `parameter`.
+fun NameSpan.as_token(): NameSpan {
+    if !self.member.as_str().starts_with("local param ") { return *self }
+    return NameSpan {
+        span: self.span, decl: self.decl, role: intern("parameter"), is_decl: self.is_decl, member: self.member
+    }
 }
 
 /// Whether `span` covers exactly one identifier: never a literal, a bracket,
