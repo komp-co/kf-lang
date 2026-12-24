@@ -49,6 +49,32 @@ A block that ends in something other than an expression makes the lambda void,
 and so does a trailing `if` or `when` with a path that ends in a `void` call:
 there the branches are statements, not values.
 
+### Trailing lambdas
+
+A lambda that is a call's last argument can follow the parentheses. When it is
+the only argument, the parentheses go:
+
+```kflat
+val doubled = xs.map |x| { *x * 2 }
+val total = doubled.fold(0) |sum, x| { sum + x }
+val from_side = side?.let |n| { *n * 2 } ?: 0
+val eight = run || { 8 }
+```
+
+It is the same lambda, moved: `xs.map |x| { ... }` is `xs.map(|x| { ... })`.
+Two rules keep it unambiguous:
+
+- **The body is braced**, and the lambda starts on the call's line.
+  `xs.map |x| x * 2` reads as two bitwise ORs, and the compiler says to add
+  the braces.
+- **It cannot end an `if`, `while` or `when` header**, where `{` opens the
+  body. Parenthesize the call there, or pass the lambda inside the parentheses:
+
+```kflat
+if (xs.any |x| { *x > 2 }) { ... }
+if xs.any(|x| { *x > 2 }) { ... }
+```
+
 ## What it desugars to
 
 A lambda like `|x: int32| x * 2` becomes:

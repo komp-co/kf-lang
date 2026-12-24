@@ -1,0 +1,61 @@
+// `xs.map |x| x * 2` parses as `(xs.map | x) | (x * 2)`: a trailing lambda
+// without braces is two bitwise ORs, and is told so before its operands are.
+
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.BinOp
+
+/// Reported, and `self` poisoned, when it is one.
+mutating fun Expr.reports_braceless_trailing_lambda(ctx: &var TypeCtx): bool {
+    val message = self.braceless_trailing_lambda_message(ctx) ?: return false
+    ctx.emit(Diagnostic.error_at(self.span, message))
+    self.ty = Type.new_poison()
+    return true
+}
+
+/// The message for an `|` whose left operand is `callee | name`, with `name`
+/// bound nowhere and `callee` something a lambda could follow; null otherwise.
+fun Expr.braceless_trailing_lambda_message(ctx: &TypeCtx): String? {
+    val inner = when (self.kind) {
+        Binary(lhs, op, _) => if op.is_bit_or() { lhs } else { return null }
+        _ => return null
+    }
+    return when (inner.kind) {
+        Binary(callee, op, param) => {
+            if op.is_bit_or() { self.unbound_parameter_message(&callee, &param, ctx) } else { null }
+        }
+        _ => null
+    }
+}
+
+fun BinOp.is_bit_or(): bool {
+    return when (self) {
+        BitOr => true
+        _ => false
+    }
+}
+
+fun Expr.unbound_parameter_message(callee: &Expr, param: &Expr, ctx: &TypeCtx): String? {
+    val name = when (param.kind) {
+        Variable(name) => name.as_string()
+        _ => return null
+    }
+    if name == "null" || ctx.is_declared(&name) { return null }
+    val sigs = ctx.sig_table()
+    val top_level = sigs.lookup_callee(&name, Sym { id: 0 }, self.decl, ctx.owner_file, ctx.owner_crate,
+        ctx.owner_module)
+    if top_level.is_some() { return null }
+    val called = callee.callee_name() ?: return null
+    return "`|${name}|` reads as a bitwise OR here: " +
+        "a trailing lambda needs a braced body, `${called} |${name}| { ... }`"
+}
+
+/// The name a call written as `self` would take a trailing lambda after.
+fun Expr.callee_name(): String? {
+    return when (self.kind) {
+        Variable(name) => name.as_string()
+        FieldAccess(_, name) => name.as_string()
+        Call(name, _) => name.as_string()
+        MethodCall(_, name, _) => name.as_string()
+        _ => null
+    }
+}

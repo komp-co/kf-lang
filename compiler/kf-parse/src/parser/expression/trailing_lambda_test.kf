@@ -1,0 +1,93 @@
+// A lambda after a call's parentheses is the call's last argument.
+
+import core.assert.assert_eq
+
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_parse.parser.parser_for
+import testing.test
+
+fun trailing_arguments(src: str): List<Expr> {
+    var p = parser_for(src)
+    val e = p.parse_expr()
+    return when (e.kind) {
+        Call(_name, args) => args
+        MethodCall(_receiver, _name, args) => args
+        _ => List.new<Expr>()
+    }
+}
+
+fun Expr.is_lambda(): bool {
+    return when (self.kind) {
+        Lambda(_, _) => true
+        _ => false
+    }
+}
+
+fun module_diagnostics(src: str): List<String> {
+    var p = parser_for(src)
+    val _m = p.parse_module(List.new<String>())
+    return p.diags.map(|d| d.primary.message.clone())
+}
+
+@test fun a_method_takes_a_trailing_lambda_without_parentheses(): void {
+    val args = trailing_arguments("xs.map |x| { x * 2 }")
+    assert_eq(args.size() == 1 && args.at(0).is_lambda(), true, "the lambda is the only argument")
+}
+
+@test fun a_trailing_lambda_follows_the_other_arguments(): void {
+    val args = trailing_arguments("items.fold(0) |acc, x| { acc + x }")
+    assert_eq(args.size() == 2 && args.at(1).is_lambda(), true, "the lambda comes last")
+}
+
+@test fun a_free_call_takes_a_trailing_lambda(): void {
+    val args = trailing_arguments("run || { setup() }")
+    assert_eq(args.size() == 1 && args.at(0).is_lambda(), true, "`run || { }` calls `run`")
+}
+
+@test fun a_call_with_parentheses_takes_a_trailing_lambda(): void {
+    val args = trailing_arguments("retry(3) || { connect() }")
+    assert_eq(args.size() == 2 && args.at(1).is_lambda(), true, "after `(3)`")
+}
+
+@test fun an_annotated_trailing_lambda_parses(): void {
+    val args = trailing_arguments("xs.map |x: &List<int32>| { x.size() }")
+    assert_eq(args.size() == 1 && args.at(0).is_lambda(), true, "a typed parameter")
+}
+
+@test fun a_safe_call_takes_a_trailing_lambda(): void {
+    val said = module_diagnostics("fun f(side: int32?): void {\n    side?.let |d| { use(*d) }\n}\n")
+    assert_eq(said.size(), 0, "`?.let |d| { }` parses")
+}
+
+@test fun a_bitwise_or_before_a_block_is_not_a_trailing_lambda(): void {
+    val said = module_diagnostics("fun f(a: int32, b: int32): void {\n    if a | b == 3 { }\n}\n")
+    assert_eq(said.size(), 0, "`a | b ==` stays an expression")
+}
+
+@test fun a_logical_or_is_not_a_trailing_lambda(): void {
+    val args = trailing_arguments("ready || done")
+    assert_eq(args.size(), 0, "`ready || done` is no call")
+}
+
+@test fun a_trailing_lambda_without_braces_stays_an_or(): void {
+    val args = trailing_arguments("xs |x| x")
+    assert_eq(args.size(), 0, "a trailing lambda needs a braced body")
+}
+
+@test fun a_trailing_lambda_in_a_condition_is_refused(): void {
+    val said = module_diagnostics("fun f(xs: List<int32>): void {\n    if xs.any |x| { *x > 0 } { }\n}\n")
+    val expected = String.from("a trailing lambda cannot end an `if`, `while` or `when` header, ") +
+        "where `{` opens the body; pass it inside the parentheses, `any(|x| { ... })`, or parenthesize the call"
+    assert_eq(said.size() == 1 && said.at(0).as_str() == expected.as_str(), true, "said once, with the fix")
+}
+
+@test fun a_parenthesized_trailing_lambda_in_a_condition_parses(): void {
+    val said = module_diagnostics("fun f(xs: List<int32>): void {\n    if (xs.any |x| { *x > 0 }) { }\n}\n")
+    assert_eq(said.size(), 0, "the parentheses end the call")
+}
+
+@test fun a_lambda_on_the_next_line_is_not_trailing(): void {
+    val args = trailing_arguments("run\n|| { setup() }")
+    assert_eq(args.size(), 0, "the lambda must start on the call's line")
+}

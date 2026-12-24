@@ -1,0 +1,42 @@
+// A trailing lambda without braces is told to add them, and a bitwise OR
+// that only looks like one is left alone.
+
+import core.assert.assert_eq
+import kf_integration.harness.check_messages
+import testing.test
+
+@test
+fun a_braceless_trailing_lambda_is_told_to_add_braces(): void {
+    val said = check_messages("messages_braceless_lambda", """fun main(): int32 {
+    val xs: List<int32> = [1, 2]
+    val ys = xs.map |x| *x * 2
+    return 0
+}
+""")
+    val expected = String.from("`|x|` reads as a bitwise OR here: ") +
+        "a trailing lambda needs a braced body, `map |x| { ... }`"
+    assert_eq(said.contains(expected), true, "the braces named")
+}
+
+@test
+fun a_braceless_trailing_lambda_reports_no_unknown_parameter(): void {
+    val said = check_messages("messages_braceless_lambda_quiet", """fun main(): int32 {
+    val xs: List<int32> = [1, 2]
+    val ys = xs.map |x| *x * 2
+    return 0
+}
+""")
+    assert_eq(said.contains("cannot find value"), false, "one error, not three")
+}
+
+@test
+fun an_or_through_a_top_level_value_is_not_a_lambda(): void {
+    val said = check_messages("messages_or_through_constant", """val FLAG: int32 = 4
+
+fun main(): int32 {
+    val base: int32 = 1
+    return base | FLAG | 2
+}
+""")
+    assert_eq(said.contains("trailing lambda"), false, "a real OR")
+}

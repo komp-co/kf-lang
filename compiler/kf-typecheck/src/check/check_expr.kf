@@ -37,9 +37,7 @@ fun check_expr_kind(e: &var Expr, ctx: &var TypeCtx): void {
             e.ty = Type.new_int32(e.span)
             if value > 2147483647 { note_wide_literal_seen(e.span, ctx) }
         }
-        LitStr(_) => {
-            e.ty = Type.new_str(e.span)
-        }
+        LitStr(_) => { e.ty = Type.new_str(e.span) }
         LitFloat(_) => {
             e.ty = Type.new_float64(e.span)
         }
@@ -50,6 +48,7 @@ fun check_expr_kind(e: &var Expr, ctx: &var TypeCtx): void {
             e.ty = Type.new_bool(e.span)
         }
         Binary(lhs_ptr, op, rhs_ptr) => {
+            if e.reports_braceless_trailing_lambda(ctx) { return }
             check_expr(unsafe { &var *lhs_ptr }, ctx)
             check_expr(unsafe { &var *rhs_ptr }, ctx)
             // Before literal coercion, which would give `7` in `n == 7` the borrow's
