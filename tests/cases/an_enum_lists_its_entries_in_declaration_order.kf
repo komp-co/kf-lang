@@ -1,0 +1,24 @@
+//! run: exit 21
+//! deps: core, alloc
+// `E.entries` lists a fieldless enum's variants, in declaration order.
+
+enum Direction { UP, DOWN, LEFT, RIGHT }
+
+fun weight(d: &Direction): int32 {
+    return when *d {
+        UP => 1
+        DOWN => 2
+        LEFT => 4
+        RIGHT => 8
+    }
+}
+
+fun main(): int32 {
+    val all = Direction.entries
+    var total = 0
+    while d in &all { total += weight(d) }
+    // In declaration order: UP first, RIGHT last.
+    val first = weight(all.at(0))
+    val last = weight(all.at(all.size() - 1))
+    return total + last - first - 1
+}
