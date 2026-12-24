@@ -31,7 +31,7 @@ impl Parser {
                 val lp: bool = is_op(self.peek(), Operator.LParen)
                 val lb: bool = is_op(self.peek(), Operator.LBrace)
                 val struct_ok: bool = !(self.no_struct_lit)
-                if lp {
+                if lp || self.at_trailing_lambda() {
                     var ec = self.parse_call_args(name, span)
                     ec.type_args = targs
                     // The only moment written and inferred type args differ.
@@ -46,7 +46,7 @@ impl Parser {
             }
             self.pos = save_pos // not a generic use-site
         }
-        if is_op(self.peek(), Operator.LParen) {
+        if is_op(self.peek(), Operator.LParen) || self.at_trailing_lambda() {
             return self.parse_call_args(name, span)
         }
         // A struct literal, except in if/while conditions (see no_struct_lit).
@@ -69,9 +69,9 @@ impl Parser {
         return call
     }
 
-    /// `Name(args)`; `(` is next.
+    /// `Name(args)`; `(` or a trailing lambda is next.
     mutating fun parse_call_args(name: Sym, span: Span): Expr {
-        val arg_vec = self.parse_arg_list()
+        val arg_vec = self.parse_call_arguments(name.as_str())
         // Taken before the span widens over the arguments.
         var call = Expr.new(self.span_through_last(span), ExprKind.Call(name, arg_vec))
         call.name_span = span
@@ -218,7 +218,7 @@ impl Parser {
                 // `pick(true)(5)`, `(h.on)(8)`: a call through the value.
                 val cur_span = current.span
                 val callee = Box.new(take<Expr>(current))
-                val call_args = self.parse_arg_list()
+                val call_args = self.parse_call_arguments("the callee")
                 current = Expr.new(self.span_through_last(cur_span), ExprKind.CallValue(callee, call_args))
             } else if is_op(self.peek(), Operator.LBracket) {
                 current = self.parse_index(take<Expr>(current))
@@ -261,8 +261,8 @@ impl Parser {
                 m_targs = List.new<TypeRef>()
             }
         }
-        if is_op(self.peek(), Operator.LParen) {
-            val margs = self.parse_arg_list()
+        if is_op(self.peek(), Operator.LParen) || self.at_trailing_lambda() {
+            val margs = self.parse_call_arguments(&fname)
             var mc = Expr.new(self.span_through_last(full_span), ExprKind.MethodCall(recv_ptr, intern(fname), margs))
             mc.type_args = m_targs
             mc.name_span = name_span

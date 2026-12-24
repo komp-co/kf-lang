@@ -1,0 +1,28 @@
+//! run: exit 12
+//! deps: core, alloc
+// A lambda that only reads may be called mutably too, so a `CallMut` bound
+// takes it as well as one that changes what it captures.
+
+fun T.with_it<F: CallMut1<&T>>(f: F): F.Out {
+    return f(self)
+}
+
+struct Game {
+    var score: int32
+}
+
+impl Game {
+    mutating fun add(n: int32): void { self.score += n }
+
+    mutating fun update(side: int32?): void {
+        side?.with_it(|n| self.add(*n))
+    }
+}
+
+fun main(): int32 {
+    val read_only = 4.with_it(|v| *v + 1)
+    var g = Game { score: 0 }
+    g.update(7)
+    g.update(null)
+    return g.score + read_only
+}

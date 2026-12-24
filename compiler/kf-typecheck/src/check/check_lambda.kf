@@ -257,9 +257,32 @@ fun synth_lambda_decls(name: String, params: &List<Param>, fields: List<Field>, 
     lam.crate = owner
     lam.module_path = modp
 
-    // fun call(params): ret { <body>, its last expression returned }
-    // The statements are cloned: the Lambda node is replaced as soon as this
-    // returns.
+    lam.register_type_identity(sigs)
+    var impl_decl = lambda_call_impl(&name, params, lambda_body, &ret_ref, mutating_call, void_result, span, ctx)
+    impl_decl.register_assoc_bindings_decl(sigs, diags)
+    lam.register_lambda_struct(sigs, diags)
+    register_struct(&var impl_decl, sigs, diags, Option.None)
+    register_sigs(&var impl_decl, sigs, diags, Option.None)
+    var synthesized = [lam, impl_decl]
+    // A lambda that only reads may be called mutably too, so a `CallMut`
+    // bound takes it.
+    if !mutating_call {
+        var mutable_impl = lambda_call_impl(&name, params, lambda_body, &ret_ref, true, void_result, span, ctx)
+        mutable_impl.register_assoc_bindings_decl(sigs, diags)
+        register_struct(&var mutable_impl, sigs, diags, Option.None)
+        register_sigs(&var mutable_impl, sigs, diags, Option.None)
+        synthesized.push(mutable_impl)
+    }
+    unsafe { sigs.synth_decls.extend(synthesized) }
+}
+
+/// `impl CallN<...> for NAME { type Out = ret; fun call(params): ret { body } }`,
+/// or `CallMutN` with a mutating `call`. The statements are cloned: the Lambda
+/// node is replaced as soon as the caller returns.
+fun lambda_call_impl(name: &String, params: &List<Param>, lambda_body: &List<Stmt>, ret_ref: &TypeRef,
+    mutating_call: bool, void_result: bool, span: Span, ctx: &var TypeCtx): TopDecl {
+    val owner = ctx.owner_crate
+    val modp = ctx.owner_module
     val ret_ptr: Ptr<TypeRef> = unsafe { alloc<TypeRef>() }
     unsafe { *ret_ptr = ret_ref.clone() }
     var body = List.new<Stmt>()
@@ -271,13 +294,13 @@ fun synth_lambda_decls(name: String, params: &List<Param>, fields: List<Field>, 
             body.push(lambda_body.at(bi).clone())
         }
     }
-    var call_fn = TopDecl.new(span, String.from("call"), TopDeclKind.Function(params.clone(), ret_ptr, body, true, false, mutating_call, false))
+    val kind = TopDeclKind.Function(params.clone(), ret_ptr, body, true, false, mutating_call, false)
+    var call_fn = TopDecl.new(span, String.from("call"), kind)
     call_fn.crate = owner
     call_fn.module_path = modp
 
-    // type Out = ret
     val out_ptr: Ptr<TypeRef> = unsafe { alloc<TypeRef>() }
-    unsafe { *out_ptr = ret_ref }
+    unsafe { *out_ptr = ret_ref.clone() }
     var out_decl = TopDecl.new(span, String.from("Out"), TopDeclKind.AssocTypeBinding(out_ptr))
     out_decl.crate = owner
     out_decl.module_path = modp
@@ -286,20 +309,13 @@ fun synth_lambda_decls(name: String, params: &List<Param>, fields: List<Field>, 
     methods.push(out_decl)
     methods.push(call_fn)
 
+    val trait_name = intern(call_trait_name(params.size(), mutating_call).as_str())
     val trait_ptr: Ptr<TypeRef> = unsafe { alloc<TypeRef>() }
-    unsafe { *trait_ptr = TypeRef.new(span, TypeRefKind.Named(intern(call_trait_name(params.size(), mutating_call).as_str()), param_type_refs(params))) }
-    var impl_decl = TopDecl.new(span, name, TopDeclKind.TraitImpl(trait_ptr, methods))
+    unsafe { *trait_ptr = TypeRef.new(span, TypeRefKind.Named(trait_name, param_type_refs(params))) }
+    var impl_decl = TopDecl.new(span, name.clone(), TopDeclKind.TraitImpl(trait_ptr, methods))
     impl_decl.crate = owner
     impl_decl.module_path = modp
-
-    lam.register_type_identity(sigs)
-    impl_decl.register_assoc_bindings_decl(sigs, diags)
-    lam.register_lambda_struct(sigs, diags)
-    register_struct(&var impl_decl, sigs, diags, Option.None)
-    register_sigs(&var impl_decl, sigs, diags, Option.None)
-
-    unsafe { sigs.synth_decls.push(lam) }
-    unsafe { sigs.synth_decls.push(impl_decl) }
+    return impl_decl
 }
 
 mutating fun TopDecl.register_lambda_struct(sigs: Ptr<SigTable>, diags: &var Diagnostics): void {

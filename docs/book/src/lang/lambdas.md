@@ -49,6 +49,32 @@ A block that ends in something other than an expression makes the lambda void,
 and so does a trailing `if` or `when` with a path that ends in a `void` call:
 there the branches are statements, not values.
 
+### Trailing lambdas
+
+A lambda that is a call's last argument can follow the parentheses. When it is
+the only argument, the parentheses go:
+
+```kflat
+val doubled = xs.map |x| { *x * 2 }
+val total = doubled.fold(0) |sum, x| { sum + x }
+val from_side = side?.let |n| { *n * 2 } ?: 0
+val eight = run || { 8 }
+```
+
+It is the same lambda, moved: `xs.map |x| { ... }` is `xs.map(|x| { ... })`.
+Two rules keep it unambiguous:
+
+- **The body is braced**, and the lambda starts on the call's line.
+  `xs.map |x| x * 2` reads as two bitwise ORs, and the compiler says to add
+  the braces.
+- **It cannot end an `if`, `while` or `when` header**, where `{` opens the
+  body. Parenthesize the call there, or pass the lambda inside the parentheses:
+
+```kflat
+if (xs.any |x| { *x > 2 }) { ... }
+if xs.any(|x| { *x > 2 }) { ... }
+```
+
 ## What it desugars to
 
 A lambda like `|x: int32| x * 2` becomes:
@@ -251,7 +277,25 @@ fun main(): int32 {
 ```
 
 `Call` and `CallMut` are separate bounds. A lambda with a mutable or owned
-capture does not satisfy `Call`.
+capture does not satisfy `Call`. A lambda that only reads satisfies both:
+calling it mutably changes nothing. So a function that calls its lambda one
+call at a time takes a `CallMut` bound, and accepts either kind:
+
+```kflat
+fun T.with_it<F: CallMut1<&T>>(f: F): F.Out { return f(self) }
+
+fun main(): int32 {
+    var total = 0
+    3.with_it(|v| { total = total + *v })   // changes `total`
+    return 4.with_it(|v| *v + 1) + total    // only reads: 5 + 3
+}
+```
+
+A lambda refused by a `Call` bound because it changes a capture is told so:
+
+```text
+error: the lambda passed to `reading` changes a value it captures, and `reading` takes a lambda that only reads (`Call1`)
+```
 
 Borrow-capturing lambdas must be passed directly to a call. A locally stored
 lambda uses owned captures instead.

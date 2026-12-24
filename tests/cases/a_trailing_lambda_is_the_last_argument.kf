@@ -1,0 +1,21 @@
+//! run: exit 42
+//! deps: core, alloc
+// A lambda after a call's parentheses, or in place of them, is the call's
+// last argument.
+
+fun run<F: Call0>(f: F): F.Out {
+    return f()
+}
+
+fun main(): int32 {
+    val xs: List<int32> = [1, 2, 3]
+    val doubled = xs.map |x| { *x * 2 }                  // 2, 4, 6
+    val total = doubled.fold(0) |sum, x| { sum + x }    // 12
+    val side: int32? = 5
+    val from_side = side?.let |n| { *n * 2 } ?: 0      // 10
+    val eight = run || { 8 }
+    if (xs.any |x| { *x > 2 }) {
+        return total + from_side + eight + 12
+    }
+    return 0
+}

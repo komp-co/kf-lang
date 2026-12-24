@@ -84,6 +84,13 @@ Other fields are passed over. `target_dir` is `komp metadata`'s, where the
 dependencies' interfaces are. They must already be there; `komp check` puts
 them there.
 
+A parse error inside a function leaves the rest of the crate checked: that
+function counts by its signature alone, so its callers are still checked and
+its broken body reports nothing beyond the parse error. A parse error
+anywhere else, as in a struct, stops the check at the parse errors, since
+what was lost may be a declaration other code uses. Lints wait for a crate
+that parses.
+
 `sources`, when given, lists crates whose interface is written from source
 before the check, staged text included, dependencies first: `{"name", "root",
 "loads"}` objects, as `komp metadata` lists workspace members. The checked

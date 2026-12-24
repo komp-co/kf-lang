@@ -243,10 +243,10 @@ fun gather_free_names_list(args: &List<Expr>, params: &List<Param>, ctx: &var Ty
 
 fun classify_capture_expr(p_opt: Ptr<Expr>?, consumed: bool, captures: &var List<LambdaCapture>, ctx: &var TypeCtx): void {
     val p = p_opt ?: return
+    val ty = unsafe { p.ty }
     when (unsafe { p.kind }) {
         Variable(nm) => {
             // A `Copy` value used up is copied, so the capture is only read.
-            val ty = unsafe { p.ty }
             if consumed && capture_owns_value(ty) && !ty.type_is_copy(ctx) {
                 strengthen_capture(captures, nm.as_str(), CaptureMode.Owned)
             }
@@ -271,7 +271,8 @@ fun classify_capture_expr(p_opt: Ptr<Expr>?, consumed: bool, captures: &var List
             classify_capture_expr(callee, false, captures, ctx)
             classify_capture_args(&args, captures, ctx)
         }
-        FieldAccess(obj_ptr, _f) => classify_capture_expr(obj_ptr, consumed, captures, ctx)
+        // Reading a `Copy` field moves nothing out of its object.
+        FieldAccess(obj_ptr, _f) => classify_capture_expr(obj_ptr, consumed && !ty.type_is_copy(ctx), captures, ctx)
         IfExpr(c_ptr, t_ptr, e_ptr) => {
             classify_capture_expr(c_ptr, false, captures, ctx)
             classify_capture_expr(t_ptr, consumed, captures, ctx)

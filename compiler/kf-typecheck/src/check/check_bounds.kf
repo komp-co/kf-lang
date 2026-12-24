@@ -6,7 +6,6 @@ import kf_core.ast.expression.Expr
 import kf_core.diagnostic.Label
 import kf_core.diagnostic.Diagnostic
 import kf_core.intern.*
-import kf_core.names.MangledProjection
 import kf_typecheck.traits.trait_method_in
 import kf_typecheck.traits.subst_trait_args
 import kf_typecheck.types.display_type
@@ -187,9 +186,11 @@ pub fun Type.method_is_mutating(method_name: String, arity: uint64, ctx: &var Ty
             // `at_mut` hands out `&var`, so it needs a mutable receiver.
             val synthesized_mutating = ["push", "set", "pop", "at_mut"]
             if name_starts_with(sname.clone(), "List__") && synthesized_mutating.contains(&m) { return true }
+            // A lambda that only reads implements both; its call reads.
             if m.equals("call") {
-                val trait_name = call_trait_name(arity, true)
-                if unsafe { (*ctx.sigs).identity_implements_any(n, trait_name) } { return true }
+                val sigs = ctx.sig_table()
+                val reads = sigs.identity_implements_any(n, call_trait_name(arity, false))
+                if !reads && sigs.identity_implements_any(n, call_trait_name(arity, true)) { return true }
             }
             val mangled = sname + String.from("_") + method_name
             val direct = unsafe { (*ctx.sigs).find_signature(mangled) }
@@ -292,12 +293,12 @@ fun check_generic_bounds_env(owner: String, param: String, bound_ty: &Type, gnam
                     val trait_exists = !unsafe { sp.find_trait(b.trait_name) }.is_none()
                     if trait_exists && !ty_satisfies_intrinsically(base, b.trait_name, ctx) {
                         // Rendered with its arguments (`From<str>`).
-                        var tshow = b.trait_name.clone()
-                        if !b.trait_args.as_str().equals("") {
-                            tshow = tshow + String.from("<") + MangledProjection.display(b.trait_args.as_str()) + String.from(">")
-                        }
-                        val lab = Label.new(span, String.from("type `") + bound_ty.display_type(ctx) + String.from("` does not implement trait `") + tshow.clone() + String.from("` (required by bound `") + param.clone() + String.from(": ") + tshow.clone() + String.from("` on `") + unsafe { (*sp).surface_name(owner) } + String.from("`)"))
-                        ctx.emit(Diagnostic.new(Severity.Error, lab))
+                        val tshow = b.trait_name + bound_args_display(&b.arg_names)
+                        val callee = unsafe { (*sp).surface_name(owner) }.as_callee()
+                        val shown = bound_ty.display_type(ctx)
+                        val message = bound_ty.lambda_bound_message(&b.trait_name, &callee, ctx) ?:
+                            "type `${shown}` does not implement trait `${tshow}` (required by bound `${param}: ${tshow}` on `${callee}`)"
+                        ctx.emit(Diagnostic.new(Severity.Error, Label.new(span, message)))
                     }
                 }
             }

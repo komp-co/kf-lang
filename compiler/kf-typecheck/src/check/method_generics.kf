@@ -35,6 +35,25 @@ fun check_recv_bounds(sname: String, method_name: String, recv: &RecvBinding, sp
     }
 }
 
+/// The method's own bounds (`F: Call1<&T>`), held to what the call bound
+/// them to. They may name the impl's parameters, so the receiver's bindings
+/// come along. A binding naming the caller's own type parameters
+/// (`ByKey<T, F>`) is left to the instance: what it implements turns on the
+/// caller's bounds.
+fun check_method_bounds(sname: String, method_name: String, recv: &RecvBinding, names: &List<String>,
+    bindings: &List<Type>, span: Span, ctx: &var TypeCtx): void {
+    val owner = mangle_base_name(sname) + String.from("_") + method_name
+    var all_names = recv.names.clone()
+    var all_types = recv.types.clone()
+    all_names.extend(names.clone())
+    all_types.extend(bindings.clone())
+    while i in 0..names.size() {
+        val binding = *bindings.at(i)
+        if binding.is_poison() || binding.mentions_any(&ctx.generics) { continue }
+        check_generic_bounds_with_bindings(owner.clone(), *names.at(i), binding, &all_names, &all_types, span, ctx)
+    }
+}
+
 /// Solves the method's own parameters, checks the arguments, stamps the
 /// callee's type-arg suffix and returns the specialized return type, or
 /// poison. Both substitutions happen before coerce_call_arg, or a `&A` param
@@ -96,6 +115,7 @@ fun FnSignature.check_method_generics(recv: &RecvBinding, sname: String, method_
         }
     }
     if saw_error { return Type.new_poison() }
+    check_method_bounds(sname.clone(), method_name.clone(), recv, &mgnames, &mbindings, _span, ctx)
     // CONSTRAINT: written back, since mono materializes only from explicit
     // type args.
     if mgnames.size() > 0 {

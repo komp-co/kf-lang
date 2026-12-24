@@ -1,0 +1,24 @@
+//! run: exit 7
+//! deps: core, alloc
+// Reading a `Copy` field of a captured value moves nothing out of it, so
+// the lambda still only reads, and a `Call` bound takes it.
+
+struct Item {
+    val start: uint32
+}
+
+struct Crate {
+    val items: List<Item>
+    val file_id: uint32
+}
+
+impl Crate {
+    fun owns_one(): bool {
+        return self.items.any(|d| d.start == self.file_id)
+    }
+}
+
+fun main(): int32 {
+    val c = Crate { items: [Item { start: 1 }], file_id: 1 }
+    return if c.owns_one() { 7 } else { 0 }
+}

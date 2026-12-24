@@ -1,0 +1,95 @@
+// A function a parse error falls in is checked by its signature alone, so the
+// rest of the crate is still resolved and type-checked around it.
+
+import kf_core.ast.Module
+import kf_core.ast.declaration.TopDecl
+import kf_core.ast.declaration.TopDeclKind
+import kf_core.ast.statement.Stmt
+import kf_core.diagnostic.Diagnostic
+import kf_core.span.Span
+
+/// Replaces the body of each function a parse error falls in with a poison
+/// statement, which no later pass reports on. False when an error falls
+/// outside every function: what it lost may be a declaration others use.
+///
+/// CONSTRAINT: a declaration's span is its first token, so an error belongs to
+/// the last declaration of its file that starts before it.
+pub fun opaque_damaged_bodies(modules: &var List<Module>, errors: &List<Diagnostic>): bool {
+    var all_inside = true
+    while e in &errors {
+        val at = e.primary.span
+        val home = modules.declaration_before(at)
+        if home == null || !modules.at_mut(home!!.module).decls.at_mut(home!!.decl).opaque_at(at) {
+            all_inside = false
+        }
+    }
+    return all_inside
+}
+
+struct DeclAt {
+    val module: uint64
+    val decl: uint64
+}
+
+fun List<Module>.declaration_before(at: Span): DeclAt? {
+    var best: DeclAt? = null
+    var best_start: uint32 = 0
+    while mi in 0..self.size() {
+        val decls = &self.at(mi).decls
+        while di in 0..decls.size() {
+            val span = decls.at(di).span
+            if span.starts_before(at) && (best == null || span.start >= best_start) {
+                best = DeclAt { module: mi, decl: di }
+                best_start = span.start
+            }
+        }
+    }
+    return best
+}
+
+/// Makes the function `at` falls in opaque: this one, or the method of this
+/// block that starts last before it. False for any other declaration.
+mutating fun TopDecl.opaque_at(at: Span): bool {
+    when (self.kind) {
+        Function(params, ret, _body, is_pub, is_unsafe, is_mutating, is_static) => {
+            var opaque = List.new<Stmt>()
+            opaque.push(Stmt.new_poison(self.span))
+            self.kind = TopDeclKind.Function(params.clone(), Box.new(ret.clone()), opaque, is_pub, is_unsafe,
+                is_mutating, is_static)
+            return true
+        }
+        ImplBlock(methods) => {
+            var members = methods.clone()
+            val hit = members.opaque_member_at(at)
+            self.kind = TopDeclKind.ImplBlock(members)
+            return hit
+        }
+        TraitImpl(trait_ref, methods) => {
+            var members = methods.clone()
+            val hit = members.opaque_member_at(at)
+            self.kind = TopDeclKind.TraitImpl(Box.new(trait_ref.clone()), members)
+            return hit
+        }
+        TraitDecl(methods, is_pub, supers) => {
+            var members = methods.clone()
+            val hit = members.opaque_member_at(at)
+            self.kind = TopDeclKind.TraitDecl(members, is_pub, supers.clone())
+            return hit
+        }
+        _ => return false
+    }
+}
+
+mutating fun List<TopDecl>.opaque_member_at(at: Span): bool {
+    var last: uint64? = null
+    while i in 0..self.size() {
+        if self.at(i).span.starts_before(at) { last = i }
+    }
+    val member = last ?: return false
+    return self.at_mut(member).opaque_at(at)
+}
+
+/// In the same file, at or before `other`.
+fun Span.starts_before(other: Span): bool {
+    return !self.is_none() && self.file_id == other.file_id && self.start <= other.start
+}

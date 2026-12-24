@@ -36,6 +36,15 @@ pub fun komp_check(root_dir: str): int32 {
     return komp_command("check", root_dir, "")
 }
 
+/// What `komp check <root_dir>` prints on standard output: the diagnostics.
+pub fun komp_check_output(root_dir: str): String {
+    val printed = "${root_dir}/check_output.txt"
+    var komp = komp_process("check", root_dir, "")
+    komp.stdout_to(Path.new(printed))
+    val _status = komp.status()
+    return File.read(printed).unwrap_or("")
+}
+
 /// `komp test <root_dir>`.
 pub fun komp_test(root_dir: str): int32 {
     return komp_command("test", root_dir, "")

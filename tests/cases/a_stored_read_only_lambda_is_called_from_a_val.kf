@@ -1,0 +1,10 @@
+//! run: exit 8
+//! deps: core, alloc
+// A read-only lambda implements `CallMut` as well as `Call`, but calling it
+// reads, so the local holding it needs no `var`.
+
+fun main(): int32 {
+    val offset = 2
+    val shifted = |x: int32| x + offset
+    return shifted(3) + shifted(1)
+}
