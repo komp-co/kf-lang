@@ -36,6 +36,32 @@ val b: Res<uint8> = Res.Bad        // no payload to infer from
 A constructor with the wrong number of arguments or the wrong payload type is
 rejected at compile time.
 
+## Listing the variants
+
+`E.entries` is every variant of an enum whose variants carry nothing, in the
+order they are declared. It is a list literal, so it is a `List<E>`, or an
+`E[]` where an array is wanted:
+
+```kflat
+enum Light { RED, AMBER, GREEN }
+
+fun main(): int32 {
+    val all = Light.entries                 // [Light.RED, Light.AMBER, Light.GREEN]
+    val fixed: Light[] = Light.entries
+    return all.size() as int32 + fixed.size() as int32     // 6
+}
+```
+
+An enum whose variants carry payloads has no list of values to give, and says
+which variant stops it:
+
+```console
+$ komp check .
+src/main.kf:8:15: error: `Shape.entries` lists a fieldless enum's variants, but `Circle` carries a payload
+```
+
+A variant named `entries` keeps its name: `E.entries` is then that variant.
+
 ## Recursive enums
 
 A payload is stored inside the enum, so an enum cannot carry itself directly:
