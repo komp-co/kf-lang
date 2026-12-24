@@ -211,7 +211,13 @@ pub mutating fun Expr.check_named_call(ctx: &var TypeCtx): bool {
     val span = self.span
     ctx.named_calls.push(NamedCall { span: span, names: names })
     check_expr_kind(self, ctx)
-    ctx.reject_unarranged_names(span)
+    // A call already reported, its receiver or callee unresolved, arranged
+    // nothing: its names are no second error.
+    if self.ty.is_poison() {
+        val _names = ctx.take_argument_names(span)
+    } else {
+        ctx.reject_unarranged_names(span)
+    }
     return true
 }
 

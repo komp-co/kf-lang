@@ -68,3 +68,26 @@ fun a_default_cannot_name_an_earlier_parameter(): void {
 """, "a default is a constant")
     assert_eq(said, true, "a default is a constant")
 }
+
+@test
+fun a_named_argument_on_a_poisoned_receiver_is_not_reported(): void {
+    val said = reports("kf_named_poisoned_receiver", """struct F { val n: int32 }
+impl F {
+    pub fun line(a: int32, thickness: int32 = 1): int32 { return a + thickness }
+}
+pub fun f(): int32 {
+    val g = missing()
+    return g.line(1, thickness = 5)
+}
+""", "names a parameter, but this call takes its arguments by position")
+    assert_eq(said, false, "the unresolved receiver is the one error")
+}
+
+@test
+fun a_named_argument_to_an_unknown_function_is_not_reported(): void {
+    val said = reports("kf_named_unknown_callee", """pub fun f(): int32 {
+    return missing(1, thickness = 5)
+}
+""", "names a parameter, but this call takes its arguments by position")
+    assert_eq(said, false, "the unknown callee is the one error")
+}
