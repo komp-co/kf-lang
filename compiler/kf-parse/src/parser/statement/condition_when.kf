@@ -1,0 +1,81 @@
+// `when { cond => a  _ => b }`, a `when` without a subject, is
+// `when true { _ if cond => a  _ => b }`: each condition a guard on a
+// wildcard, tried in order.
+
+import kf_core.span.*
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_core.ast.pattern.*
+import kf_core.ast.statement.Stmt
+import kf_parse.parser.*
+
+impl Parser {
+    /// After `when`, a `{` opens arms that are conditions.
+    fun at_condition_when(): bool {
+        return is_op(self.peek(), Operator.LBrace)
+    }
+
+    /// The arms, through the closing `}`, and the `true` they are matched
+    /// against.
+    mutating fun parse_condition_arms(span: Span, arms: &var List<Arm>): Box<Expr> {
+        self.advance() // consume `{`
+        while true {
+            self.skip_newlines()
+            if is_op(self.peek(), Operator.RBrace) {
+                self.advance()
+                break
+            }
+            if self.at_eof() {
+                val message = "unclosed `when` body: missing `}` before the end of the file"
+                self.parse_err(self.peek().span, message)
+                break
+            }
+            arms.push(self.parse_condition_arm())
+            self.skip_newlines()
+            if is_op(self.peek(), Operator.Comma) { self.advance() }
+        }
+        return Box.new(Expr.new(span, ExprKind.LitBool(true)))
+    }
+
+    /// `cond => body`, or the catch-all `_ => body`.
+    mutating fun parse_condition_arm(): Arm {
+        val arm_span = self.peek().span
+        val pattern = Box.new(Pattern.new(arm_span, PatternKind.Wildcard))
+        var guard: Box<Expr>? = null
+        if self.at_catch_all_arm() {
+            self.advance()
+        } else {
+            guard = Box.new(self.parse_expr())
+        }
+        val _arrow = self.expect_op(Operator.Arrow, "after the condition in this `when` arm")
+        var body = List.new<Stmt>()
+        if is_op(self.peek(), Operator.LBrace) {
+            body = self.parse_block()
+        } else {
+            body.push(self.parse_stmt())
+        }
+        return Arm.new(arm_span, pattern, guard, body)
+    }
+
+    /// As a value, some arm must hold.
+    mutating fun require_catch_all(span: Span, arms: &List<Arm>): void {
+        if arms.has_catch_all() { return }
+        val message = "a `when` with no subject used as a value needs a last `_ =>` arm, for when no condition holds"
+        self.parse_err(span, message)
+    }
+
+    fun at_catch_all_arm(): bool {
+        return is_identifier(self.peek()) && ident_name_or_anon(self.peek()).as_str() == "_" &&
+            is_op(self.peek_at(1), Operator.Arrow)
+    }
+}
+
+/// The arms end in one that always matches.
+fun List<Arm>.has_catch_all(): bool {
+    return self.any(|arm| arm.guard == null)
+}
+
+/// A statement's missing catch-all: it does nothing.
+fun empty_catch_all(span: Span): Arm {
+    return Arm.new(span, Box.new(Pattern.new(span, PatternKind.Wildcard)), null, List.new<Stmt>())
+}

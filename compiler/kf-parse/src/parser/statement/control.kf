@@ -146,6 +146,11 @@ impl Parser {
     mutating fun parse_when_stmt(span: Span): Stmt {
         unsafe { self.advance() } // consume `when`
         var arms = List.new<Arm>()
+        if self.at_condition_when() {
+            val truth = self.parse_condition_arms(span, &var arms)
+            if !arms.has_catch_all() { arms.push(empty_catch_all(span)) }
+            return Stmt.new(span, StmtKind.When(truth, arms))
+        }
         val subject_ptr = self.parse_when_subject_and_arms(&var arms)
         return Stmt.new(span, StmtKind.When(subject_ptr, arms))
     }
@@ -154,6 +159,12 @@ impl Parser {
     pub mutating fun parse_when_expr(span: Span): Expr {
         unsafe { self.advance() } // consume `when`
         var arms = List.new<Arm>()
+        if self.at_condition_when() {
+            val truth = self.parse_condition_arms(span, &var arms)
+            self.require_expression_arms(&arms)
+            self.require_catch_all(span, &arms)
+            return Expr.new(span, ExprKind.WhenExpr(truth, arms))
+        }
         val subject_ptr = self.parse_when_subject_and_arms(&var arms)
         self.require_expression_arms(&arms)
         return Expr.new(span, ExprKind.WhenExpr(subject_ptr, arms))
