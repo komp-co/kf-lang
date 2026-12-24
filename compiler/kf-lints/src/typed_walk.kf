@@ -48,7 +48,8 @@ fun Stmt.visit_typed(walk: &var TypedWalk): void {
             visit_typed_arms(&arms, walk)
         }
         Expression(e) => {
-            check_dropped_value(e.span, &e.ty, walk)
+            // `_ = expr` drops the value on purpose.
+            if self.binder.is_none() { check_dropped_value(e.span, &e.ty, walk) }
             e.visit_typed(walk)
         }
         _ => {}

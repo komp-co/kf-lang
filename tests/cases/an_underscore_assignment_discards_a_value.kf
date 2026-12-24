@@ -1,0 +1,23 @@
+//! run: exit 3
+//! deps: core, alloc
+// `_ = expr` evaluates `expr` for its effect and drops the value.
+
+struct Counter {
+    var calls: int32
+}
+
+impl Counter {
+    mutating fun bump(): int32? {
+        self.calls = self.calls + 1
+        return self.calls
+    }
+}
+
+fun main(): int32 {
+    var counter = Counter { calls: 0 }
+    _ = counter.bump()
+    _ = counter.bump()
+    _ = String.from("dropped")
+    _ = counter.bump()
+    return counter.calls
+}

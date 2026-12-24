@@ -49,6 +49,19 @@ fun a_result_bound_to_a_name_is_not_dropped(): void {
 }
 
 @test
+fun a_discarded_result_is_not_reported(): void {
+    val parse = "fun parse(): Result<int32, int32> {\n    return Result.Ok(1)\n}\n\n"
+    val src = "${parse}fun main(): int32 {\n    _ = parse()\n    return 0\n}\n"
+    assert_eq(typed_codes("typed_result_discarded", src).as_str(), "", "`_ =` says the drop is meant")
+}
+
+@test
+fun a_discarded_option_is_not_reported(): void {
+    val src = "fun first(): int32? {\n    return null\n}\n\nfun main(): int32 {\n    _ = first()\n    return 0\n}\n"
+    assert_eq(typed_codes("typed_option_discarded", src).as_str(), "", "`_ =` says the drop is meant")
+}
+
+@test
 fun a_dropped_option_is_reported(): void {
     val src = "fun first(): int32? {\n    return null\n}\n\nfun main(): int32 {\n    first()\n    return 0\n}\n"
     assert_eq(typed_codes("typed_option", src).as_str(), "unused_option", "the value goes nowhere")
