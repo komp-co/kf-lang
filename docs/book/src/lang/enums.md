@@ -173,6 +173,14 @@ src/main.kf:7:5: error: a braced `?:` right-hand side is a BAIL, so it must dive
 The payoff is that the binding is not optional afterwards: `v` is an `int32`,
 not an `int32?`, with no unwrap and no `when`.
 
+A bail needs that binding, so it is written only as a `val`'s initializer.
+Inside a larger expression it is refused:
+
+```console
+$ komp check .
+src/main.kf:2:16: error: a `?:` that bails is only a `val`'s initializer: bind it on its own line, `val v = opt ?: return ...`, then use `v`
+```
+
 A fallback that is itself optional makes the result optional, so fallbacks
 chain, and a last plain one makes the whole plain again:
 

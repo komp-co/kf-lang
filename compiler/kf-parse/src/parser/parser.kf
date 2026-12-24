@@ -35,6 +35,9 @@ pub struct Parser {
     pub var try_ctr: uint64
     /// Makes each defaulting `?:`'s `__elv_N` binder unique.
     pub var elv_ctr: uint64
+    /// Set by a `val` for its initializer, the one place a `?:` may bail;
+    /// cleared for every expression nested in it.
+    pub var elvis_bail_open: bool
     /// Makes each safe call's `__sc_N` binder unique.
     pub var sc_ctr: uint64
     /// The enclosing function's declared return type, empty outside one. A
@@ -64,7 +67,7 @@ pub struct PendingTry {
 }
 
 pub fun new_parser(toks: List<Token>): Parser {
-    return Parser { toks: toks, pos: 0, no_struct_lit: false, cast_after_prefix: false, diags: List.new<Diagnostic>(), speculative: false, block_done: false, used_range: false, pending_try: List.new<PendingTry>(), try_ctr: 0, elv_ctr: 0, sc_ctr: 0, fn_ret: List.new<TypeRef>(), template_param: intern(""), template_members: intern(""), member_loop: null, loop_ctr: 0, eof: new_token(TokenKind.Eof, Span.none()) }
+    return Parser { toks: toks, pos: 0, no_struct_lit: false, cast_after_prefix: false, diags: List.new<Diagnostic>(), speculative: false, block_done: false, used_range: false, pending_try: List.new<PendingTry>(), try_ctr: 0, elv_ctr: 0, elvis_bail_open: false, sc_ctr: 0, fn_ret: List.new<TypeRef>(), template_param: intern(""), template_members: intern(""), member_loop: null, loop_ctr: 0, eof: new_token(TokenKind.Eof, Span.none()) }
 }
 
 /// For "found X" messages.

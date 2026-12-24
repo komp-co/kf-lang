@@ -68,7 +68,9 @@ impl Parser {
     pub mutating fun parse_expr(): Expr {
         val saved = self.cast_after_prefix
         self.cast_after_prefix = false
-        val e = self.parse_elvis()
+        val bail_open = self.elvis_bail_open
+        self.elvis_bail_open = false
+        val e = self.parse_elvis(bail_open)
         self.cast_after_prefix = saved
         return e
     }
@@ -80,14 +82,17 @@ impl Parser {
     ///
     /// The bailing form (`?: return e`) needs a statement, so it is left for
     /// `parse_let`.
-    mutating fun parse_elvis(): Expr {
+    mutating fun parse_elvis(bail_open: bool): Expr {
         val lhs = self.parse_binary(0)
         if !self.peek_is_elvis() { return lhs }
-        if self.elvis_rhs_is_a_bail() { return lhs }
+        if self.elvis_rhs_is_a_bail() {
+            if !bail_open { self.reject_nested_elvis_bail() }
+            return lhs
+        }
         self.skip_newlines()
         unsafe { self.advance() } // consume `?:`
         self.skip_newlines()
-        val rhs = self.parse_elvis()
+        val rhs = self.parse_elvis(bail_open)
         return self.build_defaulting_elvis(lhs, rhs)
     }
 
