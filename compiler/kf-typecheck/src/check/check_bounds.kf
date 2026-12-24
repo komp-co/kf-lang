@@ -294,7 +294,7 @@ fun check_generic_bounds_env(owner: String, param: String, bound_ty: &Type, gnam
                     if trait_exists && !ty_satisfies_intrinsically(base, b.trait_name, ctx) {
                         // Rendered with its arguments (`From<str>`).
                         val tshow = b.trait_name + bound_args_display(&b.arg_names)
-                        val callee = unsafe { (*sp).surface_name(owner) }
+                        val callee = unsafe { (*sp).surface_name(owner) }.as_callee()
                         val shown = bound_ty.display_type(ctx)
                         val message = bound_ty.lambda_bound_message(&b.trait_name, &callee, ctx) ?:
                             "type `${shown}` does not implement trait `${tshow}` (required by bound `${param}: ${tshow}` on `${callee}`)"

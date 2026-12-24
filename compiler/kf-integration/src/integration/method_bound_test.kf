@@ -1,0 +1,42 @@
+// A method's own bounds hold at its calls, as a free function's do.
+
+import core.assert.assert_eq
+import kf_integration.harness.check_messages
+import testing.test
+
+@test
+fun a_lambda_changing_a_capture_is_refused_by_a_methods_call_bound(): void {
+    val said = check_messages("messages_method_call_bound", """fun main(): int32 {
+    val xs: List<int32> = [1, 2]
+    var seen = 0
+    val _hit = xs.any(|x| {
+        seen += 1
+        *x > 1
+    })
+    return seen
+}
+""")
+    assert_eq(said.contains("the lambda passed to `List.any` changes a value it captures"), true, "refused at the call")
+}
+
+@test
+fun a_type_missing_a_methods_bound_is_refused(): void {
+    val said = check_messages("messages_method_trait_bound", """struct Plain {
+    val v: int32
+}
+
+struct Holder {
+    val n: int32
+}
+
+impl Holder {
+    fun show<T: Display>(value: T): int32 { return self.n }
+}
+
+fun main(): int32 {
+    val h = Holder { n: 1 }
+    return h.show(Plain { v: 2 })
+}
+""")
+    assert_eq(said.contains("does not implement trait `Display`"), true, "the method's own bound")
+}

@@ -1,5 +1,5 @@
-// Why a lambda fails a callable bound, and a bound's arguments as written,
-// without the names the compiler gave them.
+// What a refused bound is told: why a lambda fails a callable bound, and the
+// bound and its owner as written, without the names the compiler gave them.
 
 import kf_core.ast.types.Type
 import kf_core.names.MangledProjection
@@ -40,4 +40,13 @@ fun arg_display(key: str): String {
     if borrowed.is_empty() { return MangledProjection.display(key) }
     val marker = if ref_key_is_mut(key) { "&var " } else { "&" }
     return "${marker}${arg_display(borrowed.as_str())}"
+}
+
+/// A bound owner as the caller wrote it: a method's `List_any` is `List.any`.
+/// A type name is UpperCamelCase, so the first `_` after one ends it.
+fun String.as_callee(): String {
+    val first = if self.byte_len() == 0 { 0 as uint8 } else { self.byte_at(0) }
+    if first < 'A' as uint8 || first > 'Z' as uint8 { return self.clone() }
+    val split = self.index_of("_") ?: return self.clone()
+    return "${self.substring(0, split)}.${self.substring(split + 1, self.byte_len())}"
 }
