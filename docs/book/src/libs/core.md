@@ -634,8 +634,10 @@ receiver, so none copies it unless it says so:
 | `x.take_if(f)` | `f(&x)` | a copy of `x` if `f` is true, else `None` |
 | `x.take_unless(f)` | `f(&x)` | a copy of `x` if `f` is false, else `None` |
 
-`take_if` and `take_unless` need `Clone`, since they hand back a copy. The
-lambda's parameter type comes from the call, so it needs no annotation:
+`take_if` and `take_unless` need `Clone`, since they hand back a copy. Each
+calls its lambda once, so the lambda may change what it captures, as
+`seen` below. The lambda's parameter type comes from the call, so it needs
+no annotation:
 
 ```kflat
 struct Config {
@@ -652,9 +654,13 @@ fun main(): int32 {
         c.verbose = true
         c.level = 3
     })
-    val seen = cfg.also(|c| println("level ${c.level}")).level
+    var calls = 0
+    val seen = cfg.also(|c| {
+        calls += 1
+        println("level ${c.level}")
+    }).level
     if short.is_some() { return 1 }
-    return seen + (length as int32)                          // 7
+    return seen + (length as int32) + calls                  // 8
 }
 ```
 

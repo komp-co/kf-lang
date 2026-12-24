@@ -36,16 +36,19 @@ impl Parser {
         return self.finish_lambda(List.new<Param>(), span)
     }
 
+    /// The node spans the whole lambda, its body included.
     mutating fun finish_lambda(params: List<Param>, span: Span): Expr {
         if is_op(self.peek(), Operator.LBrace) {
-            return Expr.new(span, ExprKind.Lambda(params, self.parse_block()))
+            val block = self.parse_block()
+            return Expr.new(self.span_through_last(span), ExprKind.Lambda(params, block))
         }
         val body = self.parse_expr()
+        val body_span = body.span
         val body_ptr: Ptr<Expr> = unsafe { alloc<Expr>() }
         unsafe { *body_ptr = body }
         var stmts = List.new<Stmt>()
-        stmts.push(Stmt.new(span, StmtKind.Expression(body_ptr)))
-        return Expr.new(span, ExprKind.Lambda(params, stmts))
+        stmts.push(Stmt.new(body_span, StmtKind.Expression(body_ptr)))
+        return Expr.new(self.span_through_last(span), ExprKind.Lambda(params, stmts))
     }
 
     mutating fun parse_lambda_param(): Param {

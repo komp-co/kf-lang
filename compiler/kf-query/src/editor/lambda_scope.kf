@@ -1,0 +1,169 @@
+// The lambdas whose bodies hold an offset. In the checked tree a lambda that
+// checked is a struct literal, its parameters and body the synthesized
+// `impl CallN`'s `call`, spanning the lambda as written; one that failed, as
+// while it is being typed, is still a `Lambda` node.
+
+import kf_core.ast.declaration.TopDecl
+import kf_core.ast.expression.Expr
+import kf_core.ast.statement.Stmt
+
+/// The checker's name for a lambda's struct, and so for its impls.
+fun TopDecl.is_lambda_impl(): bool {
+    return when (self.kind) {
+        TraitImpl(_, _) => self.name.as_str().starts_with("Lambda_")
+        _ => false
+    }
+}
+
+impl TypedCrate {
+    /// After the parameter list's closing `|`: a lambda's own scope starts
+    /// there. A type never holds `|`, so the first one after the opening bar
+    /// closes the list.
+    fun lambda_body_start(start: uint32): uint32 {
+        val text = self.source.as_str()
+        if text.substring(start as uint64, (start + 2) as uint64) == "||" { return start + 2 }
+        val rest = text.substring((start + 1) as uint64, text.byte_len())
+        val closing = rest.index_of("|") ?: return start
+        return start + 1 + closing as uint32 + 1
+    }
+
+    /// Whether the offset is inside some lambda's body narrower than `width`.
+    fun offset_in_lambda_body_within(offset: uint32, width: uint32): bool {
+        return self.module.decls.any(|d| d.is_lambda_impl() && d.span.file_id == self.file_id &&
+                offset >= self.lambda_body_start(d.span.start) && offset < d.decl_extent_end() &&
+                d.decl_extent_end() - d.span.start < width)
+    }
+
+    /// Each lambda whose body holds the offset, innermost first: its
+    /// parameters, then the locals its body binds above the cursor.
+    fun collect_lambda_scopes(offset: uint32, out: &var List<ScopeItem>, seen: &var List<String>): void {
+        var narrower_than: uint32 = 0
+        while true {
+            var best: uint64? = null
+            var best_width: uint32 = 0
+            val decls = &self.module.decls
+            while i in 0..decls.size() {
+                val d = decls.at(i)
+                if !d.is_lambda_impl() || d.span.file_id != self.file_id { continue }
+                if offset < self.lambda_body_start(d.span.start) || offset >= d.decl_extent_end() { continue }
+                val width = d.decl_extent_end() - d.span.start
+                if width <= narrower_than { continue }
+                if best == null || width < best_width {
+                    best = i
+                    best_width = width
+                }
+            }
+            val index = best ?: return
+            decls.at(index).add_call_scope(self, offset, out, seen)
+            narrower_than = best_width
+        }
+    }
+}
+
+/// The `call` method's parameters, and its body's locals above the cursor.
+fun TopDecl.add_call_scope(crate: &TypedCrate, offset: uint32, out: &var List<ScopeItem>,
+    seen: &var List<String>): void {
+    val methods = when (self.kind) {
+        TraitImpl(_, methods) => methods
+        _ => return
+    }
+    while m in &methods {
+        when (m.kind) {
+            Function(params, _ret, body, _pub, _u, _mut, _static) => {
+                add_params(&params, crate, out, seen)
+                collect_locals(&body, crate, offset, out, seen)
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The failed lambda in this statement whose body holds the offset: its
+/// parameters, then the locals its body binds above the cursor.
+fun Stmt.add_lambda_node_scope(crate: &TypedCrate, offset: uint32, out: &var List<ScopeItem>,
+    seen: &var List<String>): void {
+    val lambda = self.lambda_holding(crate.file_id, offset) ?: return
+    if offset < crate.lambda_body_start(lambda.span.start) { return }
+    when (lambda.kind) {
+        Lambda(params, body) => {
+            add_params(&params, crate, out, seen)
+            collect_locals(&body, crate, offset, out, seen)
+        }
+        _ => {}
+    }
+}
+
+fun Stmt.lambda_holding(file_id: uint32, offset: uint32): Expr? {
+    return when (self.kind) {
+        LetVal(_, _, init) => init?.lambda_holding(file_id, offset)
+        LetVar(_, _, init) => init?.lambda_holding(file_id, offset)
+        Assign(_, value) => value.lambda_holding(file_id, offset)
+        AssignTo(target, value) => {
+            val found = target.lambda_holding(file_id, offset)
+            if found != null { found } else { value.lambda_holding(file_id, offset) }
+        }
+        Return(value) => value?.lambda_holding(file_id, offset)
+        If(header, _, _) => header.lambda_holding(file_id, offset)
+        While(header, _) => header.lambda_holding(file_id, offset)
+        ForEach(_, header, _) => header.lambda_holding(file_id, offset)
+        When(header, _) => header.lambda_holding(file_id, offset)
+        Expression(e) => e.lambda_holding(file_id, offset)
+        _ => null
+    }
+}
+
+/// The outermost `Lambda` node covering the offset; its body's statements
+/// lead to any inside it.
+fun Expr.lambda_holding(file_id: uint32, offset: uint32): Expr? {
+    return when (self.kind) {
+        Lambda(_, _) => if self.span.file_id == file_id && self.span.start <= offset && offset <= self.span.end {
+            self.clone()
+        } else {
+            null
+        }
+        Call(_, args) => lambda_in_list(&args, file_id, offset)
+        Intrinsic(_, args) => lambda_in_list(&args, file_id, offset)
+        MethodCall(receiver, _, args) => {
+            val found = receiver.lambda_holding(file_id, offset)
+            if found != null { found } else { lambda_in_list(&args, file_id, offset) }
+        }
+        CallValue(callee, args) => {
+            val found = callee.lambda_holding(file_id, offset)
+            if found != null { found } else { lambda_in_list(&args, file_id, offset) }
+        }
+        Binary(lhs, _, rhs) => {
+            val found = lhs.lambda_holding(file_id, offset)
+            if found != null { found } else { rhs.lambda_holding(file_id, offset) }
+        }
+        Unary(_, inner) => inner.lambda_holding(file_id, offset)
+        Deref(inner) => inner.lambda_holding(file_id, offset)
+        FieldAccess(inner, _) => inner.lambda_holding(file_id, offset)
+        Cast(inner, _) => inner.lambda_holding(file_id, offset)
+        IfExpr(c, t, e) => {
+            val found = c.lambda_holding(file_id, offset)
+            if found != null { found } else { lambda_in_branches(&t, &e, file_id, offset) }
+        }
+        StructLit(_, fields) => {
+            var found: Expr? = null
+            while field in &fields {
+                if found == null { found = field.value.lambda_holding(file_id, offset) }
+            }
+            found
+        }
+        _ => null
+    }
+}
+
+fun lambda_in_list(args: &List<Expr>, file_id: uint32, offset: uint32): Expr? {
+    while arg in &args {
+        val found = arg.lambda_holding(file_id, offset)
+        if found != null { return found }
+    }
+    return null
+}
+
+fun lambda_in_branches(then_branch: &Expr, else_branch: &Expr, file_id: uint32, offset: uint32): Expr? {
+    val found = then_branch.lambda_holding(file_id, offset)
+    if found != null { return found }
+    return else_branch.lambda_holding(file_id, offset)
+}
