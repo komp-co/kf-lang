@@ -176,6 +176,26 @@ drop insertion, and code generation see them as distinct variables. The
 inner binding's drop (if any) runs when its block ends, independently of the
 outer one.
 
+## Discarding a value
+
+`_ = expr` evaluates `expr` for what it does and drops its value at the end of
+the statement. It says the drop is meant, so it silences the lints that report
+a dropped `Result` or `Option`:
+
+```kflat
+fun save(): Result<int32, String> {
+    return Result.Ok(1)
+}
+
+fun main(): int32 {
+    _ = save()                  // the outcome is not needed here
+    return 0
+}
+```
+
+`_` binds nothing: there is no name to read afterwards, and the value is freed
+at once, not at the end of the block.
+
 ## Top-level values
 
 A `val` outside any function names a constant: a number, `char`, `bool` or

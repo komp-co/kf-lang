@@ -15,10 +15,10 @@ pub fun check_dropped_value(at: Span, ty: &Type, walk: &var TypedWalk): void {
     val name = ty.named()
     if name.as_str() == "Result" || name.starts_with("Result__") {
         walk.found.push(Diagnostic.lint_at("unused_result", at,
-            String.from("this `Result` is dropped; handle the error, or bind it to `_` to say so")))
+            String.from("this `Result` is dropped; handle the error, or write `_ = ...` to say so")))
     } else if name.as_str() == "Option" || name.starts_with("Option__") {
         walk.found.push(Diagnostic.lint_at("unused_option", at,
-            String.from("this `Option` is dropped; bind it to `_` if that is meant")))
+            String.from("this `Option` is dropped; write `_ = ...` if that is meant")))
     }
 }
 
