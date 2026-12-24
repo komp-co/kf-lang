@@ -1,0 +1,75 @@
+// A `null` branch of an `if` or `when` takes the optional of what the other
+// branches yield, and a `T` branch beside a `T?` one is made `T?`.
+
+import kf_core.ast.types.*
+import kf_core.ast.expression.Expr
+import kf_core.ast.statement.Stmt
+import kf_core.span.Span
+import kf_typecheck.types.type_eq
+import kf_typecheck.types.type_to_type_ref
+import kf_typecheck.check.type_is_option
+import kf_typecheck.check.expected_inst
+import kf_typecheck.check.inst_is_option
+import kf_typecheck.types.resolve_type_ref
+import kf_typecheck.check.concrete_enum_name
+import kf_typecheck.check.enum_ty_of
+
+/// `null`, alone or as the value of a block.
+pub fun Expr.yields_bare_null(): bool {
+    return when (self.kind) {
+        Variable(name) => name.as_str().equals("null")
+        Block(stmts) => list_yields_bare_null(&stmts)
+        _ => false
+    }
+}
+
+/// The value a statement list ends with is a bare `null`.
+pub fun list_yields_bare_null(stmts: &List<Stmt>): bool {
+    if stmts.size() == 0 { return false }
+    return when (stmts.at(stmts.size() - 1).kind) {
+        Expression(ep) => (*ep).yields_bare_null()
+        _ => false
+    }
+}
+
+/// `T?`, for a `T` that is neither optional nor an open template.
+pub fun Type.made_optional(ctx: &var TypeCtx): Type {
+    var args = List.new<TypeRef>()
+    args.push(self.type_to_type_ref(Span.none()))
+    return enum_ty_of(concrete_enum_name(ctx.option_name().as_string(), &args, ctx), Span.none())
+}
+
+/// A type a `null` beside it makes optional: not already one, and not an
+/// open template such as a bare `Option.None`'s.
+pub fun Type.takes_optional(ctx: &var TypeCtx): bool {
+    if self.is_poison() || self.is_never() || self.type_is_option(ctx) { return false }
+    val name = when (self.kind) {
+        Struct(n) => n
+        EnumTy(n) => n
+        _ => return true
+    }
+    return ctx.sig_table().find_generic_info(name.as_str(), ctx.owner_crate).is_none()
+}
+
+/// `T` beside `T?`, in either order, joins to `T?`; anything else does not.
+pub fun Type.join_with_optional(other: &Type, ctx: &var TypeCtx): Type? {
+    if self.is_optional_of(other, ctx) { return self.clone() }
+    if other.is_optional_of(self, ctx) { return other.clone() }
+    return null
+}
+
+fun Type.is_optional_of(payload: &Type, ctx: &var TypeCtx): bool {
+    val inst = self.expected_inst(ctx) ?: return false
+    if !inst.inst_is_option(ctx) || inst.args.size() != 1 { return false }
+    return (*inst.args.at(0)).resolve_type_ref(ctx).type_eq(payload.clone())
+}
+
+/// An `if` or `when` with a bare `null` branch, typed but not yet applied to
+/// its branches.
+pub fun Expr.has_null_branch(): bool {
+    return when (self.kind) {
+        IfExpr(_c, then_value, else_value) => (*then_value).yields_bare_null() || (*else_value).yields_bare_null()
+        WhenExpr(_s, arms) => arms.any(|arm| list_yields_bare_null(&arm.body))
+        _ => false
+    }
+}

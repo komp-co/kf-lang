@@ -295,3 +295,14 @@ while x in &xs {
 
 Such an arm is typed `Never`, which joins any other arm's type. The same holds
 for a branch of [`if` as a value](control-flow.md#if-as-a-value).
+
+An arm that is `null` makes the `when` optional, as a `null` branch does an
+`if`:
+
+```kflat
+val side = when (x) {
+    v if v < 0 => Side.RIGHT
+    v if v > WIDTH => Side.LEFT
+    _ => null
+}                                                     // Side?
+```
