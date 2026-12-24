@@ -41,7 +41,7 @@ impl Option<T> {
     }
 
     /// The payload, or what `f` makes; `f` runs only for a `None`.
-    pub consuming fun unwrap_or_else<F: Call0>(f: F): T {
+    pub consuming fun unwrap_or_else<F: CallMut0>(f: F): T {
         when (self) {
             Some(v) => { return v }
             None => {}
@@ -50,7 +50,7 @@ impl Option<T> {
     }
 
     /// `f` applied to the payload: `Some(2).map(|x| x + 1)` is `Some(3)`.
-    pub consuming fun map<F: Call1<T>>(f: F): Option<F.Out> {
+    pub consuming fun map<F: CallMut1<T>>(f: F): Option<F.Out> {
         when (self) {
             Some(v) => { return Option.Some<F.Out>(f.call(v)) }
             None => {}
@@ -60,7 +60,7 @@ impl Option<T> {
 
     /// `f`, itself returning an option, applied to the payload; where `map`
     /// would nest one option in another, this does not.
-    pub consuming fun and_then<F: Call1<T>>(f: F): F.Out {
+    pub consuming fun and_then<F: CallMut1<T>>(f: F): F.Out {
         when (self) {
             Some(v) => { return f.call(v) }
             None => {}
@@ -69,7 +69,7 @@ impl Option<T> {
     }
 
     /// This option when it holds a payload, else the option `f` makes.
-    pub consuming fun or_else<F: Call0>(f: F): F.Out {
+    pub consuming fun or_else<F: CallMut0>(f: F): F.Out {
         when (self) {
             Some(v) => { return output_as<F.Out, T>(v) }
             None => {}
@@ -78,7 +78,7 @@ impl Option<T> {
     }
 
     /// This option when `keep` holds for its payload, else `None`.
-    pub consuming fun filter<F: Call1<&T>>(keep: F): Option<T> {
+    pub consuming fun filter<F: CallMut1<&T>>(keep: F): Option<T> {
         when (self) {
             Some(v) => {
                 if keep.call(&v) { return Option.Some<T>(v) }
@@ -89,7 +89,7 @@ impl Option<T> {
     }
 
     /// True when there is a payload and `p` holds for it.
-    pub fun is_some_and<F: Call1<&T>>(p: F): bool {
+    pub fun is_some_and<F: CallMut1<&T>>(p: F): bool {
         when (self) {
             Some(v) => { return p.call(&v) }
             None => {}

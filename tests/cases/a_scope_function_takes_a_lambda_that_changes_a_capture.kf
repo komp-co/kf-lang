@@ -1,0 +1,29 @@
+//! run: exit 19
+//! deps: core, alloc
+// A function that calls its lambda once takes one that changes what it
+// captures as well as one that only reads.
+
+struct Game {
+    var score: int32
+}
+
+impl Game {
+    mutating fun add(n: int32): void { self.score += n }
+
+    mutating fun update(side: int32?): void {
+        side?.let |n| { self.add(*n) }
+    }
+}
+
+fun main(): int32 {
+    var g = Game { score: 0 }
+    g.update(7)
+    g.update(null)
+    var seen = 0
+    val doubled = Option.Some(3).map |v| {
+        seen += 1
+        v * 2
+    }
+    val read_only = 4.let |v| { *v + 1 }
+    return g.score + (doubled ?: 0) + read_only + seen
+}
