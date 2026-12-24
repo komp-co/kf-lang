@@ -1,0 +1,49 @@
+// An `if` or `while` condition must be a `bool`, as a `when` guard must.
+
+import core.assert.assert_eq
+import kf_integration.harness.check_messages
+import testing.test
+
+@test
+fun an_integer_if_condition_is_refused(): void {
+    val said = check_messages("messages_int_if_condition", """fun main(): int32 {
+    val n = 3
+    if n { return 1 }
+    return 0
+}
+""")
+    val expected = "an `if` condition must be a `bool`, found `int32`"
+    assert_eq(said.contains(expected), true, "C's truthiness is not borrowed")
+}
+
+@test
+fun a_string_while_condition_is_refused(): void {
+    val said = check_messages("messages_str_while_condition", """fun main(): int32 {
+    while "text" { return 1 }
+    return 0
+}
+""")
+    assert_eq(said.contains("a `while` condition must be a `bool`, found `str`"), true, "a pointer is not a condition")
+}
+
+@test
+fun an_if_used_as_a_value_checks_its_condition(): void {
+    val said = check_messages("messages_if_value_condition", """fun main(): int32 {
+    val n = 3
+    return if n { 1 } else { 2 }
+}
+""")
+    assert_eq(said.contains("an `if` condition must be a `bool`, found `int32`"), true, "the value form too")
+}
+
+@test
+fun a_borrowed_bool_is_a_condition(): void {
+    val said = check_messages("messages_borrowed_bool_condition", """fun pick(flag: &bool): int32 {
+    if flag { return 1 }
+    return 0
+}
+
+fun main(): int32 { return pick(&true) }
+""")
+    assert_eq(said.contains("must be a `bool`"), false, "a borrow of a bool reads through")
+}

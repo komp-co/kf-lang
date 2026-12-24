@@ -12,7 +12,7 @@ import kf_typecheck.check.*
 /// the empty else branch is checked.
 pub fun check_if_expr(cond_ptr: Ptr<Expr>, then_ptr: Ptr<Expr>, else_ptr: Ptr<Expr>, span: Span,
     ctx: &var TypeCtx): Type {
-    check_condition(unsafe { &var *cond_ptr }, ctx)
+    check_condition(unsafe { &var *cond_ptr }, "an `if` condition", ctx)
     check_expr(unsafe { &var *then_ptr }, ctx)
     if expr_is_empty_block(unsafe { &*else_ptr }) {
         val message = "this `if` is used as a value, so it needs an `else` branch that produces one (both paths must)"
