@@ -1,0 +1,25 @@
+//! run: exit 38
+//! deps: core
+// `a ?: b` with an optional `b` is optional; a chain ending in a plain value
+// is plain.
+
+fun first(a: int32?, b: int32?): int32? {
+    return a ?: b
+}
+
+fun chain(a: int32?, b: int32?, c: int32): int32 {
+    return a ?: b ?: c
+}
+
+fun main(): int32 {
+    val x: int32? = null
+    val y: int32? = 4
+    val v = x ?: y
+    val w = x ?: null
+    val z = x ?: y ?: 0
+    var total = first(x, y) ?: 100
+    total += chain(null, null, 7) + chain(null, 2, 7) + z
+    if w == null { total += 20 }
+    if v != null { total += 1 }
+    return total
+}

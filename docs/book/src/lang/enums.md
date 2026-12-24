@@ -173,6 +173,19 @@ src/main.kf:7:5: error: a braced `?:` right-hand side is a BAIL, so it must dive
 The payoff is that the binding is not optional afterwards: `v` is an `int32`,
 not an `int32?`, with no unwrap and no `when`.
 
+A fallback that is itself optional makes the result optional, so fallbacks
+chain, and a last plain one makes the whole plain again:
+
+```kflat
+fun first(a: int32?, b: int32?): int32? {
+    return a ?: b                       // int32?
+}
+
+fun pick(a: int32?, b: int32?): int32 {
+    return a ?: b ?: 0                  // int32
+}
+```
+
 `?:` takes an optional and nothing else. A `Result` carries the reason it
 failed, and `?:` would drop it without a word, so it is refused. `.ok()` makes
 the drop visible: it turns the `Result` into an optional, which `?:` takes.
