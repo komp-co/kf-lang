@@ -53,7 +53,7 @@ impl Result<T, E> {
 
     /// The success payload, or what `f` makes of the error; `f` runs only on
     /// an `Err`.
-    pub consuming fun unwrap_or_else<F: Call1<E>>(f: F): T {
+    pub consuming fun unwrap_or_else<F: CallMut1<E>>(f: F): T {
         when (self) {
             Ok(v) => { return v }
             Err(e) => { return f.call(e) }
@@ -61,7 +61,7 @@ impl Result<T, E> {
     }
 
     /// `f` applied to the success payload; an `Err` passes through.
-    pub consuming fun map<F: Call1<T>>(f: F): Result<F.Out, E> {
+    pub consuming fun map<F: CallMut1<T>>(f: F): Result<F.Out, E> {
         when (self) {
             Ok(v) => { return Result.Ok<F.Out, E>(f.call(v)) }
             Err(e) => { return Result.Err<F.Out, E>(e) }
@@ -69,7 +69,7 @@ impl Result<T, E> {
     }
 
     /// `f` applied to the error; an `Ok` passes through.
-    pub consuming fun map_err<F: Call1<E>>(f: F): Result<T, F.Out> {
+    pub consuming fun map_err<F: CallMut1<E>>(f: F): Result<T, F.Out> {
         when (self) {
             Ok(v) => { return Result.Ok<T, F.Out>(v) }
             Err(e) => { return Result.Err<T, F.Out>(f.call(e)) }
@@ -78,7 +78,7 @@ impl Result<T, E> {
 
     /// `f`, itself returning a `Result` with this error type, applied to the
     /// success payload; an `Err` passes through.
-    pub consuming fun and_then<F: Call1<T>>(f: F): F.Out {
+    pub consuming fun and_then<F: CallMut1<T>>(f: F): F.Out {
         when (self) {
             Ok(v) => { return f.call(v) }
             Err(e) => { return residual_as<F.Out, Result<Never, E>>(Result.Err<Never, E>(e)) }
@@ -87,7 +87,7 @@ impl Result<T, E> {
 
     /// `f`, itself returning a `Result` with this success type, applied to
     /// the error; an `Ok` passes through.
-    pub consuming fun or_else<F: Call1<E>>(f: F): F.Out {
+    pub consuming fun or_else<F: CallMut1<E>>(f: F): F.Out {
         when (self) {
             Ok(v) => { return output_as<F.Out, T>(v) }
             Err(e) => { return f.call(e) }
