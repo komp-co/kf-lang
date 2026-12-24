@@ -1,0 +1,10 @@
+import core.assert.assert_eq
+import testing.test
+
+@test fun a_method_owner_is_shown_as_type_dot_method(): void {
+    assert_eq(String.from("SliceMut_sort_by").as_callee().as_str(), "SliceMut.sort_by", "split at the type's end")
+}
+
+@test fun a_free_function_owner_is_shown_as_written(): void {
+    assert_eq(String.from("take_if").as_callee().as_str(), "take_if", "a function name starts lowercase")
+}
