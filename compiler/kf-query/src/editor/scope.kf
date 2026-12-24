@@ -30,11 +30,12 @@ pub struct ScopeItem {
     pub val insert_text: String
 }
 
-/// Innermost first: locals, parameters, reachable declarations, then the
-/// signature table.
+/// Innermost first: enclosing lambdas' parameters and locals, the function's
+/// locals and parameters, reachable declarations, then the signature table.
 pub fun TypedCrate.scope_items_at(offset: uint32): List<ScopeItem> {
     var out = List.new<ScopeItem>()
     var seen = List.new<String>()
+    self.collect_lambda_scopes(offset, &var out, &var seen)
     collect_enclosing_fn(&self.module.decls, self, offset, "", &var out, &var seen)
     collect_crate_decls(&self.module.decls, self, &var out, &var seen)
     self.collect_imported_sigs(&var out, &var seen)
@@ -114,6 +115,7 @@ fun collect_locals(stmts: &List<Stmt>, crate: &TypedCrate, offset: uint32, out: 
             // A binding statement encloses no scope, and its own name is not
             // bound until it finishes.
             if !s.stmt_binds() { s.descend_into(crate, offset, out, seen) }
+            s.add_lambda_node_scope(crate, offset, out, seen)
             return
         } else {
             return

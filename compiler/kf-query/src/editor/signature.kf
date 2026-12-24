@@ -24,7 +24,8 @@ pub fun render_signature_json(path: str, offset: uint32, crate: &TypedCrate): St
     out.field_uint32("offset", offset)
 
     val call = crate.module.innermost_call_at(crate.file_id, offset)
-    if !call.is_call {
+    // In a lambda's body the cursor writes the body, not the call's argument.
+    if !call.is_call || crate.offset_in_lambda_body_within(offset, call.span.call_width()) {
         out.field_null("label")
         out.field_raw("parameters", "[]")
         out.field_uint32("active_parameter", 0)
