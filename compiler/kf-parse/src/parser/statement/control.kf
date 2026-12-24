@@ -173,8 +173,10 @@ impl Parser {
     /// A binding's or `return`'s operand, the only positions where a `when` is
     /// a value: Lower needs a statement to hoist it before.
     pub mutating fun parse_value_operand(): Expr {
-        val t = self.peek()
-        if t.is_keyword(Keyword.When) { return self.parse_when_expr(t.span) }
+        if self.peek().is_keyword(Keyword.When) {
+            self.elvis_bail_open = false
+            return self.parse_when_expr(self.peek().span)
+        }
         return self.parse_expr()
     }
 

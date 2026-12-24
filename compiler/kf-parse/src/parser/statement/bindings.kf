@@ -49,7 +49,9 @@ impl Parser {
 
         val _eq = self.expect_op(Operator.Eq, "after the variable name (a binding needs an initializer)")
 
+        self.elvis_bail_open = true
         val init = self.parse_value_operand()
+        self.elvis_bail_open = false
 
         // `val x = OPT ?: BAIL`: the rest of the block becomes the `Some` arm.
         if self.peek_is_elvis() {

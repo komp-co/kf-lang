@@ -1,0 +1,42 @@
+// A `?:` that bails outside a `val`'s initializer: one error, then the
+// parser resumes at what closes the expression around it.
+
+import kf_parse.lexer.*
+import kf_parse.parser.*
+
+impl Parser {
+    /// At the `?:`; consumes it and the bail.
+    mutating fun reject_nested_elvis_bail(): void {
+        self.skip_newlines()
+        val message = String.from("a `?:` that bails is only a `val`'s initializer: bind it on its own line, ") +
+            "`val v = opt ?: return ...`, then use `v`"
+        self.parse_err(self.peek().span, message)
+        self.advance() // consume `?:`
+        self.skip_bail_to_its_close()
+    }
+
+    /// Through the bail, stopping before the `)`, `]` or `,` that closes the
+    /// expression around it, or the end of the line.
+    mutating fun skip_bail_to_its_close(): void {
+        var depth: uint64 = 0
+        while !self.at_eof() {
+            val t = self.peek()
+            if depth == 0 && (t.tok_is_newline() || t.closes_nested_bail()) { return }
+            if t.opens_group() { depth = depth + 1 }
+            if t.closes_group() && depth > 0 { depth = depth - 1 }
+            self.advance()
+        }
+    }
+}
+
+fun Token.closes_nested_bail(): bool {
+    return self.is_op(Operator.RParen) || self.is_op(Operator.RBracket) || self.is_op(Operator.Comma)
+}
+
+fun Token.opens_group(): bool {
+    return self.is_op(Operator.LParen) || self.is_op(Operator.LBracket) || self.is_op(Operator.LBrace)
+}
+
+fun Token.closes_group(): bool {
+    return self.is_op(Operator.RParen) || self.is_op(Operator.RBracket) || self.is_op(Operator.RBrace)
+}
