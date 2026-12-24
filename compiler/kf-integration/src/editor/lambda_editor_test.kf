@@ -1,0 +1,150 @@
+// Inside a lambda the editor sees its parameters and locals, typed as the
+// checker inferred them, beside what the enclosing function has bound.
+
+import kf_integration.harness.typed_crate_for_overlay
+import core.assert.assert_eq
+import kf_query.editor.render_completion_json
+import kf_query.editor.render_hover_json
+import kf_query.editor.render_signature_json
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+/// The fixture with `typing` written in the lambda's body, `@` marking the
+/// cursor.
+fun lambda_editor_source(typing: str): String {
+    return """pub struct Ball {
+    pub var x: float32
+}
+
+pub fun apply<F: Call1<&Ball>>(b: &Ball, f: F): F.Out {
+    return f(b)
+}
+
+pub fun probe(ball: Ball): void {
+    val outer = 1.0
+    apply(&ball, |hit| {
+        val inner = hit.x
+        ${typing}
+    })
+    val after = 2.0
+}
+"""
+}
+
+/// The query `answer` names, at `@` in `typing`.
+fun lambda_query(typing: str, answer: str): String {
+    return query_in("kf_query_lambda_editor", lambda_editor_source(typing), answer)
+}
+
+/// The query `answer` names at `@` in `with_marker`, as a lib named after
+/// the scratch directory `name`.
+fun query_in(name: str, with_marker: String, answer: str): String {
+    val root = Dir.scratch_path(name)
+    unsafe { system("rm -rf ${root} && mkdir -p ${root}/src") }
+    File.write("${root}/kf.toml", "[project]\nname = \"${name}\"\nkind = \"lib\"\n").unwrap()
+    val marker = with_marker.index_of("@") ?: return String.from("")
+    val at = marker as uint32
+    val src = with_marker.replace("@", "")
+    val path = "${root}/src/main.kf"
+    File.write(path, src.as_str()).unwrap()
+    val crate = typed_crate_for_overlay(path, src)
+    if answer == "hover" { return render_hover_json("main.kf", at, &crate) }
+    if answer == "signature" { return render_signature_json("main.kf", at, &crate) }
+    return render_completion_json("main.kf", at, &crate)
+}
+
+@test
+fun a_lambda_body_offers_its_parameter(): void {
+    val json = lambda_query("val y = hi@", "completion")
+    assert_eq(json.contains("\"label\":\"hit\",\"kind\":\"parameter\",\"detail\":\"&Ball\""), true,
+        "the parameter, with its inferred type")
+}
+
+@test
+fun a_lambda_body_offers_a_local_declared_in_it(): void {
+    assert_eq(offers(&lambda_query("val y = inn@", "completion"), "inner"), true, "the body's own local")
+}
+
+@test
+fun a_lambda_body_offers_the_enclosing_functions_locals(): void {
+    assert_eq(offers(&lambda_query("val y = out@", "completion"), "outer"), true, "a capture")
+}
+
+@test
+fun a_lambda_body_does_not_offer_a_local_declared_after_the_lambda(): void {
+    assert_eq(offers(&lambda_query("val y = aft@", "completion"), "after"), false, "not bound yet")
+}
+
+@test
+fun a_lambda_parameter_completes_its_members(): void {
+    val json = lambda_query("val y = hit.x@", "completion")
+    assert_eq(json.contains("\"label\":\"x\",\"kind\":\"field\""), true, "the inferred type's field")
+}
+
+@test
+fun hovering_a_lambda_parameter_shows_its_inferred_type(): void {
+    val json = lambda_query("val y = hi@t.x", "hover")
+    assert_eq(json.contains("\"type\":\"&Ball\""), true, "the type the bound gave it")
+}
+
+@test
+fun a_lambda_body_offers_nothing_from_outside_the_lambda_as_its_parameter(): void {
+    val json = lambda_query("val y = hi@", "completion")
+    assert_eq(offers(&json, "b"), false, "`apply`'s own parameter is not in scope")
+}
+
+@test
+fun signature_help_inside_a_lambda_body_names_no_outer_call(): void {
+    val json = lambda_query("val y = inner@", "signature")
+    assert_eq(json.contains("\"label\":null"), true, "the body is not an argument list")
+}
+
+@test
+fun a_lambda_that_checks_offers_its_parameter_and_locals(): void {
+    val json = lambda_query("val y = inn@er", "completion")
+    assert_eq(offers(&json, "hit") && offers(&json, "inner"), true, "through its synthesized `call`")
+}
+
+fun trailing_lambda_source(typing: str): String {
+    return """pub fun apply<F: Call1<int32>>(n: int32, f: F): F.Out {
+    return f(n)
+}
+
+pub fun probe(): void {
+    apply(3) |count| {
+        ${typing}
+    }
+}
+"""
+}
+
+@test
+fun a_trailing_lambda_body_offers_its_parameter(): void {
+    val json = query_in("kf_query_trailing_lambda", trailing_lambda_source("val y = cou@"), "completion")
+    assert_eq(json.contains("\"label\":\"count\",\"kind\":\"parameter\",\"detail\":\"int32\""), true,
+        "the trailing form is the same lambda")
+}
+
+fun nested_lambda_source(typing: str): String {
+    return """pub fun apply<F: Call1<int32>>(n: int32, f: F): F.Out {
+    return f(n)
+}
+
+pub fun probe(): void {
+    apply(1) |outer_n| {
+        val first = outer_n
+        apply(2) |inner_n| {
+            ${typing}
+        }
+    }
+}
+"""
+}
+
+@test
+fun a_nested_lambda_body_offers_both_lambdas_parameters(): void {
+    val json = query_in("kf_query_nested_lambda", nested_lambda_source("val y = inn@"), "completion")
+    assert_eq(offers(&json, "inner_n") && offers(&json, "outer_n") && offers(&json, "first"),
+        true, "each enclosing lambda's names")
+}

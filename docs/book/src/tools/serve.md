@@ -197,7 +197,9 @@ parameters, and which one `offset` is in:
 ```
 
 `label` is null when `offset` is not inside a call, or inside one whose
-callee the crates do not declare. The active parameter counts the commas
+callee the crates do not declare. A lambda's body is not inside the call the
+lambda is passed to: there the answer is the innermost call within the body,
+if any. Its parameter list still is. The active parameter counts the commas
 directly inside the call, so it keeps working while the argument being typed
 does not parse yet.
 
@@ -286,8 +288,11 @@ Anywhere else, the items are the names in scope at `offset`, and
 The keywords come first, then the locals live at that point and the
 enclosing function's parameters and `self`, then the declarations the file
 can name, gated by the same import rules the checker uses. A local declared below the cursor, or inside a block the cursor is not
-in, is not offered. `@test` functions are left out: nothing calls them by
-name. Kinds are `keyword`, `local`, `parameter`, `function`, `constant` (a
+in, is not offered. Inside a lambda's body its parameters, typed as the bound
+inferred them, and the locals its body declares come first, then those of
+any lambda around it, then the function's; this holds while the body is
+still half typed and does not check. `@test` functions are left out: nothing
+calls them by name. Kinds are `keyword`, `local`, `parameter`, `function`, `constant` (a
 top-level `val`, its type in `detail`), `struct`, `enum` and `trait` in
 scope; `field` or `method` after a value and a `.`; and `function` or
 `variant` after a type's name and a `.`.

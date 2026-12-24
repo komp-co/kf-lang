@@ -22,11 +22,17 @@ import kf_core.intern.intern
 import kf_typecheck.check.decl.register_type_identity
 import kf_typecheck.check.decl.register_sigs
 
-/// A lambda that fails to check becomes `Poison`, as one that checks becomes
-/// its struct literal: no later pass meets a `Lambda` node.
+/// A lambda that checks becomes its struct literal. One that fails stays a
+/// `Lambda`, its parameters typed as the bound gave them, for the editor: a
+/// tree with errors is never lowered.
 pub mutating fun Expr.check_lambda(ctx: &var TypeCtx): Type {
     val ty = self.lambda_type(ctx)
-    if ty.is_poison() { self.kind = ExprKind.Poison }
+    if ty.is_poison() {
+        when (self.kind) {
+            Lambda(params, body) => self.kind = ExprKind.Lambda(annotated_params(&params, &self.type_args, self.span), body)
+            _ => {}
+        }
+    }
     return ty
 }
 
