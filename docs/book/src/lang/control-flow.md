@@ -21,6 +21,16 @@ if ready {
 }
 ```
 
+The condition is a `bool`, as a `while` condition is; a number or a string is
+not taken as true or false:
+
+```kflat
+if count { return 1 }
+// error: an `if` condition must be a `bool`, found `int32`
+```
+
+Compare instead: `if count != 0`.
+
 A struct literal inside a condition is fine as long as it is wrapped in
 parentheses:
 

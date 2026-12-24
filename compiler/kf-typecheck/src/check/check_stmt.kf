@@ -65,7 +65,7 @@ pub mutating fun Stmt.check_stmt(ctx: &var TypeCtx): void {
             check_return(maybe_expr.view(), self.span, ctx)
         }
         If(cond_ptr, then_body, else_body) => {
-            check_condition(unsafe { &var *cond_ptr }, ctx)
+            check_condition(unsafe { &var *cond_ptr }, "an `if` condition", ctx)
             while i in 0..then_body.size() {
                 (then_body.at_mut(i)).check_stmt(ctx)
             }
@@ -74,7 +74,7 @@ pub mutating fun Stmt.check_stmt(ctx: &var TypeCtx): void {
             }
         }
         While(cond_ptr, body) => {
-            check_condition(unsafe { &var *cond_ptr }, ctx)
+            check_condition(unsafe { &var *cond_ptr }, "a `while` condition", ctx)
             while i in 0..body.size() {
                 (body.at_mut(i)).check_stmt(ctx)
             }

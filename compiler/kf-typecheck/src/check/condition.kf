@@ -1,0 +1,26 @@
+// What `if`, `while` and a `when` guard test: a `bool`, read through a
+// borrow of one.
+
+import kf_core.ast.expression.Expr
+import kf_core.diagnostic.Label
+import kf_core.diagnostic.Diagnostic
+import kf_core.diagnostic.Severity
+import kf_typecheck.types.display_type
+
+/// Checks `condition`, then reports one that is not a `bool`; `what` names it
+/// in the message, as "an `if` condition".
+pub fun check_condition(condition: &var Expr, what: str, ctx: &var TypeCtx): void {
+    check_expr(condition, ctx)
+    condition.read_borrowed_scalar()
+    // A projection such as a predicate's `F.Out` is settled at mono.
+    val tested = when (condition.ty.kind) {
+        Bool => true
+        Never => true
+        Poison => true
+        Projection(_owner, _member) => true
+        _ => false
+    }
+    if tested { return }
+    val message = "${what} must be a `bool`, found `${condition.ty.display_type(ctx)}`"
+    ctx.emit(Diagnostic.new(Severity.Error, Label.new(condition.span, message)))
+}
