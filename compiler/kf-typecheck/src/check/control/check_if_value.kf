@@ -1,0 +1,69 @@
+import kf_core.ast.types.Type
+import kf_core.ast.expression.Expr
+import kf_core.diagnostic.Label
+import kf_core.diagnostic.Diagnostic
+import kf_core.span.*
+import kf_typecheck.types.join_arm_types
+import kf_typecheck.types.display_type
+import kf_typecheck.types.as_branch_type
+import kf_typecheck.check.*
+
+/// An `if` used as a value. The missing-`else` error is reported here, before
+/// the empty else branch is checked.
+pub fun check_if_expr(cond_ptr: Ptr<Expr>, then_ptr: Ptr<Expr>, else_ptr: Ptr<Expr>, span: Span,
+    ctx: &var TypeCtx): Type {
+    check_condition(unsafe { &var *cond_ptr }, ctx)
+    check_expr(unsafe { &var *then_ptr }, ctx)
+    if expr_is_empty_block(unsafe { &*else_ptr }) {
+        val message = "this `if` is used as a value, so it needs an `else` branch that produces one (both paths must)"
+        ctx.emit(Diagnostic.new(Severity.Error, Label.new(span, message)))
+        return Type.new_poison()
+    }
+    check_expr(unsafe { &var *else_ptr }, ctx)
+    return check_if_expr_value(then_ptr, else_ptr, ctx)
+}
+
+fun check_if_expr_value(then_ptr: Ptr<Expr>, else_ptr: Ptr<Expr>, ctx: &var TypeCtx): Type {
+    val then_value = unsafe { &*then_ptr }
+    val else_value = unsafe { &*else_ptr }
+    val then_ty = then_value.ty.as_branch_type(ctx)
+    val else_ty = else_value.ty.as_branch_type(ctx)
+    if then_value.yields_bare_null() != else_value.yields_bare_null() {
+        // Branches stay as written: the slot the `if` fills applies its type
+        // to each, or an unannotated binding applies this one.
+        val present = if then_value.yields_bare_null() { else_ty.clone() } else { then_ty.clone() }
+        if present.takes_optional(ctx) { return present.made_optional(ctx) }
+        if present.type_is_option(ctx) { return present }
+    }
+    if then_ty.is_poison() { return then_ty }
+    if else_ty.is_poison() { return else_ty }
+    var joined = then_ty.join_arm_types(&else_ty, ctx.string_name())
+    if joined.is_poison() { joined = then_ty.join_with_optional(&else_ty, ctx) ?: Type.new_poison() }
+    // Two bare numbers stay open, so the slot the `if` fills picks their width.
+    if is_numeric_literal(then_value) && is_numeric_literal(else_value) && !joined.is_poison() { return joined }
+    if joined.is_poison() {
+        // A second chance, as in the `when` form.
+        if expect_or_reject(unsafe { &var *else_ptr }, then_ty.clone(), ctx) { return then_ty }
+        emit_if_arm_mismatch(then_ty.clone(), unsafe { else_ptr.ty }, unsafe { else_ptr.span }, ctx)
+        return then_ty
+    }
+    return expect_both(then_ptr, else_ptr, joined, ctx)
+}
+
+/// Both branches made to carry `joined`, so codegen emits one C type.
+fun expect_both(then_ptr: Ptr<Expr>, else_ptr: Ptr<Expr>, joined: Type, ctx: &var TypeCtx): Type {
+    val _a = expect_unless_never(unsafe { &var *then_ptr }, joined.clone(), ctx)
+    val _b = expect_unless_never(unsafe { &var *else_ptr }, joined.clone(), ctx)
+    return joined
+}
+
+fun emit_if_arm_mismatch(want: Type, got: Type, span: Span, ctx: &var TypeCtx): void {
+    if want.is_poison() { return }
+    if got.is_poison() { return }
+    var msg = String.from("this branch yields `")
+    msg.append(got.display_type(ctx))
+    msg.append("`, but the other yields `")
+    msg.append(want.display_type(ctx))
+    msg.append("` — both branches of an `if` used as a value have one type")
+    ctx.emit(Diagnostic.new(Severity.Error, Label.new(span, msg)))
+}

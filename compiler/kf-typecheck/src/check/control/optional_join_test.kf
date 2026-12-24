@@ -1,0 +1,36 @@
+import core.assert.assert_eq
+
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_core.ast.statement.Stmt
+import kf_core.ast.statement.StmtKind
+import testing.test
+import kf_core.span.Span
+import kf_core.intern.intern
+
+fun null_test_variable(name: str): Expr {
+    return Expr.new(Span.none(), ExprKind.Variable(intern(name)))
+}
+
+fun null_test_block(value: Expr): Expr {
+    var stmts = List.new<Stmt>()
+    stmts.push(Stmt.new(Span.none(), StmtKind.Expression(Box.new(value))))
+    return Expr.new(Span.none(), ExprKind.Block(stmts))
+}
+
+@test fun a_bare_null_yields_null(): void {
+    assert_eq(null_test_variable("null").yields_bare_null(), true, "`null` itself")
+}
+
+@test fun a_block_ending_in_null_yields_null(): void {
+    assert_eq(null_test_block(null_test_variable("null")).yields_bare_null(), true, "`{ null }`")
+}
+
+@test fun another_name_does_not_yield_null(): void {
+    assert_eq(null_test_variable("nothing").yields_bare_null(), false, "a variable has its own type")
+}
+
+@test fun an_empty_block_does_not_yield_null(): void {
+    val empty = Expr.new(Span.none(), ExprKind.Block(List.new<Stmt>()))
+    assert_eq(empty.yields_bare_null(), false, "an empty block yields nothing")
+}

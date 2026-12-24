@@ -76,6 +76,19 @@ or in a call to `panic` — takes the other branch's type:
 val v = if x >= 0 { x } else { break }
 ```
 
+A branch that is `null` makes the result optional: the other branch's type
+with a `?`, in either order. A branch already optional beside a plain one of
+its payload type joins the same way:
+
+```kflat
+val side = if x < 0 { Side.RIGHT } else { null }      // Side?
+val again = if known { side } else { Side.LEFT }       // Side?
+```
+
+An annotation still decides: `val wide: int64? = if c { 4 } else { null }`
+sizes the `4` as an `int64`. When every branch is `null` there is nothing to
+infer from, and the binding needs a type.
+
 An `if` used as a value with no `else` is an error:
 
 ```kflat
