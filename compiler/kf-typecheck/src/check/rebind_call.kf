@@ -51,14 +51,14 @@ mutating fun Expr.rebind_template_ctor(inst: &GenericInst, ctx: &var TypeCtx): b
 }
 
 /// Mangled, with its layout materialized. `args` is never empty here.
-fun concrete_enum_name(base: String, args: &List<TypeRef>, ctx: &var TypeCtx): String {
+internal fun concrete_enum_name(base: String, args: &List<TypeRef>, ctx: &var TypeCtx): String {
     val concrete = mangle_type_name(base, args, ctx)
     val stored = String.from(concrete.as_str())
     instantiate_generic_layout(base.clone(), args, stored.clone(), ctx)
     return stored
 }
 
-fun enum_ty_of(name: String, span: Span): Type {
+internal fun enum_ty_of(name: String, span: Span): Type {
     return Type { kind: TypeKind.EnumTy(intern(name)), provenance: Provenance.Inferred(span) }
 }
 

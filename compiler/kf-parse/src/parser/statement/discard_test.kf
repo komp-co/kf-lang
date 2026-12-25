@@ -1,0 +1,46 @@
+// `_ = expr`: an expression statement whose value is discarded on purpose.
+
+import core.assert.assert_eq
+
+import kf_core.ast.statement.Stmt
+import kf_core.span.Span
+import kf_parse.parser.parser_for
+import testing.test
+
+fun discard_first_stmt(source: str): Stmt {
+    var p = parser_for("fun f(): void {\n${source}\n}")
+    val m = p.parse_module(List.new<String>())
+    var body = List.new<Stmt>()
+    when (m.decls.at(0).kind) {
+        Function(_ps, _r, b, _p, _u, _mu, _st) => { body = b }
+        _ => return Stmt.new_poison(Span.none())
+    }
+    return body.at(0).clone()
+}
+
+fun discard_diags(source: str): uint64 {
+    var p = parser_for("fun f(): void {\n${source}\n}")
+    val _m = p.parse_module(List.new<String>())
+    return p.diags.size()
+}
+
+@test fun a_discard_is_an_expression_statement(): void {
+    val s = discard_first_stmt("_ = g()")
+    val is_expression = when (s.kind) {
+        Expression(_e) => true
+        _ => false
+    }
+    assert_eq(is_expression, true, "the value is evaluated and dropped")
+}
+
+@test fun a_discard_marks_its_underscore_as_the_binder(): void {
+    assert_eq(discard_first_stmt("_ = g()").binder.is_none(), false, "the `_` says the drop is meant")
+}
+
+@test fun a_plain_expression_statement_has_no_binder(): void {
+    assert_eq(discard_first_stmt("g()").binder.is_none(), true, "only `_ =` marks it")
+}
+
+@test fun a_discard_parses_cleanly(): void {
+    assert_eq(discard_diags("_ = g(1, 2)"), 0, "`_ = expr` is a statement")
+}

@@ -1,0 +1,33 @@
+// `E.entries`, for an enum with no variant of that name: its variants in
+// declaration order, as the list literal `[E.A, E.B, ...]`, checked in place.
+
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_core.diagnostic.Label
+import kf_core.diagnostic.Diagnostic
+import kf_core.diagnostic.Severity
+import kf_core.intern.intern
+
+/// True when `field` is `entries` and the enum has no variant of that name;
+/// `self` is then the literal, checked, or a reported error.
+pub mutating fun Expr.check_enum_entries(enum_name: String, receiver: &Expr, field: str, ctx: &var TypeCtx): bool {
+    if field != "entries" { return false }
+    val layout = ctx.sig_table().find_enum(enum_name.clone(), ctx.owner_crate) ?: return false
+    if layout.variants.any(|v| v.name.as_str() == "entries") { return false }
+    val written = receiver.written_receiver().as_string()
+    while v in &layout.variants {
+        if v.payloads.size() > 0 {
+            val message = "`${written}.entries` lists a fieldless enum's variants, but `${v.name}` carries a payload"
+            ctx.emit(Diagnostic.new(Severity.Error, Label.new(self.span, message)))
+            self.ty = Type.new_poison()
+            return true
+        }
+    }
+    var elements = List.new<Expr>()
+    while v in &layout.variants {
+        elements.push(Expr.new(self.span, ExprKind.FieldAccess(Box.new(receiver.clone()), intern(&v.name))))
+    }
+    *self = Expr.new_list_literal(self.span, &elements)
+    check_expr(self, ctx)
+    return true
+}

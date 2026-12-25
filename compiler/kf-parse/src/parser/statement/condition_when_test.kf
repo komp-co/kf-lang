@@ -1,0 +1,70 @@
+// `when { cond => value  _ => value }`: arms that are conditions.
+
+import core.assert.assert_eq
+
+import kf_parse.parser.parser_for
+import testing.test
+
+fun condition_when_diags(src: str): uint64 {
+    var p = parser_for(src)
+    val _m = p.parse_module(List.new<String>())
+    return p.diags.size()
+}
+
+fun condition_when_first_message(src: str): String {
+    var p = parser_for(src)
+    val _m = p.parse_module(List.new<String>())
+    if p.diags.size() == 0 { return String.from("") }
+    return p.diags.at(0).primary.message.clone()
+}
+
+@test fun a_when_without_a_subject_parses_as_a_value(): void {
+    assert_eq(condition_when_diags("""fun f(x: int32): int32 {
+val v = when {
+    x < 0 => 1
+    x > 10 => 2
+    _ => 3
+}
+return v
+}"""), 0, "conditions, then a catch-all")
+}
+
+@test fun a_statement_when_without_a_subject_needs_no_catch_all(): void {
+    assert_eq(condition_when_diags("""fun f(x: int32): int32 {
+var n = 0
+when {
+    x < 0 => n = 1
+    x > 10 => { n = 2 }
+}
+return n
+}"""), 0, "a statement does nothing when no arm holds")
+}
+
+@test fun a_value_when_without_a_subject_needs_a_catch_all(): void {
+    assert_eq(condition_when_first_message("""fun f(x: int32): int32 {
+val v = when {
+    x < 0 => 1
+}
+return v
+}""").as_str(),
+        "a `when` with no subject used as a value needs a last `_ =>` arm, for when no condition holds",
+        "the value would be missing")
+}
+
+@test fun a_when_without_a_subject_is_a_return_operand(): void {
+    assert_eq(condition_when_diags("""fun f(x: int32): int32 {
+return when {
+    x < 0 && x > -5 => 1
+    _ => 0
+}
+}"""), 0, "any boolean expression is a condition")
+}
+
+@test fun a_condition_arm_needs_its_arrow(): void {
+    assert_eq(condition_when_diags("""fun f(x: int32): int32 {
+return when {
+    x < 0 1
+    _ => 0
+}
+}""") > 0, true, "`=>` separates the condition from its value")
+}

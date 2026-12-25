@@ -86,6 +86,42 @@ A guarded arm covers nothing for exhaustiveness purposes — its condition may
 be false at runtime — so the `when` above still needs the unguarded
 `Circle(r)` arm. Dropping it is an error, not a silent fallthrough.
 
+## when without a subject
+
+With no subject, each arm is a `bool` condition. The first that holds is
+taken, and `_` takes the rest, so a chain of `if`/`else if` reads as a list:
+
+```kflat
+fun bucket(x: int32): int32 {
+    return when {
+        x < 0 => 1
+        x > WIDTH => 2
+        _ => 3
+    }
+}
+```
+
+Used as a value it needs the last `_ =>` arm, since otherwise no condition
+might hold:
+
+```kflat
+val v = when {
+    x < 0 => 1
+}
+// error: a `when` with no subject used as a value needs a last `_ =>` arm,
+//        for when no condition holds
+```
+
+As a statement it may leave `_` out, as an `if` may leave out its `else`;
+when no condition holds it does nothing:
+
+```kflat
+when {
+    hit_left => score_right()
+    hit_right => score_left()
+}
+```
+
 ## Matching enums
 
 When the subject is an enum, each arm names a variant. A variant with a
@@ -295,3 +331,14 @@ while x in &xs {
 
 Such an arm is typed `Never`, which joins any other arm's type. The same holds
 for a branch of [`if` as a value](control-flow.md#if-as-a-value).
+
+An arm that is `null` makes the `when` optional, as a `null` branch does an
+`if`:
+
+```kflat
+val side = when (x) {
+    v if v < 0 => Side.RIGHT
+    v if v > WIDTH => Side.LEFT
+    _ => null
+}                                                     // Side?
+```

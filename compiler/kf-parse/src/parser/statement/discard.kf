@@ -1,0 +1,23 @@
+// `_ = expr` evaluates `expr` and drops its value at the end of the
+// statement: an expression statement whose binder is the `_`, which says
+// the drop is meant.
+
+import kf_core.ast.statement.Stmt
+import kf_core.ast.statement.StmtKind
+import kf_parse.parser.*
+
+impl Parser {
+    fun at_discard(): bool {
+        return is_identifier(self.peek()) && ident_name_or_anon(self.peek()).as_str() == "_" &&
+            is_op(self.peek_at(1), Operator.Eq)
+    }
+
+    mutating fun parse_discard(): Stmt {
+        val underscore = self.peek().span
+        self.advance() // consume `_`
+        self.advance() // consume `=`
+        val value = self.parse_expr()
+        val span = underscore.merge(value.span)
+        return Stmt.new_binding(span, underscore, StmtKind.Expression(Box.new(value)))
+    }
+}

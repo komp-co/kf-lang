@@ -1,0 +1,33 @@
+// `entries` is offered only where every variant is a bare name.
+
+import core.assert.assert_eq
+import kf_integration.harness.check_messages
+import testing.test
+
+@test
+fun an_enum_with_payloads_has_no_entries(): void {
+    val said = check_messages("messages_entries_payload", """enum Shape {
+    Dot
+    Circle(int32)
+}
+
+fun main(): int32 {
+    val all = Shape.entries
+    return 0
+}
+""")
+    val expected = "`Shape.entries` lists a fieldless enum's variants, but `Circle` carries a payload"
+    assert_eq(said.contains(expected), true, "the variant that stops it is named")
+}
+
+@test
+fun a_variant_named_entries_is_still_the_variant(): void {
+    val said = check_messages("messages_entries_variant", """enum Log { entries, empty }
+
+fun main(): int32 {
+    val log = Log.entries
+    return 0
+}
+""")
+    assert_eq(said.contains("lists a fieldless enum"), false, "a variant of that name wins")
+}

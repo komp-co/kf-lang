@@ -1,0 +1,41 @@
+// `_ = expr` drops the value it discards: under ASan, since a leak is one
+// allocation per discard and invisible to the case corpus.
+
+import core.assert.assert_eq
+import kf_integration.harness.komp_build
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+fun prepare_discard_fixture(): int32 {
+    val dir = Dir.scratch_path("kf_discard_drop")
+    val prep = unsafe { system("rm -rf ${dir} && mkdir -p ${dir}/src") }
+    if prep != 0 { return prep }
+    File.write(Dir.scratch_path("kf_discard_drop/kf.toml"),
+        "[project]\nname = \"discarddrop\"\nkind = \"bin\"\n").unwrap()
+    File.write(Dir.scratch_path("kf_discard_drop/src/main.kf"), """fun make(): String {
+    return String.from("value")
+}
+
+fun main(): int32 {
+    var i: int32 = 0
+    while i < 8 {
+        _ = make()
+        i = i + 1
+    }
+    _ = [String.from("a"), String.from("b")]
+    return 0
+}
+""").unwrap()
+    return 0
+}
+
+@test
+fun a_discard_drops_its_value(): void {
+    assert_eq(prepare_discard_fixture(), 0, "fixture prepared")
+    val built = komp_build(Dir.scratch_path("kf_discard_drop"), "-fsanitize=address")
+    assert_eq(built, 0, "the discarding project builds")
+    val exe = Dir.scratch_path("kf_discard_drop/target/kflat/discarddrop")
+    val ran = unsafe { system("ASAN_OPTIONS=detect_leaks=1 ${exe}") }
+    assert_eq(ran, 0, "each discarded String is freed")
+}

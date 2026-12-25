@@ -53,17 +53,7 @@ pub fun check_when_arms(subject: &Expr, arms: &var List<Arm>, span: Span, ctx: &
 }
 
 fun check_when_guard(guard: Ptr<Expr>, ctx: &var TypeCtx): void {
-    check_condition(unsafe { &var *guard }, ctx)
-    val ty = unsafe { guard.ty }
-    val is_bool = when (ty.kind) {
-        Bool => true
-        Never => true
-        Poison => true
-        _ => false
-    }
-    if is_bool { return }
-    val message = "a `when` guard must be a `bool`, found `${ty.display_type(ctx)}`"
-    ctx.emit(Diagnostic.new(Severity.Error, Label.new(unsafe { guard.span }, message)))
+    check_condition(unsafe { &var *guard }, "a `when` guard", ctx)
 }
 
 /// The join of every arm's type, then every arm made to carry it. Two passes,
@@ -85,31 +75,42 @@ fun arms_yield_only_numeric_literals(arms: &List<Arm>): bool {
 }
 
 pub fun check_when_expr_value(arms: &List<Arm>, ctx: &var TypeCtx): Type {
-    if arms.size() == 0 { return Type.new_poison() }
-    // Each arm's value is its walked tail.
-    val first = arms.at(0)
-    var result = list_tail_ty(&first.body, ctx.string_name()).as_branch_type(ctx)
-    if result.is_poison() { return result }
-    var i = 1
-    while i < arms.size() {
-        val arm = arms.at(i)
-        val arm_ty = list_tail_ty(&arm.body, ctx.string_name()).as_branch_type(ctx)
-        if !arm_ty.is_poison() {
-            val joined = result.join_arm_types(&arm_ty, ctx.string_name())
-            if joined.is_poison() {
-                // Expected-type application gets a second chance before a
-                // mismatch is reported.
-                apply_list_tail_ty(&arm.body, &result, false, ctx)
-                val after = list_tail_ty(&arm.body, ctx.string_name())
-                if !after.type_eq(result) {
-                    emit_when_arm_mismatch(result.clone(), after, arm.span, ctx)
-                }
-            } else {
-                result = joined
-            }
+    // Each arm's value is its walked tail; a bare `null` arm waits for the
+    // others, and makes their join optional.
+    var result = Type.new_poison()
+    var started = false
+    var saw_null = false
+    while arm in &arms {
+        if list_yields_bare_null(&arm.body) {
+            saw_null = true
+            continue
         }
-        i = i + 1
+        val arm_ty = list_tail_ty(&arm.body, ctx.string_name()).as_branch_type(ctx)
+        if !started {
+            started = true
+            result = arm_ty
+            if result.is_poison() { return result }
+            continue
+        }
+        if arm_ty.is_poison() { continue }
+        var joined = result.join_arm_types(&arm_ty, ctx.string_name())
+        if joined.is_poison() { joined = result.join_with_optional(&arm_ty, ctx) ?: Type.new_poison() }
+        if joined.is_poison() {
+            // Expected-type application gets a second chance before a
+            // mismatch is reported.
+            apply_list_tail_ty(&arm.body, &result, false, ctx)
+            val after = list_tail_ty(&arm.body, ctx.string_name())
+            if !after.type_eq(result) {
+                emit_when_arm_mismatch(result.clone(), after, arm.span, ctx)
+            }
+        } else {
+            result = joined
+        }
     }
+    if !started { return result }
+    // Arms beside a `null` stay as written, as in the `if` form. An arm
+    // already optional types the `null` itself, below.
+    if saw_null && result.takes_optional(ctx) { return result.made_optional(ctx) }
     // Bare numbers stay open, so the slot the `when` fills picks their width.
     if arms_yield_only_numeric_literals(arms) { return result }
     // Every arm gets the joined type, so codegen emits one C type. Mismatches
@@ -118,51 +119,6 @@ pub fun check_when_expr_value(arms: &List<Arm>, ctx: &var TypeCtx): Type {
         apply_list_tail_ty(&arm_k.body, &result, false, ctx)
     }
     return result
-}
-
-/// An `if` used as a value. The missing-`else` error is reported here, before
-/// the empty else branch is checked.
-pub fun check_if_expr(cond_ptr: Ptr<Expr>, then_ptr: Ptr<Expr>, else_ptr: Ptr<Expr>, span: Span, ctx: &var TypeCtx): Type {
-    check_condition(unsafe { &var *cond_ptr }, ctx)
-    check_expr(unsafe { &var *then_ptr }, ctx)
-    if expr_is_empty_block(unsafe { &*else_ptr }) {
-        ctx.emit(Diagnostic.new(Severity.Error, Label.new(span, String.from("this `if` is used as a value, so it needs an `else` branch that produces one (both paths must)"))))
-        return Type.new_poison()
-    }
-    check_expr(unsafe { &var *else_ptr }, ctx)
-    return check_if_expr_value(then_ptr, else_ptr, ctx)
-}
-
-fun check_if_expr_value(then_ptr: Ptr<Expr>, else_ptr: Ptr<Expr>, ctx: &var TypeCtx): Type {
-    val then_value = unsafe { &*then_ptr }
-    val else_value = unsafe { &*else_ptr }
-    val then_ty = then_value.ty.as_branch_type(ctx)
-    val else_ty = else_value.ty.as_branch_type(ctx)
-    if then_ty.is_poison() { return then_ty }
-    if else_ty.is_poison() { return else_ty }
-    val joined = then_ty.join_arm_types(&else_ty, ctx.string_name())
-    // Two bare numbers stay open, so the slot the `if` fills picks their width.
-    if is_numeric_literal(then_value) && is_numeric_literal(else_value) && !joined.is_poison() { return joined }
-    if joined.is_poison() {
-        // A second chance, as in the `when` form.
-        if expect_or_reject(unsafe { &var *else_ptr }, then_ty.clone(), ctx) { return then_ty }
-        emit_if_arm_mismatch(then_ty.clone(), unsafe { else_ptr.ty }, unsafe { else_ptr.span }, ctx)
-        return then_ty
-    }
-    val _a = expect_unless_never(unsafe { &var *then_ptr }, joined.clone(), ctx)
-    val _b = expect_unless_never(unsafe { &var *else_ptr }, joined.clone(), ctx)
-    return joined
-}
-
-fun emit_if_arm_mismatch(want: Type, got: Type, span: Span, ctx: &var TypeCtx): void {
-    if want.is_poison() { return }
-    if got.is_poison() { return }
-    var msg = String.from("this branch yields `")
-    msg.append(got.display_type(ctx))
-    msg.append("`, but the other yields `")
-    msg.append(want.display_type(ctx))
-    msg.append("` — both branches of an `if` used as a value have one type")
-    ctx.emit(Diagnostic.new(Severity.Error, Label.new(span, msg)))
 }
 
 fun emit_when_arm_mismatch(want: Type, got: Type, span: Span, ctx: &var TypeCtx): void {

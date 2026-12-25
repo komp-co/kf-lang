@@ -1,0 +1,47 @@
+//! run: exit 36
+//! deps: core
+// A `null` branch beside values of one type makes an `if` or `when` used as
+// a value optional, whichever branch the `null` is in; a bare number beside
+// it still takes its width from the slot.
+
+enum Side { LEFT, RIGHT }
+
+fun side_of(x: int32): Side? {
+    val side = when x {
+        v if v < 0 => Side.RIGHT
+        v if v > 10 => Side.LEFT
+        _ => null
+    }
+    return side
+}
+
+fun score(side: Side?): int32 {
+    return when side {
+        Some(s) => when s {
+            LEFT => 1
+            RIGHT => 2
+        }
+        None => 4
+    }
+}
+
+fun main(): int32 {
+    val first = if true { null } else { Side.LEFT }
+    val second = if true { Side.RIGHT } else { null }
+    val count = when 3 {
+        3 => { null }
+        _ => 7
+    }
+    val nested = if false { Side.LEFT } else { side_of(20) }
+    val again = if true { side_of(20) } else { null }
+    var total = score(side_of(-1)) + score(side_of(5)) + score(side_of(20))
+    total += score(first) + score(second) + score(nested) + score(again)
+    if count == null { total += 8 }
+    val wide: int64? = if true { 4 } else { null }
+    val open = when 1 {
+        1 => 9
+        _ => null
+    }
+    total += (wide ?: 0) as int32 + (open ?: 0)
+    return total
+}

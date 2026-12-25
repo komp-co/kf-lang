@@ -196,7 +196,7 @@ pub fun expect_arg(args: &var List<Expr>, idx: uint64, to: Type, ctx: &var TypeC
 }
 
 /// The registry entry when `expected` names a recorded generic instance.
-fun Type.expected_inst(ctx: &var TypeCtx): GenericInst? {
+internal fun Type.expected_inst(ctx: &var TypeCtx): GenericInst? {
     return when (self.kind) {
         Struct(n) => unsafe { (*ctx.sigs).find_inst(n.as_str()) }
         EnumTy(n) => unsafe { (*ctx.sigs).find_inst(n.as_str()) }
@@ -204,11 +204,11 @@ fun Type.expected_inst(ctx: &var TypeCtx): GenericInst? {
     }
 }
 
-fun GenericInst.inst_is_option(ctx: &var TypeCtx): bool {
+internal fun GenericInst.inst_is_option(ctx: &var TypeCtx): bool {
     return self.base.as_str().equals(ctx.option_name().as_str())
 }
 
-fun Type.type_is_option(ctx: &var TypeCtx): bool {
+internal fun Type.type_is_option(ctx: &var TypeCtx): bool {
     val found = self.expected_inst(ctx)
     if found.is_none() { return false }
     val ip = found ?: return false

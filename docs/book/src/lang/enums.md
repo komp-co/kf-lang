@@ -36,6 +36,32 @@ val b: Res<uint8> = Res.Bad        // no payload to infer from
 A constructor with the wrong number of arguments or the wrong payload type is
 rejected at compile time.
 
+## Listing the variants
+
+`E.entries` is every variant of an enum whose variants carry nothing, in the
+order they are declared. It is a list literal, so it is a `List<E>`, or an
+`E[]` where an array is wanted:
+
+```kflat
+enum Light { RED, AMBER, GREEN }
+
+fun main(): int32 {
+    val all = Light.entries                 // [Light.RED, Light.AMBER, Light.GREEN]
+    val fixed: Light[] = Light.entries
+    return all.size() as int32 + fixed.size() as int32     // 6
+}
+```
+
+An enum whose variants carry payloads has no list of values to give, and says
+which variant stops it:
+
+```console
+$ komp check .
+src/main.kf:8:15: error: `Shape.entries` lists a fieldless enum's variants, but `Circle` carries a payload
+```
+
+A variant named `entries` keeps its name: `E.entries` is then that variant.
+
 ## Recursive enums
 
 A payload is stored inside the enum, so an enum cannot carry itself directly:
@@ -172,6 +198,27 @@ src/main.kf:7:5: error: a braced `?:` right-hand side is a BAIL, so it must dive
 
 The payoff is that the binding is not optional afterwards: `v` is an `int32`,
 not an `int32?`, with no unwrap and no `when`.
+
+A bail needs that binding, so it is written only as a `val`'s initializer.
+Inside a larger expression it is refused:
+
+```console
+$ komp check .
+src/main.kf:2:16: error: a `?:` that bails is only a `val`'s initializer: bind it on its own line, `val v = opt ?: return ...`, then use `v`
+```
+
+A fallback that is itself optional makes the result optional, so fallbacks
+chain, and a last plain one makes the whole plain again:
+
+```kflat
+fun first(a: int32?, b: int32?): int32? {
+    return a ?: b                       // int32?
+}
+
+fun pick(a: int32?, b: int32?): int32 {
+    return a ?: b ?: 0                  // int32
+}
+```
 
 `?:` takes an optional and nothing else. A `Result` carries the reason it
 failed, and `?:` would drop it without a word, so it is refused. `.ok()` makes

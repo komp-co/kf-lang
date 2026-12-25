@@ -117,6 +117,7 @@ impl Parser {
     /// `Assign`; `*p` or `e.field` is `AssignTo`. `place += rhs` is
     /// `place = place + rhs`, and likewise for `-=`, `*=`, `/=` and `%=`.
     mutating fun parse_expr_or_assign(): Stmt {
+        if self.at_discard() { return self.parse_discard() }
         val span = self.peek().span
         val lhs = self.parse_expr()
         val compound = self.peek().compound_binop()

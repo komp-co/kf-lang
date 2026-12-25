@@ -13,6 +13,7 @@ import kf_typecheck.traits.validate_dyn_placement
 import kf_typecheck.check.borrow.check_returned_borrow
 import kf_typecheck.check.control.check_when_arms
 import kf_typecheck.check.control.yields_only_numeric_literals
+import kf_typecheck.check.control.has_null_branch
 
 pub mutating fun Stmt.check_stmt(ctx: &var TypeCtx): void {
     when (self.kind) {
@@ -64,7 +65,7 @@ pub mutating fun Stmt.check_stmt(ctx: &var TypeCtx): void {
             check_return(maybe_expr.view(), self.span, ctx)
         }
         If(cond_ptr, then_body, else_body) => {
-            check_condition(unsafe { &var *cond_ptr }, ctx)
+            check_condition(unsafe { &var *cond_ptr }, "an `if` condition", ctx)
             while i in 0..then_body.size() {
                 (then_body.at_mut(i)).check_stmt(ctx)
             }
@@ -73,7 +74,7 @@ pub mutating fun Stmt.check_stmt(ctx: &var TypeCtx): void {
             }
         }
         While(cond_ptr, body) => {
-            check_condition(unsafe { &var *cond_ptr }, ctx)
+            check_condition(unsafe { &var *cond_ptr }, "a `while` condition", ctx)
             while i in 0..body.size() {
                 (body.at_mut(i)).check_stmt(ctx)
             }
@@ -189,8 +190,9 @@ fun check_let(name: String, ann: Ptr<TypeRef>?, init_ptr: Ptr<Expr>, mutable: bo
         }
         None => {
             // With no slot to pick their width, branch numbers take the joined
-            // type and are range-checked against it.
-            if init.yields_only_numeric_literals() {
+            // type and are range-checked against it; a `null` branch's
+            // optional is applied to every branch.
+            if init.yields_only_numeric_literals() || init.has_null_branch() {
                 val _pinned = live.apply_expected(init.ty.clone(), ctx)
             }
             // `val b = &xs` binds a borrow, like `val b: &List<int32> = &xs`;

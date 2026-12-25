@@ -7,12 +7,6 @@ import kf_core.ast.expression.ExprKind
 import kf_core.ast.expression.Coercion
 import kf_core.ast.statement.Stmt
 
-/// `if` and `while` test the value, not the address of a borrowed `bool`.
-pub fun check_condition(condition: &var Expr, ctx: &var TypeCtx): void {
-    check_expr(condition, ctx)
-    condition.read_borrowed_scalar()
-}
-
 /// `*self` when the value is a borrow, whatever it borrows.
 mutating fun Expr.read_through_borrow(): void {
     val pointee = when (self.ty.kind) {
