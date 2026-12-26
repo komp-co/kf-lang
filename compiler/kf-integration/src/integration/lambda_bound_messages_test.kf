@@ -56,3 +56,15 @@ fun main(): int32 {
 """)
     assert_eq(said.contains("Call1<&T>"), true, "the bound as written")
 }
+
+@test
+fun a_lambda_capturing_a_type_parameters_value_says_why_it_cannot(): void {
+    val said = check_messages("messages_lambda_generic", """fun shown<F: Call0>(text: F): F.Out { return text.call() }
+
+fun held<T: Clone>(value: T): T { return shown(|| value.clone()) }
+
+fun main(): int32 { return held(0) }
+""")
+    val expected = "a lambda cannot capture `value`: its type `T` names a type parameter"
+    assert_eq(said.contains(expected), true, "the capture and its type are named")
+}

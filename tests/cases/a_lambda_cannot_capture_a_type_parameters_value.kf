@@ -1,0 +1,8 @@
+//! build: fail
+//! deps: core, alloc
+
+fun shown<F: Call0>(text: F): String { return text.call() }
+
+fun labelled<T: Display>(value: T): String { return shown(|| "it is ${value}") }
+
+fun main(): int32 { return labelled(3).byte_len() as int32 }

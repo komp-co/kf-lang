@@ -53,6 +53,7 @@ mutating fun Expr.lambda_type(ctx: &var TypeCtx): Type {
             val params = annotated_params(&params, &self.type_args, span)
             if !params_are_annotated(&params, span, ctx) { return Type.new_poison() }
             var captures = collect_captures(&body, &params, ctx)
+            if captures.names_a_type_parameter(span, ctx) { return Type.new_poison() }
             val ret = lambda_body_type(&params, &captures, &body, span, ctx)
             if ret.is_poison() { return Type.new_poison() }
             classify_captures(&body, &var captures, ctx)
@@ -152,6 +153,20 @@ fun capture_fields(captures: &List<LambdaCapture>, span: Span, ctx: &var TypeCtx
         fields.push(Field.new(span, nm, ty_ptr, false, true))
     }
     return fields
+}
+
+/// Reports a capture whose type names the enclosing function's type
+/// parameter: the lambda's struct is not generic, so it has no way to write it.
+fun List<LambdaCapture>.names_a_type_parameter(span: Span, ctx: &var TypeCtx): bool {
+    while capture in &self {
+        val ty = ctx.lookup(capture.name)
+        if !ty.mentions_any(&ctx.generics) { continue }
+        val shown = ty.display_type(ctx)
+        val why = "its type `${shown}` names a type parameter of the function the lambda is in"
+        emit_lambda_err(span, "a lambda cannot capture `${capture.name}`: ${why}", ctx)
+        return true
+    }
+    return false
 }
 
 /// The literal replacing the lambda, reading each captured name once.

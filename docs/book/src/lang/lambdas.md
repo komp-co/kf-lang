@@ -245,6 +245,10 @@ fun main(): int32 {
 }
 ```
 
+A lambda inside a generic function cannot capture a value whose type names one
+of the function's type parameters. Compute what the lambda needs first, as in
+`val shown = value.display()`, and capture that.
+
 Calling a mutating method on a captured `var`, or assigning it, makes it a
 mutable borrow, so the write reaches the caller's variable. Such a lambda
 implements `CallMut0` through `CallMut3`, so the receiving generic must use
