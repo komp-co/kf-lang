@@ -15,10 +15,7 @@ import kf_typecheck.types.type_to_type_ref
 /// when a parameter could not be bound, which is reported here.
 mutating fun Expr.infer_struct_type_args(name: str, fields: &var List<FieldInit>, ctx: &var TypeCtx): bool? {
     val template = unsafe { (*ctx.sigs).generic_struct(name, ctx.owner_crate) } ?: return null
-    while fi in &fields {
-        val value: Ptr<Expr> = fi.value
-        check_expr(unsafe { &var *value }, ctx)
-    }
+    check_initializers(fields, ctx)
     val layout = template.layout
     var args = List.new<TypeRef>()
     while param in &template.type_params {
@@ -27,6 +24,14 @@ mutating fun Expr.infer_struct_type_args(name: str, fields: &var List<FieldInit>
     }
     self.type_args = args
     return true
+}
+
+/// Each initializer on its own, with no field type expected of it.
+fun check_initializers(fields: &var List<FieldInit>, ctx: &var TypeCtx): void {
+    while fi in &fields {
+        val value: Ptr<Expr> = fi.value
+        check_expr(unsafe { &var *value }, ctx)
+    }
 }
 
 /// The first initializer whose field mentions `param` and says what it is.

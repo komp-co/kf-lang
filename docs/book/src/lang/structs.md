@@ -99,6 +99,15 @@ Every declared field must appear exactly once, and every initializer must have
 the field's declared type. A literal with an unknown, duplicate, or missing
 field is an error.
 
+So is a literal whose name is no struct, reported at the name:
+
+```console
+$ komp check .
+src/main.kf:3:13: error: unknown type `Piont`
+        val q = Piont { x: 1, y: 2 }
+                ^~~~~
+```
+
 A field written alone takes the local or parameter of the same name: `x` is
 short for `x: x`. The two forms mix in one literal:
 

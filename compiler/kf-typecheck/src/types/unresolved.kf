@@ -100,6 +100,16 @@ pub fun report_undeclared_variable(name: str, span: Span, ctx: &var TypeCtx): vo
     ctx.emit(Diagnostic.error_at(span, "cannot find value `${name}` in this scope"))
 }
 
+/// A literal's name that no struct has: an enum's, or nobody's.
+pub fun report_unknown_struct(name: str, span: Span, ctx: &var TypeCtx): void {
+    if name.reported_internal("type", span, ctx) { return }
+    if ctx.sig_table().find_enum(name, ctx.owner_crate).is_some() {
+        ctx.emit(Diagnostic.error_at(span, "`${name}` is an enum, not a struct: name one of its variants"))
+        return
+    }
+    ctx.emit(Diagnostic.error_at(span, "unknown type `${name}`"))
+}
+
 /// Another crate's `internal` declaration, named here: reported as such.
 fun str.reported_internal(what: str, span: Span, ctx: &var TypeCtx): bool {
     val home = ctx.sig_table().internal_home(self, ctx.owner_crate)

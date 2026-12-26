@@ -8,6 +8,7 @@ import kf_core.ast.expression.FieldInit
 import kf_core.diagnostic.Label
 import kf_core.diagnostic.Diagnostic
 import kf_core.intern.intern
+import kf_typecheck.types.report_unknown_struct
 import kf_typecheck.types.resolve_type_ref
 import kf_typecheck.types.display_type
 import kf_typecheck.note_import_use
@@ -22,7 +23,13 @@ mutating fun Expr.check_generic_struct_lit(struct_name: String, fields: &var Lis
     val eff = struct_name_of(rty)
     val eff_empty = eff.as_str().equals("")
     if eff_empty {
+        // Resolving the name reported it.
+        if rty.is_poison() { return Type.new_poison() }
         return check_struct_lit(struct_name, fields, self.span, prechecked, ctx)
+    }
+    // An instance of nothing is reported by the name written, not the mangled one.
+    if !self.type_args.is_empty() && ctx.sig_table().find_struct(eff, ctx.owner_crate).is_none() {
+        return reject_unknown_struct(struct_name, fields, self.span, prechecked, ctx)
     }
     self.mangled_callee = intern(eff)
     return check_struct_lit(eff, fields, self.span, prechecked, ctx)
@@ -35,10 +42,21 @@ fun struct_name_of(t: Type): String {
     }
 }
 
+/// The initializers are still checked, for their own errors, and so what they
+/// read counts as read.
+fun reject_unknown_struct(name: str, fields: &var List<FieldInit>, span: Span, prechecked: bool,
+    ctx: &var TypeCtx): Type {
+    if !prechecked { check_initializers(fields, ctx) }
+    report_unknown_struct(name, span, ctx)
+    return Type.new_poison()
+}
+
 fun check_struct_lit(struct_name: str, fields: &var List<FieldInit>, span: Span, prechecked: bool,
     ctx: &var TypeCtx): Type {
     val sp = ctx.sigs
-    val layout = unsafe { sp.find_struct(struct_name, ctx.owner_crate) } ?: return Type.new_poison()
+    val layout = unsafe { sp.find_struct(struct_name, ctx.owner_crate) } ?: {
+        return reject_unknown_struct(struct_name, fields, span, prechecked, ctx)
+    }
     // Naming a type in a literal is a use of its module's import.
     val lit_id = unsafe { sp.lookup_unique_type_identity(struct_name) }
     if !lit_id.crate.is_poison() { note_import_use(ctx.sigs, ctx.owner_file, lit_id.module) }
