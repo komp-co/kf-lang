@@ -1,0 +1,30 @@
+//! run: exit 0
+//! deps: core, alloc
+// A filter's condition may read a literal the annotation was given, or its
+// default, and stops at `has` for a field without the annotation.
+
+annotation hidden(always: bool = true) on field
+annotation totaled on struct
+
+struct Other { val y: int32 }
+
+template totaled on struct T {
+    fun T.total(): int32 {
+        var sum: int32 = 0
+        while field in T.fields.filter(|field| !field.has<hidden>() || !field.get<hidden>().always) {
+            sum = sum + field.of(self)
+        }
+        return sum
+    }
+}
+
+@totaled
+struct Point {
+    val a: int32
+    @hidden
+    val b: Other
+    @hidden(always = false)
+    val c: int32
+}
+
+fun main(): int32 { return Point { a: 1, b: Other { y: 9 }, c: 2 }.total() - 3 }

@@ -39,6 +39,8 @@ struct AnnotationShape {
     val params: List<Sym>
     /// The last parameter takes the positional arguments left over.
     val variadic: bool
+    /// The value of each parameter with a default.
+    val defaults: List<FieldInit>
 }
 
 /// A binder standing for one value of a variadic argument, in a loop over
@@ -145,7 +147,8 @@ impl Expansion {
         val variadic = self.is_variadic(annotation)
         while use in &self.fields.at(member).annotations {
             if use.name.id == annotation.id {
-                val inits = arguments_by_name(use, &params, span, variadic)
+                var inits = arguments_by_name(use, &params, span, variadic)
+                add_defaults(&var inits, &self.defaults_of(annotation), span)
                 return Expr.new(span, ExprKind.StructLit(annotation, inits))
             }
         }
@@ -175,6 +178,13 @@ impl Expansion {
             if self.values.at(i).binder.id == name.id { return self.values.at(i).value.clone() }
         }
         return null
+    }
+
+    fun defaults_of(annotation: Sym): List<FieldInit> {
+        while shape in &self.shapes {
+            if shape.name.id == annotation.id { return shape.defaults.clone() }
+        }
+        return []
     }
 
     fun params_of(annotation: Sym): List<Sym> {
@@ -216,4 +226,12 @@ fun arguments_by_name(use: &Annotation, params: &List<Sym>, span: Span, variadic
         inits.push(FieldInit { span: span, name: *params.at(single), value: Box.new(list) })
     }
     return inits
+}
+
+/// The default of each parameter `given` leaves out.
+fun add_defaults(given: &var List<FieldInit>, defaults: &List<FieldInit>, span: Span): void {
+    while default in &defaults {
+        if given.any(|arg| arg.name.id == default.name.id) { continue }
+        given.push(FieldInit { span: span, name: default.name, value: Box.new((*default.value).clone()) })
+    }
 }

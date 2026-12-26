@@ -25,6 +25,30 @@ fun arm_on(kind: PatternKind): Arm {
     assert_eq(decided ?: false, true, "`\"id\" == \"id\"`")
 }
 
+fun given(name: str, value: ExprKind): Expr {
+    var inits = List.new<FieldInit>()
+    inits.push(FieldInit { span: Span.none(), name: intern(name), value: Box.new(literal(value)) })
+    return literal(ExprKind.StructLit(intern("debug"), inits))
+}
+
+@test fun a_literal_argument_decides(): void {
+    val read = literal(ExprKind.FieldAccess(Box.new(given("skip", ExprKind.LitBool(true))), intern("skip")))
+    assert_eq(read.decided_bool() ?: false, true, "`get<debug>().skip`")
+}
+
+@test fun an_argument_that_is_not_a_literal_is_left_to_run(): void {
+    val read = literal(ExprKind.FieldAccess(Box.new(given("skip", ExprKind.Variable(intern("x")))), intern("skip")))
+    assert_eq(read.decided_bool() == null, true, "`x` is a variable")
+}
+
+@test fun a_true_left_side_settles_an_or(): void {
+    assert_eq(literal(ExprKind.LitBool(true)).settles(BinOp.OrOr), true, "the right is never read")
+}
+
+@test fun a_true_left_side_leaves_an_and_open(): void {
+    assert_eq(literal(ExprKind.LitBool(true)).settles(BinOp.AndAnd), false, "the right decides")
+}
+
 @test fun a_negated_flag_decides(): void {
     val flag = literal(ExprKind.Unary(UnaryOp.Not, Box.new(literal(ExprKind.LitBool(true)))))
     assert_eq(flag.decided_bool() == null, false, "`!true` is known")

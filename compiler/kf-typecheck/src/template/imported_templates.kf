@@ -104,7 +104,8 @@ fun Module.annotation_variadic(index: uint64): bool {
 fun Module.annotation_shape(index: uint64): AnnotationShape {
     val name = self.decls.at(index).name
     val params = self.annotation_params(index)
-    return AnnotationShape { name: name, params: params, variadic: self.annotation_variadic(index) }
+    return AnnotationShape { name: name, params: params, variadic: self.annotation_variadic(index),
+        defaults: self.decls.at(index).param_defaults() }
 }
 
 /// What a template adds belongs to the marked struct's crate, written there as

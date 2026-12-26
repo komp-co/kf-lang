@@ -131,7 +131,11 @@ fun Expr.expanded_kind(x: &var Expansion): Expr {
             return self.rekinded(ExprKind.MethodCall(Box.new(receiver.expanded(x)), called, expanded_exprs(&args, x)))
         }
         Binary(left, op, right) => {
-            return self.rekinded(ExprKind.Binary(Box.new(left.expanded(x)), op, Box.new(right.expanded(x))))
+            val decided = left.expanded(x)
+            // As it runs: `!field.has<A>() || field.get<A>().p` asks nothing
+            // of a field without `@A`.
+            if decided.settles(op) { return decided }
+            return self.rekinded(ExprKind.Binary(Box.new(decided), op, Box.new(right.expanded(x))))
         }
         Unary(op, inner) => return self.rekinded(ExprKind.Unary(op, Box.new(inner.expanded(x))))
         Deref(inner) => return self.rekinded(ExprKind.Deref(Box.new(inner.expanded(x))))

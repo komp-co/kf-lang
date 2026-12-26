@@ -181,13 +181,17 @@ so each field is compared even when an earlier one already made `all` false;
 a member loop that returns early is the choice when that matters.
 
 `filter` decides which fields are kept while the program compiles, so its
-condition is facts alone: `has<A>()`, `name` and `index`. A member loop may
+condition is facts alone: `has<A>()`, `name`, `index`, and a literal the
+annotation was given, as in `!field.has<hidden>() || !field.get<hidden>().always`.
+`&&` and `||` stop at the side that settles them, so the `get` there is only
+asked of a field with the annotation. A member loop may
 walk a filter too, `while field in T.fields.filter(|field| !field.has<hidden>())`.
 
 An `if` or `when` whose condition is made of these facts alone is decided while
 the program compiles: only the branch taken is kept, so the other need not make
 sense for that field. `get<A>()` on a field without `@A` is an error, so guard it
-with `has<A>()`:
+with `has<A>()`. It has every parameter of `A`, one the use leaves out at its
+default:
 
 ```kflat
 annotation described(prefix: String) on struct

@@ -1,0 +1,26 @@
+//! run: exit 0
+//! deps: core, alloc
+// `get<A>()` has every parameter, one left out at its default.
+
+annotation caption(text: String = "none", width: int64 = 7) on field
+annotation measured on struct
+
+template measured on struct T {
+    fun T.widths(): int64 {
+        var sum: int64 = 0
+        while field in T.fields {
+            if field.has<caption>() { sum = sum + field.get<caption>().width }
+        }
+        return sum
+    }
+}
+
+@measured
+struct Row {
+    @caption
+    val a: int32
+    @caption(width = 3)
+    val b: int32
+}
+
+fun main(): int32 { return (Row { a: 1, b: 2 }.widths() - 10) as int32 }

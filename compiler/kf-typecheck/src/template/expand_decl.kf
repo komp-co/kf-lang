@@ -97,30 +97,27 @@ fun Module.use_arguments(marked: &TopDecl, annotation: uint64): List<FieldInit> 
     while use in &marked.annotations {
         if use.name.id == declared.name.id {
             var given = arguments_by_name(use, &params, use.span, self.annotation_variadic(annotation))
-            declared.add_defaults(&var given, use.span)
+            add_defaults(&var given, &declared.param_defaults(), use.span)
             return given
         }
     }
     return List.new<FieldInit>()
 }
 
-/// The default of each parameter `given` leaves out. A dependency's
-/// annotation keeps only its defaulted parameters.
-fun TopDecl.add_defaults(given: &var List<FieldInit>, span: Span): void {
+/// Each parameter with a default, and its value. A dependency's annotation
+/// keeps only those parameters.
+fun TopDecl.param_defaults(): List<FieldInit> {
+    var defaults = List.new<FieldInit>()
     when (self.kind) {
         AnnotationDecl(params, _target, _pub) => {
             while param in &params {
-                var written = false
-                while arg in &given {
-                    if arg.name.id == param.name.id { written = true }
-                }
                 val default = param.default ?: continue
-                if written { continue }
-                given.push(FieldInit { span: span, name: param.name, value: Box.new((*default).clone()) })
+                defaults.push(FieldInit { span: param.span, name: param.name, value: Box.new((*default).clone()) })
             }
         }
         _ => {}
     }
+    return defaults
 }
 
 fun TopDecl.param_names(): List<Sym> {

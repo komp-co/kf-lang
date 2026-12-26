@@ -5,6 +5,7 @@ import kf_core.ast.pattern.Arm
 import kf_core.ast.pattern.Pattern
 import kf_core.ast.expression.BinOp
 import kf_core.ast.expression.Expr
+import kf_core.intern.Sym
 
 /// A literal's value, as a template compares it.
 enum Known {
@@ -23,11 +24,22 @@ fun Expr.decided_bool(): bool? {
     }
 }
 
+/// `false && e` or `true || e`, where `e` is never read.
+fun Expr.settles(op: BinOp): bool {
+    return when (op) {
+        AndAnd => !(self.decided_bool() ?: true)
+        OrOr => self.decided_bool() ?: false
+        _ => false
+    }
+}
+
 fun Expr.known(): Known? {
     when (self.kind) {
         LitBool(b) => return Known.Flag(b)
         LitInt(n) => return Known.Number(n)
         LitStr(text) => return Known.Text(text.clone())
+        // `field.get<A>().p`: `get` is a literal of `A`'s arguments.
+        FieldAccess(owner, member) => return owner.known_field(member)
         Unary(op, inner) => {
             val value = inner.known() ?: return null
             when (op) {
@@ -45,6 +57,18 @@ fun Expr.known(): Known? {
             val a = left.known() ?: return null
             val b = right.known() ?: return null
             return combined(&a, op, &b)
+        }
+        _ => return null
+    }
+}
+
+fun Expr.known_field(member: Sym): Known? {
+    when (self.kind) {
+        StructLit(_name, inits) => {
+            while init in &inits {
+                if init.name.id == member.id { return init.value.known() }
+            }
+            return null
         }
         _ => return null
     }
