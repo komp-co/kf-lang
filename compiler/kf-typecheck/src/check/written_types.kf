@@ -1,0 +1,186 @@
+// The types a function's body writes: annotations, casts, type arguments and
+// lambda parameters. Each name is looked up once, here, before the check.
+//
+// CONSTRAINT: runs on the body as written. The check writes instance names
+// such as `List__int32` back into it, which nothing declares.
+
+import kf_core.ast.pattern.Arm
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.TypeRefKind
+import kf_core.ast.expression.Expr
+import kf_core.ast.statement.Stmt
+import kf_typecheck.check.decl.is_builtin_type_name
+import kf_typecheck.types.report_unknown_type
+
+/// Reports each written type name nothing declares, and records it in
+/// `ctx.unknown_types`, so a type naming it resolves to poison.
+pub fun List<Stmt>.check_written_types(ctx: &var TypeCtx): void {
+    while s in &self { s.check_written(ctx) }
+}
+
+fun Stmt.check_written(ctx: &var TypeCtx): void {
+    when (self.kind) {
+        LetVal(_name, ty, init) => {
+            check_written_annotation(&ty, ctx)
+            check_written_optional(&init, ctx)
+        }
+        LetVar(_name, ty, init) => {
+            check_written_annotation(&ty, ctx)
+            check_written_optional(&init, ctx)
+        }
+        Assign(_name, value) => value.check_written(ctx)
+        AssignTo(place, value) => {
+            place.check_written(ctx)
+            value.check_written(ctx)
+        }
+        Return(value) => check_written_optional(&value, ctx)
+        If(cond, then_body, else_body) => {
+            cond.check_written(ctx)
+            then_body.check_written_types(ctx)
+            else_body.check_written_types(ctx)
+        }
+        While(cond, body) => {
+            cond.check_written(ctx)
+            body.check_written_types(ctx)
+        }
+        ForEach(_binder, subject, body) => {
+            subject.check_written(ctx)
+            body.check_written_types(ctx)
+        }
+        When(subject, arms) => {
+            subject.check_written(ctx)
+            check_written_arms(&arms, ctx)
+        }
+        Expression(e) => e.check_written(ctx)
+        _ => {}
+    }
+}
+
+fun check_written_annotation(ty: &Box<TypeRef>?, ctx: &var TypeCtx): void {
+    when (ty) {
+        Some(written) => written.check_names(ctx)
+        None => {}
+    }
+}
+
+fun check_written_optional(value: &Box<Expr>?, ctx: &var TypeCtx): void {
+    when (value) {
+        Some(e) => e.check_written(ctx)
+        None => {}
+    }
+}
+
+fun check_written_arms(arms: &List<Arm>, ctx: &var TypeCtx): void {
+    while arm in &arms {
+        check_written_optional(&arm.guard, ctx)
+        arm.body.check_written_types(ctx)
+    }
+}
+
+fun check_written_args(args: &List<Expr>, ctx: &var TypeCtx): void {
+    while arg in &args { arg.check_written(ctx) }
+}
+
+fun Expr.check_written(ctx: &var TypeCtx): void {
+    if self.is_annotation_query() {
+        // `annotated<A<T>>()`: `A` is an annotation, its arguments are types.
+        while query in &self.type_args { query.check_argument_names(ctx) }
+        return
+    }
+    check_type_arguments(&self.type_args, ctx)
+    when (self.kind) {
+        Binary(left, _op, right) => {
+            left.check_written(ctx)
+            right.check_written(ctx)
+        }
+        Unary(_op, inner) => inner.check_written(ctx)
+        Deref(inner) => inner.check_written(ctx)
+        Call(_name, args) => check_written_args(&args, ctx)
+        Intrinsic(_intrinsic, args) => check_written_args(&args, ctx)
+        CallValue(callee, args) => {
+            callee.check_written(ctx)
+            check_written_args(&args, ctx)
+        }
+        MethodCall(receiver, _name, args) => {
+            receiver.check_written(ctx)
+            check_written_args(&args, ctx)
+        }
+        FieldAccess(inner, _field) => inner.check_written(ctx)
+        IfExpr(cond, then_value, else_value) => {
+            cond.check_written(ctx)
+            then_value.check_written(ctx)
+            else_value.check_written(ctx)
+        }
+        WhenExpr(subject, arms) => {
+            subject.check_written(ctx)
+            check_written_arms(&arms, ctx)
+        }
+        StructLit(_name, inits) => {
+            while init in &inits { init.value.check_written(ctx) }
+        }
+        Cast(inner, ty) => {
+            inner.check_written(ctx)
+            ty.check_names(ctx)
+        }
+        Lambda(params, body) => {
+            while param in &params {
+                if param.is_typed() { param.ty.check_names(ctx) }
+            }
+            body.check_written_types(ctx)
+        }
+        Block(body) => body.check_written_types(ctx)
+        _ => {}
+    }
+}
+
+fun Expr.is_annotation_query(): bool {
+    return when (self.kind) {
+        Call(name, _args) => name.as_str() == "annotated"
+        _ => false
+    }
+}
+
+/// `_` names nothing yet: it is the length of a `T[]`, which its initializer
+/// gives.
+fun check_type_arguments(args: &List<TypeRef>, ctx: &var TypeCtx): void {
+    while arg in &args {
+        if !arg.is_wildcard() { arg.check_names(ctx) }
+    }
+}
+
+fun TypeRef.check_argument_names(ctx: &var TypeCtx): void {
+    when (self.kind) {
+        Named(_name, args) => check_type_arguments(&args, ctx)
+        _ => {}
+    }
+}
+
+fun TypeRef.check_names(ctx: &var TypeCtx): void {
+    when (self.kind) {
+        Named(name, args) => {
+            if !name.as_str().names_a_type(ctx) && !self.span.is_none() {
+                report_unknown_type(name.as_str(), self.span, ctx)
+                ctx.unknown_types.push(name)
+            }
+            check_type_arguments(&args, ctx)
+        }
+        // An unknown trait is reported where the type is resolved.
+        DynTrait(_name, args) => check_type_arguments(&args, ctx)
+        Function(params, ret) => {
+            while param in &params { param.check_names(ctx) }
+            ret.check_names(ctx)
+        }
+        Reference(_mutable, inner) => inner.check_names(ctx)
+        Array(element, _length) => element.check_names(ctx)
+        Projection(owner, _member) => owner.check_names(ctx)
+        _ => {}
+    }
+}
+
+fun str.names_a_type(ctx: &TypeCtx): bool {
+    if is_builtin_type_name(self) || self == "Self" { return true }
+    while generic in &ctx.generics {
+        if generic.as_str() == self { return true }
+    }
+    return ctx.sig_table().declares_a_type(self)
+}

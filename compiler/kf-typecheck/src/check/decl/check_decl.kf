@@ -227,7 +227,7 @@ pub fun TopDecl.register_type_identity(sig_ptr: Ptr<SigTable>): void {
     register_value_params(self.name.as_string(), self.generics, sig_ptr)
 }
 
-fun is_builtin_type_name(name: str): bool {
+pub fun is_builtin_type_name(name: str): bool {
     if name == "int8" || name == "int16" || name == "int32" || name == "int64" { return true }
     if name == "uint8" || name == "uint16" || name == "uint32" || name == "uint64" { return true }
     if name == "float32" || name == "float64" || name == "bool" || name == "char" { return true }

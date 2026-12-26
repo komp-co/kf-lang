@@ -107,6 +107,9 @@ pub view struct TypeCtx {
     /// Calls being checked that name arguments, until their callee arranges
     /// them; typing an argument may rebuild it, so the names live here.
     pub var named_calls: List<NamedCall>
+    /// Names written as types in this body that nothing declares, each
+    /// reported already.
+    pub var unknown_types: List<Sym>
 }
 
 /// A call's written arguments' names, by position: `retries` for
@@ -155,7 +158,8 @@ pub fun new_type_ctx(return_ty: Type, diags: &var Diagnostics, table: Ptr<DeclTa
         decisions: List.new<OpenDecision>(),
         presets: List.new<OpenDecision>(),
         deferred_literals: List.new<DeferredLiteral>(),
-        named_calls: List.new<NamedCall>()
+        named_calls: List.new<NamedCall>(),
+        unknown_types: List.new<Sym>()
     }
 }
 

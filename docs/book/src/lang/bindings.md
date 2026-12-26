@@ -84,6 +84,16 @@ val b: int64 = 42   // int64, because you asked for it
 Without the annotation, `42` defaults to `int32` — but only if nothing better
 is available.
 
+A type that nothing declares is an error at its name, in an annotation as
+anywhere else a type is written:
+
+```console
+$ komp check .
+src/main.kf:2:12: error: unknown type `Piont`
+        val p: Piont? = null
+               ^~~~~
+```
+
 ### A literal takes its type from its uses
 
 An unannotated binding whose initializer is a number literal stays open until

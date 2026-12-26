@@ -18,6 +18,7 @@ import kf_typecheck.note_import_use
 // Declared per file: the shim is in every translation unit.
 
 pub fun TypeRef.resolve_type_ref(ctx: &var TypeCtx): Type {
+    if !ctx.unknown_types.is_empty() && self.names_any(&ctx.unknown_types) { return Type.new_poison() }
     when (self.kind) {
         Named(name, args) => {
             // A function type written back through its mangle fragment.

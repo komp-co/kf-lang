@@ -1,0 +1,87 @@
+// A type a function's body writes is reported by the checker when nothing
+// declares it, once, and without an error that only follows from it.
+
+import core.assert.assert_eq
+
+import kf_integration.harness.check_messages
+import testing.test
+
+/// What the checker says of `statements`, in a `main` that returns 0.
+fun messages_of(name: str, statements: str): String {
+    return check_messages(name, "fun main(): int32 {\n    ${statements}\n    return 0\n}\n")
+}
+
+@test
+fun an_unknown_annotation_type_is_reported(): void {
+    val said = messages_of("written_annotation", "val _p: Piont = 1")
+    assert_eq(said, "unknown type `Piont`\n", "the name, and no mismatch with the initializer")
+}
+
+@test
+fun an_unknown_optional_annotation_leaves_null_alone(): void {
+    val said = messages_of("written_optional", "val _p: Piont? = null")
+    assert_eq(said, "unknown type `Piont`\n", "the binding is annotated already")
+}
+
+@test
+fun an_unknown_element_type_leaves_the_empty_list_alone(): void {
+    val said = messages_of("written_element", "val _p: List<Piont> = []")
+    assert_eq(said, "unknown type `Piont`\n", "the binding is annotated already")
+}
+
+@test
+fun an_unknown_type_argument_is_reported(): void {
+    val said = messages_of("written_argument", "val _p = List.new<Piont>()")
+    assert_eq(said, "unknown type `Piont`\n", "a call's type argument")
+}
+
+@test
+fun an_unknown_cast_target_is_reported(): void {
+    val said = messages_of("written_cast", "val _p = 1 as Piont")
+    assert_eq(said, "unknown type `Piont`\n", "a cast's target")
+}
+
+@test
+fun an_unknown_lambda_parameter_type_is_reported(): void {
+    val said = messages_of("written_lambda", "val _p = |x: Piont| 1")
+    assert_eq(said, "unknown type `Piont`\n", "a lambda's parameter")
+}
+
+@test
+fun a_lambda_parameter_without_a_type_is_no_type_name(): void {
+    val source = """fun main(): int32 {
+    val xs: List<int32> = [1, 2]
+    return if xs.any(|x| *x > 5) { 1 } else { 0 }
+}
+"""
+    assert_eq(check_messages("written_untyped", source), "", "its call gives it one")
+}
+
+@test
+fun an_array_of_open_length_names_only_its_element(): void {
+    val said = messages_of("written_open_length", "val _p: uint8[] = \"PNG\"")
+    assert_eq(said, "", "the initializer gives the length")
+}
+
+@test
+fun an_unknown_type_in_a_nested_block_is_reported(): void {
+    val said = messages_of("written_nested", "while true { if true { val _p: Piont = 1 } }")
+    assert_eq(said, "unknown type `Piont`\n", "however deep the statement is")
+}
+
+@test
+fun a_type_parameter_is_a_known_type(): void {
+    val source = """struct Wrap<T> { val x: T }
+
+impl<T> Wrap<T> {
+    fun twice<U>(other: U): U {
+        val _mine: T? = null
+        val kept: U = other
+        return kept
+    }
+}
+
+fun main(): int32 { return Wrap { x: 1 }.twice(0) }
+"""
+    assert_eq(check_messages("written_generic", source), "", "the impl's and the method's own")
+}

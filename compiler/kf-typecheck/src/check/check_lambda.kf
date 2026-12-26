@@ -184,6 +184,7 @@ fun lambda_body_type(params: &List<Param>, captures: &List<LambdaCapture>, body:
     inner.owner_file = ctx.owner_file
     inner.fn_owner = ctx.fn_owner.clone()
     inner.generics = ctx.generics.clone()
+    inner.unknown_types = ctx.unknown_types.clone()
     while p in &params {
         val tr: TypeRef = unsafe { *p.ty }
         val pty = tr.resolve_type_ref(&var inner)

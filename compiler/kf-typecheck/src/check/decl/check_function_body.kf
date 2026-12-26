@@ -16,6 +16,7 @@ import kf_core.intern.CrateId
 import kf_core.intern.Sym
 import kf_core.intern.intern
 import kf_typecheck.check.check_stmt
+import kf_typecheck.check.check_written_types
 import kf_typecheck.check.control.when_is_exhaustive
 import kf_typecheck.check.value_params_of
 
@@ -99,6 +100,7 @@ fun check_fn_body(metadata_owner: Ptr<TopDecl>, owner: String, site: DeclSite, s
             ctx.declare_val(p.name.as_string(), pty)
             i = i + 1
         }
+        body.check_written_types(&var ctx)
         val decisions = ctx.check_fn_statements(body, ret_tr.span, owner.clone())
         if decisions.size() == 0 || attempt == 3 { return }
         while (*diags).size() > reported { (*diags).pop() }
@@ -107,11 +109,8 @@ fun check_fn_body(metadata_owner: Ptr<TopDecl>, owner: String, site: DeclSite, s
     }
 }
 
-/// The decisions uses made after earlier uses, which need another check.
-mutating fun TypeCtx.check_fn_statements(body: &var List<Stmt>, ret_span: Span, owner: String): List<OpenDecision> {
-    while j in 0..body.size() {
-        (body.at_mut(j)).check_stmt(self)
-    }
+/// What only a slot could have typed, once every slot has been applied.
+mutating fun TypeCtx.report_untyped_leftovers(): void {
     // Every slot has been applied; a `null` still untyped never will be.
     self.report_untyped_nulls()
     // A wide literal no slot sized is left at `int32`, where it does not fit.
@@ -120,6 +119,15 @@ mutating fun TypeCtx.check_fn_statements(body: &var List<Stmt>, ret_span: Span, 
     // and a literal whose elements only a slot could make agree.
     self.report_open_calls()
     self.report_unsettled_literals()
+}
+
+/// The decisions uses made after earlier uses, which need another check.
+mutating fun TypeCtx.check_fn_statements(body: &var List<Stmt>, ret_span: Span, owner: String): List<OpenDecision> {
+    while j in 0..body.size() {
+        (body.at_mut(j)).check_stmt(self)
+    }
+    // An unknown type leaves its slot untyped, and that is already reported.
+    if self.unknown_types.is_empty() { self.report_untyped_leftovers() }
     // Non-void functions must return on every path. `Void`, `Never` and
     // `Poison` are exempt.
     when (self.return_ty.kind) {

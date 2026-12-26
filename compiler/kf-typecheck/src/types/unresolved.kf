@@ -2,6 +2,8 @@
 // a cc error on the mangled name. Poison is still returned, so nothing
 // reports the name twice.
 
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.TypeRefKind
 import kf_core.span.*
 import kf_core.diagnostic.Diagnostic
 import kf_core.diagnostic.with_fix
@@ -102,12 +104,36 @@ pub fun report_undeclared_variable(name: str, span: Span, ctx: &var TypeCtx): vo
 
 /// A literal's name that no struct has: an enum's, or nobody's.
 pub fun report_unknown_struct(name: str, span: Span, ctx: &var TypeCtx): void {
-    if name.reported_internal("type", span, ctx) { return }
     if ctx.sig_table().find_enum(name, ctx.owner_crate).is_some() {
         ctx.emit(Diagnostic.error_at(span, "`${name}` is an enum, not a struct: name one of its variants"))
         return
     }
+    report_unknown_type(name, span, ctx)
+}
+
+pub fun report_unknown_type(name: str, span: Span, ctx: &var TypeCtx): void {
+    if name.reported_internal("type", span, ctx) { return }
     ctx.emit(Diagnostic.error_at(span, "unknown type `${name}`"))
+}
+
+/// Whether any of `names` is written in this type.
+fun TypeRef.names_any(names: &List<Sym>): bool {
+    return when (self.kind) {
+        Named(name, args) => names.any(|n| n.id == name.id) || list_names_any(&args, names)
+        DynTrait(_name, args) => list_names_any(&args, names)
+        Function(params, ret) => list_names_any(&params, names) || ret.names_any(names)
+        Reference(_mutable, inner) => inner.names_any(names)
+        Array(element, _length) => element.names_any(names)
+        Projection(owner, _member) => owner.names_any(names)
+        _ => false
+    }
+}
+
+fun list_names_any(items: &List<TypeRef>, names: &List<Sym>): bool {
+    while item in &items {
+        if item.names_any(names) { return true }
+    }
+    return false
 }
 
 /// Another crate's `internal` declaration, named here: reported as such.

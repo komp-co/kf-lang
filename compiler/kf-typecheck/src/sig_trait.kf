@@ -100,6 +100,11 @@ impl SigTable {
         return TypeIdentity.new_poison()
     }
 
+    /// By any crate: types resolve globally.
+    pub fun declares_a_type(name: str): bool {
+        return self.identity_index.positions(name).size() > 0
+    }
+
     /// Only when exactly one declaration exports the name.
     pub fun lookup_unique_type_identity(name: str): TypeIdentity {
         val positions = self.identity_index.positions(name)
