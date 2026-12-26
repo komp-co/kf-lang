@@ -20,7 +20,7 @@ pub fun Module.unused_import_diags(sp: Ptr<SigTable>): List<Diagnostic> {
     val files = unsafe { sp.caller_files.clone() }
     // Misalignment would delete the wrong line.
     if files.size() < self.imports.size() || targets.size() < self.imports.size() { return out }
-    val own = self.own_files()
+    val own = self.own_files(sp)
     while i in 0..self.imports.size() {
         val target = targets.get(i)
         val file = files.get(i)
@@ -79,13 +79,14 @@ fun sym_in(syms: &List<Sym>, s: Sym): bool {
     return false
 }
 
-/// A file holds one crate's declarations, so any declaration settles it.
-fun Module.own_files(): List<uint32> {
+/// A file holds one crate's declarations, so any declaration settles it. What
+/// a dependency ships as source is expanded here, but written there.
+fun Module.own_files(sp: Ptr<SigTable>): List<uint32> {
     var out = List.new<uint32>()
     while d in &self.decls {
         if d.crate.raw == self.crate.raw {
             val f = d.span.file_id
-            if f != 0 && !contains_file(&out, f) { out.push(f) }
+            if f != 0 && !contains_file(&out, f) && !(*sp).smap.is_shipped(f) { out.push(f) }
         }
     }
     return out

@@ -48,6 +48,10 @@ mutating fun JsonReader.load_generic(crate: CrateId, crate_name: str, path: str,
     imports: &var List<Import>): TopDecl {
     if !self.expect_key("name") { return poison_decl() }
     val name = self.read_string()
+    if !self.expect_key("file") { return poison_decl() }
+    val origin = self.read_string()
+    if !self.expect_key("line") { return poison_decl() }
+    val origin_line = self.read_int64()
     if !self.expect_key("src") { return poison_decl() }
     val src = self.read_string()
     if self.object_has_next() { return poison_decl() }
@@ -55,7 +59,7 @@ mutating fun JsonReader.load_generic(crate: CrateId, crate_name: str, path: str,
     var fragment_path = String.from(crate_name)
     fragment_path.append(".kfi:")
     fragment_path.append(path)
-    val fid = unsafe { smap.add_file(SourceFile.new(fragment_path, src.clone())) }
+    val fid = unsafe { smap.add_file(SourceFile.new_fragment(fragment_path, src.clone(), origin, origin_line)) }
     val tokens = tokenize(src, fid)
     var parser = new_parser(tokens)
     val fragment = parser.parse_module(List.new<String>())

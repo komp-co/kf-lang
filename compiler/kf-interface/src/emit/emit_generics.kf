@@ -1,11 +1,9 @@
 // A generic template crosses the interface as its own source text, sliced from
-// the SourceMap, with its file's imports of other crates and its annotations in
+// the SourceMap, with its file's imports and its annotations in
 // front; the consumer re-parses it.
 
 import kf_core.span.*
-import kf_core.intern.CrateId
 import kf_core.ast.Module
-import kf_core.intern.Sym
 import kf_core.ast.declaration.TopDecl
 import json.writer.*
 
@@ -38,27 +36,34 @@ pub fun TopDecl.template_source_slice(smap: Ptr<SourceMap>): String {
     }
 }
 
-/// `{"kind":"generic","hidden":...,"name":...,"src":...}`
-pub fun TopDecl.emit_template_entry(hidden: bool, m: &Module, crate: CrateId, smap: Ptr<SourceMap>): String {
+/// `{"kind":"generic","hidden":...,"name":...,"file":...,"line":...,"src":...}`,
+/// `file` and `line` saying where the first line of `src` stands.
+pub fun TopDecl.emit_template_entry(hidden: bool, m: &Module, smap: Ptr<SourceMap>): String {
     var o = JsonWriter.object()
     o.field_string("kind", "generic")
     o.field_bool("hidden", hidden)
     o.field_string("name", self.name.as_str())
     val slice = self.template_source_slice(smap)
-    val src = if slice.byte_len() == 0 { slice } else { self.foreign_imports_source(m, crate) + slice }
+    val before = if slice.byte_len() == 0 { "" } else { self.file_imports_source(m) }
+    // The slice opens with its annotations, a line each.
+    val added = before.count_of("\n") + self.annotations.size()
+    val line = if ptr_is_null(smap) { 1 } else { (smap.span_to_location(self.span)?.line ?: 1) as int64 }
+    val stem = if ptr_is_null(smap) { "" } else { smap.file_stem_of(self.span.file_id) }
+    val src = before + slice
+    o.field_string("file", if stem.byte_len() == 0 { "" } else { "${stem}.kf" })
+    o.field_int64("line", line - added as int64)
     o.field_string("src", src)
     return o.finish()
 }
 
-/// The declaring file's imports of other crates, one line each. Every crate
-/// the body can name is loaded wherever the template is used; the crate's own
-/// modules need not cross the interface, so its own imports stay behind.
-fun TopDecl.foreign_imports_source(m: &Module, crate: CrateId): String {
-    val own = Sym { id: crate.raw }.as_str()
+/// The declaring file's imports, one line each. Every crate the body can name
+/// is loaded wherever the template is used, and what it calls in its own
+/// crate's other modules crosses with it.
+fun TopDecl.file_imports_source(m: &Module): String {
     var out = ""
     while imp in &m.imports {
         if imp.is_pub || imp.span.file_id != self.span.file_id { continue }
-        if imp.path.size() == 0 || imp.path.at(0).as_str() == own { continue }
+        if imp.path.size() == 0 { continue }
         out.append("import ")
         while i in 0..imp.path.size() {
             if i > 0 { out.append(".") }

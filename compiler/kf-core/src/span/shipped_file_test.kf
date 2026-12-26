@@ -1,0 +1,25 @@
+import core.assert.assert_eq
+import testing.test
+
+fun shipped_location(): Location? {
+    var smap = SourceMap.new()
+    val id = smap.add_file(SourceFile.new_fragment("lib.kfi:lib", "import a\nfun f(): void { }", "logs.kf", 7))
+    return smap.original_location(Span { file_id: id, start: 9, end: 12 })
+}
+
+@test
+fun a_shipped_declaration_is_placed_in_its_own_file(): void {
+    assert_eq(shipped_location()!!.file_path, "logs.kf", "not in the interface")
+}
+
+@test
+fun a_shipped_declaration_keeps_its_line(): void {
+    assert_eq(shipped_location()!!.line, 8, "counted from where its source stood")
+}
+
+@test
+fun a_file_of_its_own_is_not_shipped(): void {
+    var smap = SourceMap.new()
+    val id = smap.add_file(SourceFile.new("main.kf", "fun f(): void { }"))
+    assert_eq(smap.is_shipped(id), false, "it has no other origin")
+}

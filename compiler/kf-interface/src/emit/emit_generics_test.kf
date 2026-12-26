@@ -63,7 +63,7 @@ fun generics_contains(haystack: str, needle: str): bool {
 @test
 fun template_entry_carries_declaration_source(): void {
     val out = emit_mapped("pub fun id<T>(x: T): T { return x }")
-    assert_eq(generics_contains(out, "\"kind\":\"generic\",\"hidden\":false,\"name\":\"id\",\"src\":\"pub fun id<T>(x: T): T { return x }\""), true, "template crosses as its own source text")
+    assert_eq(generics_contains(out, "\"kind\":\"generic\",\"hidden\":false,\"name\":\"id\",\"file\":\"lib.kf\",\"line\":1,\"src\":\"pub fun id<T>(x: T): T { return x }\""), true, "template crosses as its own source text")
 }
 
 @test
@@ -168,7 +168,7 @@ fun restored_hidden_helper_keeps_link_name(): void {
 
 @test
 fun corrupt_template_source_is_a_normal_load_error(): void {
-    val source = "{\"kfi\":23,\"crate\":\"sample\",\"compiler_abi\":\"komp-1\",\"runtime_abi\":\"kflat-runtime-1\",\"target\":\"x86_64-linux-gnu\",\"deps\":[],\"glue\":[],\"dyn_traits\":[],\"dyn_vtables\":[],\"modules\":[{\"path\":\"sample.api\",\"files\":[],\"decls\":[{\"kind\":\"generic\",\"hidden\":false,\"name\":\"id\",\"src\":\"fun id<T>(\"}],\"reexports\":[]}]}"
+    val source = "{\"kfi\":24,\"crate\":\"sample\",\"compiler_abi\":\"komp-1\",\"runtime_abi\":\"kflat-runtime-1\",\"target\":\"x86_64-linux-gnu\",\"deps\":[],\"glue\":[],\"dyn_traits\":[],\"dyn_vtables\":[],\"modules\":[{\"path\":\"sample.api\",\"files\":[],\"decls\":[{\"kind\":\"generic\",\"hidden\":false,\"name\":\"id\",\"file\":\"\",\"line\":1,\"src\":\"fun id<T>(\"}],\"reexports\":[]}]}"
     val loaded = parse_interface(source)
     assert_eq(loaded.ok, false, "unparseable template text is diagnosed, not crashed on")
 }
@@ -184,4 +184,16 @@ pub fun measure<T>(x: T): uint64 { return unsafe { raw_len("a") } }""")
         _ => {}
     }
     assert_eq(is_extern && td.linkage.is_hidden(), true, "extern signature restores as hidden support")
+}
+
+@test
+fun a_template_entry_says_the_line_it_was_written_on(): void {
+    val out = emit_mapped("fun first(): void { }\n\npub fun id<T>(x: T): T { return x }")
+    assert_eq(out.contains("\"file\":\"lib.kf\",\"line\":3,"), true, "of its own file")
+}
+
+@test
+fun a_template_entrys_line_is_that_of_its_annotations(): void {
+    val out = emit_mapped("\n@inline\npub fun id<T>(x: T): T { return x }")
+    assert_eq(out.contains("\"line\":2,"), true, "`src` opens with them")
 }

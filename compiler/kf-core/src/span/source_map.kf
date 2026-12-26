@@ -149,6 +149,30 @@ impl SourceMap {
         return Location { file_path: f.path.clone(), line: (li + 1) as uint32, col: col }
     }
 
+    /// Where `s` was first written: as `span_to_location`, but in the file a
+    /// shipped declaration comes from.
+    pub fun original_location(s: Span): Location? {
+        val found = self.span_to_location(s)
+        val at = found ?: return null
+        val file = self.files.at(self.slot_for(s.file_id))
+        if file.origin.byte_len() == 0 { return at }
+        val line = (at.line as int64 + file.origin_line - 1) as uint32
+        return Location { file_path: file.origin.clone(), line: line, col: at.col }
+    }
+
+    /// Whether the file is a declaration an interface ships.
+    pub fun is_shipped(file_id: uint32): bool {
+        val slot = self.slot_for(file_id)
+        return slot < self.files.size() && self.files.at(slot).origin.byte_len() > 0
+    }
+
+    /// The source `s` covers; "" if invalid.
+    pub fun source_text(s: Span): String {
+        val slot = self.slot_for(s.file_id)
+        if slot >= self.files.size() { return "" }
+        return self.files.at(slot).content.as_str().substring(s.start as uint64, s.end as uint64)
+    }
+
     /// The line containing `s.start`, without its newline; "" if invalid.
     internal fun span_line(s: Span): String {
         val idx = self.slot_for(s.file_id)

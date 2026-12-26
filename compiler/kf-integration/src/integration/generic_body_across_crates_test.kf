@@ -1,0 +1,63 @@
+// A generic function's body is checked again in each crate that uses it, so
+// what it calls and the lambdas it holds must work there. Needs two crates,
+// so not a tests/cases file.
+
+import core.assert.assert_eq
+import kf_integration.harness.komp_build
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+fun body_dir(name: str): str { return Dir.scratch_path("kf_generic_body_${name}") }
+
+fun write_body_crate(name: str, kind: str, deps: str): void {
+    val _cleared = Dir.remove_all(body_dir(name))
+    Dir.create_all("${body_dir(name)}/src/deep".as_str()).unwrap()
+    val project = "[project]\nname = \"${name}\"\nkind = \"${kind}\"\n${deps}"
+    File.write("${body_dir(name)}/kf.toml".as_str(), project).unwrap()
+}
+
+fun write_body_file(name: str, file: str, source: str): void {
+    File.write("${body_dir(name)}/src/${file}".as_str(), source).unwrap()
+}
+
+/// Builds `app` against `library` and runs it: its exit code, or 100 when it
+/// did not build.
+fun run_against(library: str, app: str, source: str): int32 {
+    write_body_crate(app, "bin", "\n[dependencies]\n${library} = { path = \"../kf_generic_body_${library}\" }\n")
+    write_body_file(app, "main.kf", source)
+    if komp_build(body_dir(app), "") != 0 { return 100 }
+    return unsafe { system("${body_dir(app)}/target/kflat/${app}") } / 256
+}
+
+@test
+fun a_generic_body_calls_another_module_of_its_crate(): void {
+    write_body_crate("gb_modules", "lib", "")
+    write_body_file("gb_modules", "deep/scale.kf", "pub fun scaled(n: int32): int32 { return n * 3 }\n")
+    write_body_file("gb_modules", "lib.kf", """import gb_modules.deep.scaled
+
+pub fun tripled<T>(value: T, n: int32): int32 { return scaled(n) }
+""")
+    val code = run_against("gb_modules", "gb_modules_app", """import gb_modules.tripled
+
+fun main(): int32 { return tripled("a", 4) }
+""")
+    assert_eq(code, 12, "the import its file has comes with it")
+}
+
+@test
+fun a_generic_body_holds_a_lambda(): void {
+    write_body_crate("gb_lambda", "lib", "")
+    write_body_file("gb_lambda", "lib.kf", """fun called<F: Call0>(f: F): F.Out { return f.call() }
+
+pub fun five<T>(value: T): int32 { return called(|| 5) }
+
+pub fun six(): int32 { return five("a") + 1 }
+""")
+    val code = run_against("gb_lambda", "gb_lambda_app", """import gb_lambda.five
+import gb_lambda.six
+
+fun main(): int32 { return five("a") + six() }
+""")
+    assert_eq(code, 11, "each crate makes the lambda it checks, and both link")
+}

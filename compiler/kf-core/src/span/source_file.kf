@@ -5,10 +5,19 @@
 pub struct SourceFile {
     pub val path: String
     pub val content: String
+    /// The file `content` was cut from, `logs.kf`, and the line its first line
+    /// stood on; "" for a file of its own.
+    pub val origin: String
+    pub val origin_line: int64
 }
 
 impl SourceFile {
     pub static fun new(path: String, content: String): SourceFile {
-        return SourceFile { path: path, content: content }
+        return SourceFile { path: path, content: content, origin: "", origin_line: 1 }
+    }
+
+    /// A declaration an interface ships as its source.
+    pub static fun new_fragment(path: String, content: String, origin: String, line: int64): SourceFile {
+        return SourceFile { path: path, content: content, origin: origin, origin_line: line }
     }
 }

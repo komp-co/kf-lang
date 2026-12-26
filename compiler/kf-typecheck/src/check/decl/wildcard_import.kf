@@ -20,7 +20,7 @@ pub fun Module.wildcard_import_diags(sp: Ptr<SigTable>): List<Diagnostic> {
     val targets = unsafe { sp.imported_targets.clone() }
     val files = unsafe { sp.caller_files.clone() }
     if files.size() < self.imports.size() || targets.size() < self.imports.size() { return out }
-    val own = self.own_files()
+    val own = self.own_files(sp)
     while i in 0..self.imports.size() {
         val target = targets.get(i)
         val file = files.get(i)

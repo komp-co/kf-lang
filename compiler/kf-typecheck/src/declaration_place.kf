@@ -18,7 +18,7 @@ pub fun SigTable.place_of(span: Span, module: Sym): Location { return place_in(s
 pub fun place_in(smap: Ptr<SourceMap>, span: Span, module: Sym): Location {
     val unknown = Location { file_path: String.from(""), line: 0, col: 0 }
     if ptr_is_null(smap) { return unknown }
-    val located = unsafe { smap.span_to_location(span) } ?: return unknown
+    val located = unsafe { smap.original_location(span) } ?: return unknown
     var file = String.from("src/")
     val path = module.as_str()
     val dot = path.index_of(".")

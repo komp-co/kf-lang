@@ -28,6 +28,12 @@ pub fun decl_is_exported(td: &TopDecl): bool {
     }
 }
 
+/// A lambda's struct or its `call`. A lambda in a generic body is made again
+/// in each crate that checks the body, and no other body crosses.
+pub fun TopDecl.is_lambda_support(): bool {
+    return self.decl_end == 0 as uint32 && CName.is_lambda(self.name.as_str())
+}
+
 /// A public generic, a trait declaring an associated type, or a public
 /// top-level `val`: sent as source.
 /// Synthesized declarations (derive) are excluded; the consumer re-synthesizes
