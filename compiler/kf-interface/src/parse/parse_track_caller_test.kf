@@ -33,7 +33,7 @@ mutating fun TopDecl.mark_for_test(): void {
 
 fun Module.read_back(): Module {
     val text = self.emit_interface(String.from("sample"), &List.new<String>())
-    return parse_interface(text.as_str()).modules.at(0).clone()
+    return parse_interface(text).modules.at(0).clone()
 }
 
 @test
