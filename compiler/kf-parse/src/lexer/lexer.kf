@@ -316,9 +316,10 @@ impl Lexer {
             toks.push(self.read_string(start))
             return true
         }
-        unsafe { self.advance() }
         val fid: uint32 = self.file_id
+        // At the quote, where the string's source starts.
         self.push_op(toks, Operator.LParen)
+        unsafe { self.advance() }
         var seg_start: uint32 = self.pos as uint32
         var first: bool = true
         while !(self.at_end()) && self.peek() != 34 {

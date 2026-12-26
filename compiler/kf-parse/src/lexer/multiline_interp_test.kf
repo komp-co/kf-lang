@@ -75,3 +75,13 @@ fun ident_trail(toks: &List<Token>): String {
     val toks = tokenize("\"\"\"say \"hi\" to \${w}\"\"\"", 1)
     assert_eq(literal_parts(&toks).as_str(), "say \"hi\" to ", "the bare quotes are content")
 }
+
+@test
+fun an_interpolated_string_starts_at_its_quote(): void {
+    assert_eq(tokenize("  \"a \${x}\"", 1).at(0).span.start, 2, "where its source does")
+}
+
+@test
+fun an_interpolated_multiline_string_starts_at_its_quotes(): void {
+    assert_eq(tokenize("  \"\"\"a \${x}\"\"\"", 1).at(0).span.start, 2, "where its source does")
+}

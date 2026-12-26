@@ -73,8 +73,8 @@ impl Lexer {
     pub mutating fun push_interpolated_multiline(toks: &var List<Token>): bool {
         val start: uint32 = self.pos as uint32
         val fid: uint32 = self.file_id
-        self.advance_n(3)
         self.push_op(toks, Operator.LParen)
+        self.advance_n(3)
         var seg_start: uint32 = self.pos as uint32
         var first: bool = true
         var closed: bool = false
