@@ -86,6 +86,11 @@ pub fun is_numeric_literal(e: &Expr): bool {
     }
 }
 
+/// A bare number beside a float branch: it takes the float's type.
+pub fun Expr.literal_takes_float(other: &Type): bool {
+    return is_float(*other) && (is_numeric_literal(self) || self.yields_only_numeric_literals())
+}
+
 /// `-2.0`, which parses as a negation of the literal.
 fun Expr.is_negative_float_literal(): bool {
     return when (self.kind) {

@@ -19,7 +19,7 @@ fun check_unary(op: UnaryOp, inner: &Expr, span: Span, ctx: &var TypeCtx): Type 
     }
 }
 
-fun is_float(t: Type): bool {
+pub fun is_float(t: Type): bool {
     return when (t.kind) {
         Float32 => true
         Float64 => true

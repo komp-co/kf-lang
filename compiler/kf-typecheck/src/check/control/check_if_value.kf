@@ -39,6 +39,7 @@ fun check_if_expr_value(then_ptr: Ptr<Expr>, else_ptr: Ptr<Expr>, ctx: &var Type
     if else_ty.is_poison() { return else_ty }
     var joined = then_ty.join_arm_types(&else_ty, ctx.string_name())
     if joined.is_poison() { joined = then_ty.join_with_optional(&else_ty, ctx) ?: Type.new_poison() }
+    if joined.is_poison() && then_value.literal_takes_float(&else_ty) { joined = else_ty.clone() }
     // Two bare numbers stay open, so the slot the `if` fills picks their width.
     if is_numeric_literal(then_value) && is_numeric_literal(else_value) && !joined.is_poison() { return joined }
     if joined.is_poison() {

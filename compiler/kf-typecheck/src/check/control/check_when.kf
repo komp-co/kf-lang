@@ -80,6 +80,7 @@ pub fun check_when_expr_value(arms: &List<Arm>, ctx: &var TypeCtx): Type {
     var result = Type.new_poison()
     var started = false
     var saw_null = false
+    var only_literals = true
     while arm in &arms {
         if list_yields_bare_null(&arm.body) {
             saw_null = true
@@ -90,11 +91,15 @@ pub fun check_when_expr_value(arms: &List<Arm>, ctx: &var TypeCtx): Type {
             started = true
             result = arm_ty
             if result.is_poison() { return result }
+            only_literals = list_tail_is_numeric_literal(&arm.body)
             continue
         }
         if arm_ty.is_poison() { continue }
         var joined = result.join_arm_types(&arm_ty, ctx.string_name())
         if joined.is_poison() { joined = result.join_with_optional(&arm_ty, ctx) ?: Type.new_poison() }
+        // Bare numbers so far take a float arm's type.
+        if joined.is_poison() && only_literals && is_float(arm_ty) { joined = arm_ty.clone() }
+        only_literals = only_literals && list_tail_is_numeric_literal(&arm.body)
         if joined.is_poison() {
             // Expected-type application gets a second chance before a
             // mismatch is reported.
