@@ -16,7 +16,7 @@ fun a_map_entry_does_not_fit_another_type(): void {
 }
 """
     val messages = check_messages("map_entry_value", source)
-    assert_eq(messages, "init type doesn't match declared\n", "the value is an `int32`")
+    assert_eq(messages, "expected `bool`, found `int32`\n", "the value is an `int32`")
 }
 
 @test

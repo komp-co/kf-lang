@@ -195,8 +195,12 @@ fun check_let(name: String, ann: Ptr<TypeRef>?, init_ptr: Ptr<Expr>, mutable: bo
             if expect_or_reject(unsafe { &var *init_ptr }, declared.clone(), ctx) {
                 ty = declared
             } else {
-                val lab = Label.new(init.span, String.from("init type doesn't match declared"))
-                ctx.emit(Diagnostic.new(Severity.Error, lab))
+                if !init.ty.is_poison() {
+                    val shown = init.ty.display_type(ctx)
+                    val found = if CName.is_lambda(shown.as_str()) { "a lambda" } else { "`${shown}`" }
+                    val said = "expected `${declared.display_type(ctx)}`, found ${found}"
+                    ctx.emit(Diagnostic.error_at(init.span, said))
+                }
                 ty = Type.new_poison()
             }
         }

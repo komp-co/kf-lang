@@ -21,7 +21,7 @@ $ kflatc serve
 {"id":1,"method":"hello","params":{"protocol":1}}
 {"id":1,"result":{"protocol":1,"compiler":"0.4.0"}}
 {"id":2,"method":"check","params":{"target_dir":"/home/me/app/target/kflat","crate":{"name":"app","root":"/home/me/app","loads":["core","alloc"],"lints":[]}}}
-{"id":2,"result":{"errors":1,"diagnostics":[{"schema_version":3,"severity":"error","code":null,"message":"init type doesn't match declared","byte_start":39,"byte_end":45,"file":"/home/me/app/src/main.kf","line":2,"column":20,"secondary":[],"fix":null}]}}
+{"id":2,"result":{"errors":1,"diagnostics":[{"schema_version":3,"severity":"error","code":null,"message":"expected `int32`, found `str`","byte_start":39,"byte_end":45,"file":"/home/me/app/src/main.kf","line":2,"column":20,"secondary":[],"fix":null}]}}
 {"id":3,"method":"stage","params":{"path":"/home/me/app/src/main.kf","text":"fun main(): int32 {\n    val x: int32 = 4\n    return x\n}\n"}}
 {"id":3,"result":null}
 {"id":4,"method":"check","params":{"target_dir":"/home/me/app/target/kflat","crate":{"name":"app","root":"/home/me/app","loads":["core","alloc"],"lints":[]}}}

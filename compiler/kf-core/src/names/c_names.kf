@@ -43,6 +43,11 @@ impl CName {
         return name.contains("__")
     }
 
+    /// The start of a lambda's struct's name.
+    pub static fun lambda_prefix(): str { return "Lambda_" }
+
+    pub static fun is_lambda(name: str): bool { return name.starts_with("Lambda_") }
+
     /// Locals are emitted as `__<name>`, except where that is a GCC keyword alias
     /// (`__signed`), which takes `__kf__<name>` instead.
     pub static fun local(name: str): String {

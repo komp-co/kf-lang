@@ -59,7 +59,7 @@ fun main(): void {
 }
 EOF
 $ komp check .
-src/main.kf:2:20: error: init type doesn't match declared
+src/main.kf:2:20: error: expected `int32`, found `str`
         val x: int32 = "hello"
                        ^~~~~~~
 check: found errors
