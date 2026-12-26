@@ -33,6 +33,8 @@ fun BinOp.binop_to_c(): String {
 fun emit_cast(ip: Ptr<Expr>, typ: Ptr<TypeRef>): String {
     val inner = unsafe { *ip }
     val tref = unsafe { *typ }
+    // Nothing arrives, but the slot still names a C type.
+    if inner.ty.is_never() { return "(${inner.emit_expr()}, (${tref.c_type()}){0})" }
     var parts = List.new<String>()
     parts.push(String.from("("))
     parts.push(tref.c_type())

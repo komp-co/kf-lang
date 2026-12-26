@@ -1,0 +1,35 @@
+//! run: exit 0
+//! deps: core, alloc
+
+struct Point { val name: String }
+
+fun stop(why: str): Never { panic(why) }
+
+fun first(n: int32, name: String): int32 { return n }
+
+fun length(name: &String): uint64 { return name.byte_len() }
+
+fun returned(go: bool): String {
+    if go { return "a" }
+    return panic("not asked to")
+}
+
+fun generic<T>(go: bool, value: T): T {
+    if go { return value }
+    return stop("not asked to")
+}
+
+fun never_reached(): void {
+    var n: int32 = panic("a binding")
+    n = panic("an assignment")
+    val point = Point { name: stop("a field") }
+    val names: List<String> = [panic("an element")]
+    println(first(1, panic("an argument")) + n)
+    println(length(stop("a borrow")) + names.size())
+    println(point.name)
+}
+
+fun main(): int32 {
+    if returned(true) != "a" { never_reached() }
+    return generic(true, 0)
+}

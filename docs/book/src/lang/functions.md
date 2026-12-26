@@ -144,7 +144,8 @@ fun pick(n: int32): int32 {
 
 A call to such a function, like a call to `panic` or the test helper `fail`,
 ends a path for the return-path check, and its value fits any slot: `stop`
-may be an arm of a [`when` used as a value](when.md#when-as-a-value).
+may be returned, bound, passed as an argument, or an arm of a
+[`when` used as a value](when.md#when-as-a-value).
 
 ## pub
 

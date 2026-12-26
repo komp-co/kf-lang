@@ -117,7 +117,9 @@ fun check_return(maybe_expr: Ptr<Expr>?, span: Span, ctx: &var TypeCtx): void {
             check_expr(unsafe { &var *expr_ptr }, ctx)
             reject_stored_lambda_transfer(unsafe { &*expr_ptr }, "a return value", ctx)
             // Coerced to the declared type.
-            val accepted = apply_expected(unsafe { &var *expr_ptr }, ctx.return_ty, ctx)
+            val returned = unsafe { &var *expr_ptr }
+            val stops = returned.fill_unreached_slot(ctx.return_ty, ctx)
+            val accepted = stops || returned.apply_expected(ctx.return_ty, ctx)
             check_returned_borrow(unsafe { &*expr_ptr }, span, ctx)
             if ty_is_void(ctx.return_ty) {
                 emit_return_err(span, String.from("`return` in a `void` function cannot carry a value"), ctx)

@@ -1,0 +1,23 @@
+//! run: exit 0
+//! deps: core, alloc
+
+fun describe(n: int32?, named: bool): String {
+    val value = when (n) {
+        None => return "none"
+        Some(given) => if given < 0 { return "negative" } else { given }
+    }
+    val name = if !named { return "unnamed" } else { "n" }
+    return "${name}${value}"
+}
+
+fun main(): int32 {
+    var total = 0
+    while i in 0..5 {
+        val odd = if i % 2 == 0 { continue } else { i }
+        total = total + odd
+    }
+    if total != 4 { return 1 }
+    if describe(null, true) != "none" || describe(-1, true) != "negative" { return 2 }
+    if describe(3, false) != "unnamed" || describe(3, true) != "n3" { return 3 }
+    return 0
+}

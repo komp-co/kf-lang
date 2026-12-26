@@ -273,10 +273,22 @@ fun GenericInst.option_accepts_expr(expression: &var Expr, ctx: &var TypeCtx): b
 /// (null to `Option.None`, a payload to `Option.Some`), and testing first would
 /// reject exactly what the rewrite exists to accept.
 pub mutating fun Expr.expect_or_reject(expected: Type, ctx: &var TypeCtx): bool {
+    if self.fill_unreached_slot(expected.clone(), ctx) { return true }
     if self.apply_expected(expected.clone(), ctx) { return true }
     val cur = *self
     if cur.ty.type_eq(expected) { return true }
     return ctx.fits(cur.ty, expected)
+}
+
+/// A value that never arrives, as `panic(...)`, fits any slot: a cast names
+/// the slot's type for C.
+pub mutating fun Expr.fill_unreached_slot(expected: Type, ctx: &var TypeCtx): bool {
+    if !self.ty.type_is_uninhabited(ctx) || expected.type_is_uninhabited(ctx) || ty_is_void(expected) { return false }
+    var stopped = *self
+    stopped.ty = Type.new_never(self.span)
+    *self = Expr.new(self.span, ExprKind.Cast(Box.new(stopped), Box.new(expected.type_to_type_ref(self.span))))
+    self.ty = expected
+    return true
 }
 
 /// The expected type applied to every value a statement list yields at its

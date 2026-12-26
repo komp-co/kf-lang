@@ -223,6 +223,8 @@ fun int_tag_width(t: uint64): uint64 {
 ///
 /// Equal widths keep the first arm's type, leaving signedness permissive.
 pub fun Type.join_arm_types(b: &Type, string_name: Sym): Type {
+    // First, as `Never` equals any type.
+    if self.is_never() { return b.clone() }
     if self.type_eq(b) { return self.clone() }
     val at = self.kind.kind_tag()
     val bt = b.kind.kind_tag()

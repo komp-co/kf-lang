@@ -64,3 +64,14 @@ fun a_type_joins_with_itself(): void {
     assert_eq(j.is_poison(), false, "two String arms reconcile")
     assert_eq(mangle_type(j).as_str(), "String", "to String")
 }
+
+@test fun an_arm_that_leaves_first_takes_the_others_type(): void {
+    val left = Type.new_never(Span.none())
+    val j = left.join_arm_types(&Type.new_int32(Span.none()), intern("String"))
+    assert_eq(j.is_never(), false, "the arm that yields decides")
+}
+
+@test fun an_arm_that_leaves_last_takes_the_others_type(): void {
+    val j = Type.new_int32(Span.none()).join_arm_types(&Type.new_never(Span.none()), intern("String"))
+    assert_eq(j.is_never(), false, "the arm that yields decides")
+}

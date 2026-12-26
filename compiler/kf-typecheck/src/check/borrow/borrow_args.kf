@@ -7,6 +7,7 @@ import kf_typecheck.check.deref_target
 import kf_typecheck.types.type_eq
 import kf_typecheck.traits.expected_is_dyn_ref
 import kf_typecheck.check.expect_or_reject
+import kf_typecheck.check.fill_unreached_slot
 import kf_typecheck.check.is_bare_null
 import kf_typecheck.check.place_is_mutable
 import kf_typecheck.check.immutable_val_field
@@ -109,7 +110,8 @@ pub fun coerce_call_arg(args: &var List<Expr>, idx: uint64, to: Type, ctx: &var 
     }
     // An open binding at its first use takes the parameter's type first.
     val _typed_by_slot = args.at_mut(idx).pin_open_binding(to.clone(), ctx)
-    if args.at_mut(idx).lend_literal(&to, ctx) { return ArgCoerceResult { coerced: true, valid: true } }
+    val adapted = args.at_mut(idx).fill_unreached_slot(to.clone(), ctx) || args.at_mut(idx).lend_literal(&to, ctx)
+    if adapted { return ArgCoerceResult { coerced: true, valid: true } }
     // Read through a borrow; the one mutation goes through `at_mut`.
     val arg = args.at(idx)
     when (to.kind) {
