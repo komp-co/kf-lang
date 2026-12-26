@@ -1,0 +1,18 @@
+//! asan: clean
+// A literal passed for a `&T` is made into the parameter's type, lent, and
+// freed after the call.
+
+fun total(xs: &List<int32>): uint64 { return xs.size() }
+
+fun length(text: &String?): uint64 { return if text == null { 0 } else { 1 } }
+
+fun same<T: Equal>(a: &T, b: &T): bool { return a == b }
+
+fun main(): int32 {
+    val name: String? = String.from("a")
+    println(total([1, 2]))
+    println(length("abc") + length(null))
+    println(same(name, "a"))
+    println(same("b", String.from("b")))
+    return 0
+}

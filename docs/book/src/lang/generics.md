@@ -291,7 +291,10 @@ This has two effects:
 
 Three sources are consulted, all flowing forwards:
 
-- **The argument types.** `identity(42)` gives `T = int32`.
+- **The argument types.** `identity(42)` gives `T = int32`. When several
+  arguments could decide, the first that is not a literal does, and the
+  literals take its type: `same(3, wide)` compares two `uint64`s when `wide` is
+  one, whether the parameters are `T` or `&T`.
 - **The impl a bound names.** A parameter that appears only inside another
   parameter's bound is read off that parameter's impl, once the arguments have
   fixed it.

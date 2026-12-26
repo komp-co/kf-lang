@@ -1,0 +1,18 @@
+//! run: exit 0
+//! deps: core, alloc
+
+fun small(n: &uint64): uint64 { return *n }
+
+fun absent(n: &int32?): bool { return n == null }
+
+fun same<T: Equal>(a: &T, b: &T): bool { return a == b }
+
+fun main(): int32 {
+    val wide: uint64 = 3
+    val some: int32? = 3
+    if small(3) != 3 { return 1 }
+    if !absent(null) || absent(3) { return 2 }
+    if !same(some, 3) || same(some, null) { return 3 }
+    if !same(wide, 3) || !same(1.0, 1) { return 4 }
+    return 0
+}

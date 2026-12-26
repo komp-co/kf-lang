@@ -105,7 +105,7 @@ fun Expr.variable_name(): String {
     }
 }
 
-fun Expr.is_bare_null(): bool {
+pub fun Expr.is_bare_null(): bool {
     return when (self.kind) {
         Variable(name) => name.as_str() == "null"
         _ => false

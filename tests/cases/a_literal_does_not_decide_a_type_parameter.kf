@@ -1,0 +1,14 @@
+//! run: exit 0
+//! deps: core, alloc
+
+fun same<T: Equal>(a: &T, b: &T): bool { return a == b }
+
+fun larger<T: Compare + Copy>(a: T, b: T): T { return if a > b { a } else { b } }
+
+fun main(): int32 {
+    val wide: uint64 = 3
+    val name = String.from("a")
+    if !same(3, wide) || !same("a", name) { return 1 }
+    val most: uint64 = larger(4294967296, wide)
+    return if most == 4294967296 { 0 } else { 2 }
+}

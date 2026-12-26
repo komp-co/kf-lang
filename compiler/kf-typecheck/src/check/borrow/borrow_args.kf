@@ -3,7 +3,11 @@ import kf_core.ast.expression.Expr
 import kf_core.ast.expression.Coercion
 import kf_core.diagnostic.Label
 import kf_core.diagnostic.Diagnostic
+import kf_typecheck.check.deref_target
 import kf_typecheck.types.type_eq
+import kf_typecheck.traits.expected_is_dyn_ref
+import kf_typecheck.check.expect_or_reject
+import kf_typecheck.check.is_bare_null
 import kf_typecheck.check.place_is_mutable
 import kf_typecheck.check.immutable_val_field
 import kf_typecheck.check.expect_arg
@@ -79,12 +83,33 @@ fun Expr.emit_pointer_is_not_a_reference(mutable: bool, ctx: &var TypeCtx): void
     ctx.emit(Diagnostic.new(Severity.Error, Label.new(self.span, message)))
 }
 
+fun Type.is_shared_reference(): bool {
+    return when (self.kind) {
+        RefTo(mutable, _pointee) => !mutable
+        _ => false
+    }
+}
+
+/// A literal or `null` for a `&T` takes the type it would take for a `T`, and
+/// a temporary holding it is lent.
+mutating fun Expr.lend_literal(to: &Type, ctx: &var TypeCtx): bool {
+    if !self.is_constant_literal() && !self.is_bare_null() || to.expected_is_dyn_ref() { return false }
+    if !to.is_shared_reference() { return false }
+    val pointee = deref_target(to.clone())
+    // A `null` has no type yet, which equals any.
+    if !self.is_bare_null() && self.ty.type_eq(pointee) { return false }
+    if !expect_or_reject(self, pointee, ctx) { return false }
+    self.coerce = Coercion.AddrOf
+    return true
+}
+
 pub fun coerce_call_arg(args: &var List<Expr>, idx: uint64, to: Type, ctx: &var TypeCtx): ArgCoerceResult {
     if idx >= args.size() {
         return ArgCoerceResult { coerced: false, valid: false }
     }
     // An open binding at its first use takes the parameter's type first.
     val _typed_by_slot = args.at_mut(idx).pin_open_binding(to.clone(), ctx)
+    if args.at_mut(idx).lend_literal(&to, ctx) { return ArgCoerceResult { coerced: true, valid: true } }
     // Read through a borrow; the one mutation goes through `at_mut`.
     val arg = args.at(idx)
     when (to.kind) {

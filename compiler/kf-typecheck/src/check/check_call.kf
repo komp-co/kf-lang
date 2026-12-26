@@ -160,18 +160,8 @@ fun check_call(name: String, args: &var List<Expr>, type_args: &var List<TypeRef
         }
         var from = arg_tys.size()
         if bound.is_poison() {
-            while k in 0..sig.params.size() {
-                if k >= arg_tys.size() { break }
-                val sp = *sig.params.at(k)
-                val at0 = *arg_tys.at(k)
-                // Through `&`, `Ptr` and `Box`; see bind_generic_from_param.
-                val cand = sp.bind_generic_from_param(&at0, gname, ctx)
-                if !cand.is_poison() {
-                    bound = cand
-                    from = k
-                    break
-                }
-            }
+            from = sig.params.deciding_argument(args, &arg_tys, gname, ctx)
+            if from < arg_tys.size() { bound = sig.params.at(from).bind_generic_from_param(arg_tys.at(from), gname, ctx) }
         }
         inf_tys.push(bound)
         inf_from.push(from)

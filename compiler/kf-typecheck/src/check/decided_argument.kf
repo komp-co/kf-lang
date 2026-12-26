@@ -1,8 +1,10 @@
 // Which argument of a call fixed a type parameter, so a later argument that
 // disagrees can be told what it disagrees with.
 
+import kf_core.ast.expression.Expr
 import kf_core.ast.types.Type
 import kf_core.intern.Sym
+import kf_typecheck.types.bind_generic_from_param
 
 /// The other argument a type-parameter `declared` was inferred from, when
 /// argument `index` must agree with it; `count`, past every argument, marks
@@ -21,4 +23,18 @@ fun decided_by_argument(declared: &Type, gnames: &List<String>, inf_from: &List<
         }
     }
     return null
+}
+
+/// Which argument says what the type parameter `name` is: the first to bind
+/// it, a literal only when no other does, since it takes the type the others
+/// settle. The number of arguments when none does.
+fun List<Type>.deciding_argument(args: &List<Expr>, types: &List<Type>, name: str, ctx: &var TypeCtx): uint64 {
+    var literal = types.size()
+    while i in 0..types.size() {
+        if i >= self.size() { break }
+        if self.at(i).bind_generic_from_param(types.at(i), name, ctx).is_poison() { continue }
+        if !args.at(i).is_constant_literal() { return i }
+        if literal == types.size() { literal = i }
+    }
+    return literal
 }
