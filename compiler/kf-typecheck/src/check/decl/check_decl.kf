@@ -59,8 +59,8 @@ pub fun check_decl_module(m: &var Module,
     m.record_no_mangle_types(sig_ptr)
     unsafe { (*sig_ptr).views = m.view_type_names() }
     // The `?`, `[N]` and `&T[]` placeholders become the library's names.
-    val heads = unsafe { (*sig_ptr).note_lang_types(&m) }
-    m.rewrite_placeholder_module(heads)
+    val names = unsafe { (*sig_ptr).note_lang_types(&m) }
+    m.rename_placeholders(&names)
     m.note_lang_traits(sig_ptr)
 
     // What each trait impl chose for its associated types.

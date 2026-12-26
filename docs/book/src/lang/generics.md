@@ -21,6 +21,11 @@ val a = identity(42)           // T = int32, inferred
 val b = identity<String>(42)   // wrong: int32 literal can't become String
 ```
 
+Inside its declaration a type parameter shadows any type of its name, so a
+`struct T` of yours changes nothing about `identity<T>`, or about a library's
+generic functions. A message about a parameter that shadows a type calls it
+`T0`.
+
 ## Generic structs and enums
 
 ```kflat

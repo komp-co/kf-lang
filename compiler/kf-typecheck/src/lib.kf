@@ -87,6 +87,7 @@ pub fun typecheck_module_expanded(m: &var Module,
     // Before registration, so derived impls go through every later pass.
     m.expand_derives()
     m.inline_constant_defaults()
+    m.rename_shadowing_params()
     val sigs = check_decl_module(m, table, &var diags, caller_files, imported_targets, imported_names, smap)
     // A private type in a `pub` signature would be defined twice under C17.
     val exposed = m.pub_signature_diags()

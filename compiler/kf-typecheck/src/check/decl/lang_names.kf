@@ -1,0 +1,32 @@
+// `T?`, `T[N]` and `&T[]` desugar to placeholders naming the option, array
+// and slice types by their `@lang` keys, which the parser cannot know. This
+// rewrites them to the real names before any other pass reads them.
+
+import kf_core.ast.Module
+import kf_core.lang.*
+
+/// Records the names the library gave its lang types, and returns what each
+/// placeholder becomes.
+mutating fun SigTable.note_lang_types(m: &Module): TypeRenames {
+    self.lang_string = m.lang_type_name(LangItem.String)
+    self.lang_option = m.lang_type_name(LangItem.Option)
+    self.lang_list = m.lang_type_name(LangItem.List)
+    self.lang_array = m.lang_type_name(LangItem.Array)
+    self.lang_slice = m.lang_type_name(LangItem.Slice)
+    self.lang_slice_mut = m.lang_type_name(LangItem.SliceMut)
+    var names = TypeRenames.new()
+    names.add(lang_placeholder(LangItem.Option), self.lang_option)
+    names.add(lang_placeholder(LangItem.Array), self.lang_array)
+    names.add(lang_placeholder(LangItem.Slice), self.lang_slice)
+    names.add(lang_placeholder(LangItem.SliceMut), self.lang_slice_mut)
+    return names
+}
+
+mutating fun Module.rename_placeholders(names: &TypeRenames): void {
+    if self.lang_type_name(LangItem.Option).as_str() == "" && self.lang_type_name(LangItem.Array).as_str() == "" {
+        return
+    }
+    while i in 0..self.decls.size() {
+        self.decls.at_mut(i).rename_types_decl(names)
+    }
+}

@@ -1,0 +1,128 @@
+// A type parameter shadows any type of its name inside its declaration.
+// Later passes find types by name, so a parameter spelled as some type of the
+// module, a dependency's or the program's, takes a name no type has.
+
+import kf_core.ast.Module
+import kf_core.ast.declaration.*
+import kf_core.intern.Sym
+import kf_core.intern.intern
+
+/// The names in the way of a module's type parameters.
+struct TypeShadows {
+    /// Every struct's, enum's and trait's name, by symbol.
+    var types: HashMap<uint32, bool>
+    /// Those and every parameter's.
+    var taken: HashMap<uint32, bool>
+    /// What each colliding name becomes, the same wherever it is a parameter.
+    var renames: TypeRenames
+}
+
+pub mutating fun Module.rename_shadowing_params(): void {
+    var types = HashMap.new<uint32, bool>()
+    while decl in &self.decls {
+        if decl.declares_type() { types.insert(decl.name.id, true) }
+    }
+    var taken = types.clone()
+    while decl in &self.decls {
+        decl.note_param_names(&var taken)
+    }
+    val owned = self.own_type_names()
+    var shadows = TypeShadows { types: types, taken: taken, renames: TypeRenames.new() }
+    while i in 0..self.decls.size() {
+        val decl = self.decls.at_mut(i)
+        if decl.crate.raw != self.crate.raw || !decl.header_names_one_of(&owned) {
+            decl.rename_shadowing_in(&var shadows)
+        }
+    }
+}
+
+/// The names of the types this crate declares.
+fun Module.own_type_names(): HashMap<uint32, bool> {
+    var names = HashMap.new<uint32, bool>()
+    while decl in &self.decls {
+        if decl.crate.raw == self.crate.raw && decl.declares_type() { names.insert(decl.name.id, true) }
+    }
+    return names
+}
+
+fun TopDecl.declares_type(): bool {
+    return when (self.kind) {
+        Struct(_fields, _pub) => true
+        EnumDecl(_variants, _pub) => true
+        TraitDecl(_methods, _pub, _supers) => true
+        _ => false
+    }
+}
+
+/// `T` in `impl Show for Pair<T>`, which the header check reports when the
+/// crate has a type `T`.
+fun TopDecl.header_names_one_of(types: &HashMap<uint32, bool>): bool {
+    val is_impl = when (self.kind) {
+        ImplBlock(_methods) => true
+        TraitImpl(_trait_ref, _methods) => true
+        _ => false
+    }
+    return is_impl && self.generics.any(|param| types.contains(&param.name.id) && self.writes_on_target(param))
+}
+
+fun TopDecl.note_param_names(taken: &var HashMap<uint32, bool>): void {
+    while param in &self.generics { taken.insert(param.name.id, true) }
+    when (self.kind) {
+        ImplBlock(methods) => note_method_params(&methods, taken)
+        TraitImpl(_trait_ref, methods) => note_method_params(&methods, taken)
+        TraitDecl(methods, _pub, _supers) => note_method_params(&methods, taken)
+        _ => {}
+    }
+}
+
+fun note_method_params(methods: &List<TopDecl>, taken: &var HashMap<uint32, bool>): void {
+    while method in &methods { method.note_param_names(taken) }
+}
+
+/// Renames the declaration's own colliding parameters, then each method's.
+mutating fun TopDecl.rename_shadowing_in(shadows: &var TypeShadows): void {
+    var own = TypeRenames.new()
+    own.add_colliding(&self.generics, shadows)
+    when (self.kind) {
+        // A parameter only the trait's arguments name is written in
+        // `impl<...>` and kept on each method.
+        TraitImpl(_trait_ref, methods) => {
+            if methods.size() > 0 {
+                val header = self.decl_name_span()
+                val lifted = methods.at(0).generics.filter(|param| param.span.start < header.start)
+                own.add_colliding(&lifted, shadows)
+            }
+        }
+        _ => {}
+    }
+    if own.from.size() > 0 { self.rename_types_decl(&own) }
+    when (self.kind) {
+        ImplBlock(methods) => rename_shadowing_methods(&var methods, shadows)
+        TraitImpl(_trait_ref, methods) => rename_shadowing_methods(&var methods, shadows)
+        TraitDecl(methods, _pub, _supers) => rename_shadowing_methods(&var methods, shadows)
+        _ => {}
+    }
+}
+
+mutating fun TypeRenames.add_colliding(params: &List<TypeParam>, shadows: &var TypeShadows): void {
+    while param in &params {
+        if shadows.types.contains(&param.name.id) { self.add(param.name, shadows.free_name(param.name)) }
+    }
+}
+
+fun rename_shadowing_methods(methods: &var List<TopDecl>, shadows: &var TypeShadows): void {
+    while i in 0..methods.size() {
+        methods.at_mut(i).rename_shadowing_in(shadows)
+    }
+}
+
+/// `T0`, or the first of `T1`, `T2` nothing is named.
+mutating fun TypeShadows.free_name(name: Sym): Sym {
+    val known = self.renames.renamed(name)
+    if known.id != name.id { return known }
+    var number = 0
+    while self.taken.contains(&intern("${name.as_str()}${number}").id) { number = number + 1 }
+    val free = intern("${name.as_str()}${number}")
+    self.renames.add(name, free)
+    return free
+}

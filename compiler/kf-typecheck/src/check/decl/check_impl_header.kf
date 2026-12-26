@@ -157,12 +157,22 @@ fun target_owner(name: str, td: &TopDecl, sig_ptr: Ptr<SigTable>): TargetOwner {
 fun TopDecl.reject_arguments_as_parameters(sig_ptr: Ptr<SigTable>, diags: &var Diagnostics): void {
     while tp in &self.generics {
         val pname = tp.name.as_str()
-        if name_is_a_declared_type(pname, self, sig_ptr) {
+        val fresh = !is_builtin_type_name(pname) && !self.writes_on_target(&tp)
+        if !fresh && name_is_a_declared_type(pname, self, sig_ptr) {
             var at = tp.span
             if at.is_none() { at = self.decl_name_span() }
             report_at(at, diags, "`${pname}` names a type, but an impl target declares type PARAMETERS, not arguments — written here it is a fresh parameter that shadows the type it spells (write the impl for the template, as `impl ... <T>`)")
         }
     }
+}
+
+/// Whether an impl's header writes `param` on its target, `impl Pair<T>`,
+/// where it may be meant as an argument, rather than in `impl<T>`.
+fun TopDecl.writes_on_target(param: &TypeParam): bool {
+    val header = self.decl_name_span()
+    if param.span.is_none() { return true }
+    if param.span.file_id != header.file_id { return false }
+    return param.span.start >= header.end && param.span.start < self.decl_end
 }
 
 /// Scoped to this impl's crate, since every crate shares one identity table.

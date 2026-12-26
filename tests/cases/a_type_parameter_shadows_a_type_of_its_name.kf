@@ -1,0 +1,46 @@
+//! run: exit 0
+//! deps: core, alloc
+// A type parameter shadows any type of its name, in the program's own
+// declarations and in the libraries it uses.
+
+@derive(Equal, Debug, Hash)
+struct T { val x: int32 }
+struct N { val y: int32 }
+trait K { fun rank(): int32 }
+impl K for T { fun rank(): int32 { return self.x } }
+
+@derive(Debug, Compare, Equal)
+struct Pair<T, N> { val left: T, val right: N }
+
+impl<T, N> Pair<T, N> {
+    static fun of(left: T, right: N): Pair<T, N> { return Pair<T, N> { left: left, right: right } }
+    fun leading(): &T { return &self.left }
+}
+
+trait Put<A> { fun put(value: A): int32 }
+struct Sink { }
+impl Put<T> for Sink { fun put(value: T): int32 { return value.x } }
+
+fun total<N: uint64>(xs: &Array<int32, N>): int32 {
+    var sum = 0
+    while i in 0..N { sum = sum + xs[i] }
+    return sum
+}
+
+fun made<T: Default>(): T { return T.default() }
+fun rank_of<T: K>(value: &T): int32 { return value.rank() }
+
+fun main(): int32 {
+    val numbers: List<int32> = [1, 2, 3]
+    if numbers.sum() != 6 { return 1 }
+    if Pair.of<int32, String>(1, "a").debug() != "Pair { left: 1, right: \"a\" }" { return 2 }
+    if Pair.of<T, N>(T { x: 7 }, N { y: 1 }).leading().x != 7 { return 3 }
+    val three: int32[3] = [1, 2, 3]
+    if total(&three) != 6 || made<int32>() != 0 { return 4 }
+    val values: List<T> = [T { x: 2 }, T { x: 1 }]
+    if values.map(|value| value.x).sum() != 3 || rank_of(&T { x: 5 }) != 5 { return 5 }
+    var named = HashMap.new<T, N>()
+    named.insert(T { x: 1 }, N { y: 4 })
+    if !named.contains(&T { x: 1 }) { return 6 }
+    return Sink { }.put(T { x: 0 })
+}

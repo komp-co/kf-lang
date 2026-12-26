@@ -1,0 +1,289 @@
+// Renames types in every position a declaration writes one, in place.
+
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.TypeRefKind
+import kf_core.ast.expression.Expr
+import kf_core.ast.declaration.*
+import kf_core.ast.statement.Stmt
+import kf_core.ast.statement.SwitchArm
+import kf_core.intern.*
+import kf_core.ast.pattern.*
+import kf_core.ast.expression.*
+import kf_core.ast.types.*
+
+/// The names to rewrite, and what each becomes.
+struct TypeRenames {
+    var from: List<Sym>
+    var to: List<Sym>
+}
+
+impl TypeRenames {
+    static fun new(): TypeRenames { return TypeRenames { from: [], to: [] } }
+
+    mutating fun add(from: Sym, to: Sym): void {
+        self.from.push(from)
+        self.to.push(to)
+    }
+
+    fun renamed(name: Sym): Sym {
+        while i in 0..self.from.size() {
+            if self.from.at(i).id == name.id { return *self.to.at(i) }
+        }
+        return name
+    }
+}
+
+/// An independent copy with every name, nested ones included, rewritten.
+fun TypeRef.renamed_type(names: &TypeRenames): TypeRef {
+    when (self.kind) {
+        Named(n, args) => {
+            val rewritten = rename_type_list(&args, names)
+            return TypeRef.new(self.span, TypeRefKind.Named(names.renamed(n), rewritten))
+        }
+        DynTrait(n, args) => {
+            return TypeRef.new(self.span, TypeRefKind.DynTrait(n, rename_type_list(&args, names)))
+        }
+        Reference(is_mut, inner) => {
+            return TypeRef.new(self.span, TypeRefKind.Reference(is_mut, Box.new(inner.renamed_type(names))))
+        }
+        Function(ps, ret) => {
+            val new_ps = rename_type_list(&ps, names)
+            return TypeRef.new(self.span, TypeRefKind.Function(new_ps, Box.new(ret.renamed_type(names))))
+        }
+        Array(elem, n) => {
+            return TypeRef.new(self.span, TypeRefKind.Array(Box.new(elem.renamed_type(names)), n))
+        }
+        Projection(owner, member) => {
+            val renamed = owner.renamed_type(names)
+            return TypeRef.new(self.span, TypeRefKind.Projection(Box.new(renamed), member))
+        }
+        Value(v) => return TypeRef.new(self.span, TypeRefKind.Value(v))
+        Poison => return TypeRef.new_poison(self.span)
+    }
+}
+
+fun rename_type_list(items: &List<TypeRef>, names: &TypeRenames): List<TypeRef> {
+    var out = List.new<TypeRef>()
+    while item in &items {
+        out.push((item).renamed_type(names))
+    }
+    return out
+}
+
+/// Renames `t` where it stands; the old node is dropped.
+fun rename_types_in(t: &var TypeRef, names: &TypeRenames): void {
+    val renamed = t.renamed_type(names)
+    *t = renamed
+}
+
+/// A `let`/`var` annotation, in place.
+fun rename_types_ann(ty: Ptr<TypeRef>?, names: &TypeRenames): void {
+    val tp = ty ?: return
+    rename_types_box(tp, names)
+}
+
+/// Rewrites the node in place, through a view of the Box that owns it.
+fun rename_types_box(b: Ptr<TypeRef>, names: &TypeRenames): void {
+    if (b as uint64) == 0 { return }
+    rename_types_in(unsafe { &var *b }, names)
+}
+
+/// Each of `items`, in place.
+fun rename_types_items(items: &var List<TypeRef>, names: &TypeRenames): void {
+    while i in 0..items.size() {
+        rename_types_in(items.at_mut(i), names)
+    }
+}
+
+fun rename_types_params(params: &List<Param>, names: &TypeRenames): void {
+    while p in &params {
+        rename_types_box(p.ty, names)
+    }
+}
+
+fun rename_types_fields(fields: &List<Field>, names: &TypeRenames): void {
+    while f in &fields {
+        rename_types_box(f.ty, names)
+    }
+}
+
+fun rename_types_stmt_list(stmts: &List<Stmt>, names: &TypeRenames): void {
+    while i in 0..stmts.size() {
+        val sp: Ptr<Stmt> = unsafe { stmts.at(i) as Ptr<Stmt> }
+        rename_types_stmt(sp, names)
+    }
+}
+
+fun rename_types_stmt(sp: Ptr<Stmt>, names: &TypeRenames): void {
+    when (unsafe { sp.kind }) {
+        LetVal(_n, ty, init) => {
+            rename_types_ann(ty.view(), names)
+            rename_types_expr(init.view(), names)
+        }
+        LetVar(_n, ty, init) => {
+            rename_types_ann(ty.view(), names)
+            rename_types_expr(init.view(), names)
+        }
+        Assign(_n, expr_box) => rename_types_expr(expr_box, names)
+        AssignTo(place_box, expr_box) => {
+            rename_types_expr(place_box, names)
+            rename_types_expr(expr_box, names)
+        }
+        Return(expr_ptr) => rename_types_expr(expr_ptr.view(), names)
+        If(cond_box, then_body, else_body) => {
+            rename_types_expr(cond_box, names)
+            rename_types_stmt_list(&then_body, names)
+            rename_types_stmt_list(&else_body, names)
+        }
+        While(cond_box, body) => {
+            rename_types_expr(cond_box, names)
+            rename_types_stmt_list(&body, names)
+        }
+        ForEach(_binder, subj_box, body) => {
+            rename_types_expr(subj_box, names)
+            rename_types_stmt_list(&body, names)
+        }
+        When(subj_box, arms) => {
+            rename_types_expr(subj_box, names)
+            rename_types_arms(&arms, names)
+        }
+        Expression(expr_box) => rename_types_expr(expr_box, names)
+        Switch(subj_box, arms) => {
+            rename_types_expr(subj_box, names)
+            rename_types_switch_arms(&arms, names)
+        }
+        Break => {}
+        Continue => {}
+        Drop(_) => {}
+        Release(_) => {}
+        Poison => {}
+    }
+}
+
+fun rename_types_arms(arms: &List<Arm>, names: &TypeRenames): void {
+    while a in &arms {
+        rename_types_expr(a.guard.view(), names)
+        rename_types_stmt_list(&a.body, names)
+    }
+}
+
+fun rename_types_switch_arms(arms: &List<SwitchArm>, names: &TypeRenames): void {
+    while a in &arms {
+        rename_types_expr(a.guard.view(), names)
+        rename_types_stmt_list(&a.body, names)
+    }
+}
+
+fun rename_types_expr(p_opt: Ptr<Expr>?, names: &TypeRenames): void {
+    val p = p_opt ?: return
+    val written: &var Expr = unsafe { &var *p }
+    rename_types_items(&var written.type_args, names)
+    when (written.kind) {
+        LitInt(_) => {}
+        LitFloat(_) => {}
+        LitChar(_) => {}
+        LitStr(_) => {}
+        LitBool(_) => {}
+        Variable(name) => written.kind = ExprKind.Variable(names.renamed(name))
+        Binary(lp, _op, rp) => {
+            rename_types_expr(lp, names)
+            rename_types_expr(rp, names)
+        }
+        Unary(_op, ip) => rename_types_expr(ip, names)
+        Deref(ip) => rename_types_expr(ip, names)
+        Call(_nm, args) => rename_types_expr_list(&args, names)
+        Intrinsic(_i, args) => rename_types_expr_list(&args, names)
+        FnRef(_) => {}
+        CallValue(callee_ptr, args) => {
+            rename_types_expr(callee_ptr, names)
+            rename_types_expr_list(&args, names)
+        }
+        MethodCall(recv_ptr, _m, args) => {
+            rename_types_expr(recv_ptr, names)
+            rename_types_expr_list(&args, names)
+        }
+        FieldAccess(obj_ptr, _f) => rename_types_expr(obj_ptr, names)
+        IfExpr(c_ptr, t_ptr, e_ptr) => {
+            rename_types_expr(c_ptr, names)
+            rename_types_expr(t_ptr, names)
+            rename_types_expr(e_ptr, names)
+        }
+        WhenExpr(subj_box, arms) => {
+            rename_types_expr(subj_box, names)
+            rename_types_arms(&arms, names)
+        }
+        StructLit(_nm, finits) => {
+            while finit in &finits {
+                rename_types_expr(finit.value, names)
+            }
+        }
+        Cast(ip, tref) => {
+            rename_types_expr(ip, names)
+            rename_types_box(tref, names)
+        }
+        DynCoerce(ip, _vtable) => rename_types_expr(ip, names)
+        Lambda(params, body) => {
+            rename_types_params(&params, names)
+            rename_types_stmt_list(&body, names)
+        }
+        Retain(ip) => rename_types_expr(ip, names)
+        Release(_) => {}
+        Block(stmts) => rename_types_stmt_list(&stmts, names)
+        Poison => {}
+    }
+}
+
+fun rename_types_expr_list(args: &List<Expr>, names: &TypeRenames): void {
+    while i in 0..args.size() {
+        val ep: Ptr<Expr> = unsafe { args.at(i) as Ptr<Expr> }
+        rename_types_expr(ep, names)
+    }
+}
+
+/// In place: a binder over `self.kind` views its payload, so writing
+/// through it renames the declaration's own nodes.
+mutating fun TopDecl.rename_types_decl(names: &TypeRenames): void {
+    while i in 0..self.generics.size() {
+        val param = self.generics.at_mut(i)
+        param.name = names.renamed(param.name)
+        rename_types_items(&var param.bounds, names)
+    }
+    when (self.kind) {
+        Function(params, ret, body, _pub, _unsafe, _mutating, _static) => {
+            rename_types_params(&params, names)
+            rename_types_box(ret, names)
+            rename_types_stmt_list(&body, names)
+        }
+        Struct(fields, _pub) => rename_types_fields(&fields, names)
+        EnumDecl(variants, _pub) => {
+            while i in 0..variants.size() {
+                rename_types_items(&var variants.at_mut(i).payloads, names)
+            }
+        }
+        Extern(params, ret, _pub, _unsafe) => {
+            rename_types_params(&params, names)
+            rename_types_box(ret, names)
+        }
+        ImplBlock(methods) => rename_types_methods(&var methods, names)
+        TraitDecl(methods, _pub, supers) => {
+            rename_types_methods(&var methods, names)
+            rename_types_items(&var supers, names)
+        }
+        TraitImpl(trait_ref, methods) => {
+            rename_types_box(trait_ref, names)
+            rename_types_methods(&var methods, names)
+        }
+        AssocType(bounds) => rename_types_items(&var bounds, names)
+        AssocTypeBinding(boxed) => rename_types_box(boxed, names)
+        AnnotationDecl(_params, _target, _pub) => {}
+        Template(_kind, _marked, _body) => {}
+        Constant(ty, _value, _pub) => rename_types_box(ty, names)
+        Poison => {}
+    }
+}
+
+fun rename_types_methods(methods: &var List<TopDecl>, names: &TypeRenames): void {
+    while i in 0..methods.size() {
+        rename_types_decl(methods.at_mut(i), names)
+    }
+}

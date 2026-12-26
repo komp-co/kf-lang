@@ -1,0 +1,70 @@
+import core.assert.assert_eq
+
+import kf_core.span.Span
+import kf_core.ast.*
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.TypeRefKind
+import kf_core.ast.subst.mangle_tyref
+import kf_core.ast.declaration.*
+import kf_core.intern.intern
+import kf_core.intern.CrateId
+import testing.test
+
+/// `struct NAME<T> { val value: T }`.
+fun holder(name: str, param: str): TopDecl {
+    val field = Field {
+        span: Span.none(), name: intern("value"),
+        ty: Box.new(TypeRef.new(Span.none(), TypeRefKind.Named(intern("T"), []))),
+        is_var: false, is_pub: true, is_internal: false, annotations: [], member_loop: null
+    }
+    var td = TopDecl.new(Span.none(), String.from(name), TopDeclKind.Struct([field], true))
+    td.generics = [TypeParam.new(Span.none(), String.from(param))]
+    return td
+}
+
+fun plain(name: str): TopDecl {
+    return TopDecl.new(Span.none(), String.from(name), TopDeclKind.Struct([], true))
+}
+
+fun renamed(decls: List<TopDecl>): Module {
+    var m = Module { crate: CrateId.new("sample"), path: [], decls: decls, imports: [] }
+    m.rename_shadowing_params()
+    return m
+}
+
+fun TopDecl.value_type(): String {
+    return when (self.kind) {
+        Struct(fields, _pub) => fields.at(0).ty.mangle_tyref().display()
+        _ => ""
+    }
+}
+
+@test
+fun a_parameter_named_as_a_type_takes_a_free_name(): void {
+    val m = renamed([holder("Holder", "T"), plain("T")])
+    assert_eq(m.decls.at(0).generics.at(0).name.as_str(), "T0", "`T` is a type")
+}
+
+@test
+fun its_uses_follow_the_parameter(): void {
+    val m = renamed([holder("Holder", "T"), plain("T")])
+    assert_eq(m.decls.at(0).value_type().as_str(), "T0", "the field is of the parameter's type")
+}
+
+@test
+fun a_name_already_taken_is_passed_over(): void {
+    val m = renamed([holder("Holder", "T"), plain("T"), plain("T0")])
+    assert_eq(m.decls.at(0).generics.at(0).name.as_str(), "T1", "`T0` is a type too")
+}
+
+@test
+fun a_parameter_no_type_is_named_after_stays(): void {
+    val m = renamed([holder("Holder", "T"), plain("U")])
+    assert_eq(m.decls.at(0).generics.at(0).name.as_str(), "T", "nothing is called `T`")
+}
+
+@test
+fun the_type_itself_keeps_its_name(): void {
+    val m = renamed([holder("Holder", "U"), plain("T")])
+    assert_eq(m.decls.at(0).value_type().as_str(), "T", "the field names the struct")
+}

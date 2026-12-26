@@ -24,7 +24,7 @@ impl Parser {
                         self.parse_err(used.span, message)
                     }
                     val bounds = if param.bounds.size() > 0 { param.bounds.clone() } else { used.bounds.clone() }
-                    merged.push(TypeParam { span: used.span, name: used.name, bounds: bounds })
+                    merged.push(TypeParam { span: param.span, name: used.name, bounds: bounds })
                 }
                 None => {
                     val message = "`${used.name.as_str()}` is not declared in `impl<...>`; add it to the list"
