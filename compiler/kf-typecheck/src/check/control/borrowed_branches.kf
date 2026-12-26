@@ -1,0 +1,61 @@
+// Whether every value an `if` or `when` yields is a borrow the source wrote.
+
+import kf_core.ast.expression.Coercion
+import kf_core.ast.expression.Expr
+import kf_core.ast.pattern.Arm
+import kf_core.ast.statement.Stmt
+
+/// Whether the borrow `val b = if c { &x } else { &y }` binds is mutable,
+/// which takes `&var` in every branch; null when a branch yields anything but
+/// a written borrow, or when `self` does not branch.
+///
+/// CONSTRAINT: before check_expr, which clears the parser's `&` tags.
+pub fun Expr.branches_borrow_mutably(): bool? {
+    val branches = when (self.kind) {
+        IfExpr(_c, _t, _e) => true
+        WhenExpr(_s, _arms) => true
+        _ => false
+    }
+    if !branches { return null }
+    var written = List.new<Coercion>()
+    if !self.collect_written_borrows(&var written) || written.size() == 0 { return null }
+    return !written.contains(&Coercion.WrittenAmp)
+}
+
+/// False at a path that yields something other than a written borrow.
+fun Expr.collect_written_borrows(written: &var List<Coercion>): bool {
+    if self.coerce == Coercion.WrittenAmp || self.coerce == Coercion.WrittenAmpVar {
+        written.push(self.coerce)
+        return true
+    }
+    return when (self.kind) {
+        IfExpr(_c, then_value, else_value) => {
+            (*then_value).collect_written_borrows(written) && (*else_value).collect_written_borrows(written)
+        }
+        WhenExpr(_s, arms) => arms_collect_borrows(&arms, written)
+        Block(stmts) => tail_collects_borrows(&stmts, written)
+        _ => false
+    }
+}
+
+fun arms_collect_borrows(arms: &List<Arm>, written: &var List<Coercion>): bool {
+    while arm in &arms {
+        if !tail_collects_borrows(&arm.body, written) { return false }
+    }
+    return true
+}
+
+fun tail_collects_borrows(stmts: &List<Stmt>, written: &var List<Coercion>): bool {
+    if stmts.size() == 0 { return false }
+    return when (stmts.at(stmts.size() - 1).kind) {
+        Expression(value) => (*value).collect_written_borrows(written)
+        If(_c, then_body, else_body) => {
+            tail_collects_borrows(&then_body, written) && tail_collects_borrows(&else_body, written)
+        }
+        When(_s, arms) => arms_collect_borrows(&arms, written)
+        Return(_) => true
+        Break => true
+        Continue => true
+        _ => false
+    }
+}

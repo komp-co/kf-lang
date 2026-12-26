@@ -92,6 +92,13 @@ or in a call to `panic` — takes the other branch's type:
 val v = if x >= 0 { x } else { break }
 ```
 
+Branches that each borrow give a borrow, a `&var` one when every branch is:
+
+```kflat
+val side = if to_left { &var left } else { &var right }
+side.score()                                 // left or right itself
+```
+
 A branch that is `null` makes the result optional: the other branch's type
 with a `?`, in either order. A branch already optional beside a plain one of
 its payload type joins the same way:

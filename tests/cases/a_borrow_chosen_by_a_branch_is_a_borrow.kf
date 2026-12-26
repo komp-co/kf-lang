@@ -1,0 +1,48 @@
+//! run: exit 0
+//! deps: core, alloc
+// An unannotated binding of `if c { &var a } else { &var b }`, or of a `when`,
+// borrows the one chosen: a write through it reaches that value.
+
+struct Counter { var n: int32 }
+
+impl Counter {
+    mutating fun bump() { self.n = self.n + 1 }
+}
+
+struct Game { var left: Counter, var right: Counter }
+
+impl Game {
+    mutating fun score(to_left: bool) {
+        val side = if to_left { &var self.left } else { &var self.right }
+        side.bump()
+    }
+}
+
+fun main(): int32 {
+    var a = Counter { n: 0 }
+    var b = Counter { n: 10 }
+    var c = Counter { n: 20 }
+
+    val first = if a.n == 0 { &var a } else { &var b }
+    first.bump()
+    if a.n != 1 { return 1 }
+
+    val second = when b.n {
+        0 => &var a
+        10 => &var b
+        _ => &var c
+    }
+    second.n = 15
+    if b.n != 15 { return 2 }
+
+    val third = if a.n == 0 { &var a } else if b.n == 0 { &var b } else { &var c }
+    third.bump()
+    if c.n != 21 { return 3 }
+
+    val shared = if a.n == 1 { &a } else { &var b }
+    if shared.n != 1 { return 4 }
+
+    var game = Game { left: Counter { n: 0 }, right: Counter { n: 0 } }
+    game.score(false)
+    return game.left.n + game.right.n - 1
+}

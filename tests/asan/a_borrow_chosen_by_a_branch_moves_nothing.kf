@@ -1,0 +1,30 @@
+//! asan: clean
+// `if c { &a } else { &b }` and its `when` form lend both values: neither is
+// copied, and each is dropped once, by its owner.
+
+struct Text { var s: String }
+
+fun main(): int32 {
+    var a = Text { s: String.from("the first text, on the heap") }
+    var b = Text { s: String.from("the second text, on the heap") }
+    val n = a.s.byte_len()
+
+    val by_if = if n == 3 { &a } else { &b }
+    println(by_if.s)
+
+    val by_when = when n {
+        3 => &var a
+        _ => &var b
+    }
+    by_when.s = String.from("written through the borrow")
+
+    val annotated: &Text = when n {
+        3 => &a
+        _ => &b
+    }
+    println(annotated.s)
+
+    println(a.s)
+    println(b.s)
+    return 0
+}
