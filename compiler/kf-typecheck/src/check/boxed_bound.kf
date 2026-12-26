@@ -1,0 +1,30 @@
+// A method call reaches through a `Box`, so `Box<Node>` meets a bound whose
+// methods `Node` answers.
+
+import kf_core.ast.types.Type
+import kf_core.span.Span
+
+impl TraitInfo {
+    /// Every method is called on a value and none gives a `Self` back, which
+    /// would be the pointee where the box is expected.
+    fun is_reached_through_box(): bool {
+        return self.methods.size() > 0 && self.methods.all(|method| !method.is_static && !method.returns_self())
+    }
+}
+
+fun TraitMethodReq.returns_self(): bool {
+    return when (self.ret.kind) {
+        Generic(name) => name.as_str() == "Self"
+        _ => false
+    }
+}
+
+/// False only for a box whose pointee is known not to have the trait.
+fun Type.boxed_meets_bound(trait_name: str, span: Span, ctx: &var TypeCtx): bool {
+    val pointee = when (self.kind) {
+        BoxOf(_inner) => autoderef_ty(self.clone())
+        _ => return true
+    }
+    val declared = ctx.sig_table().find_trait(trait_name) ?: return true
+    return !declared.is_reached_through_box() || pointee.meets_bound(trait_name, span, ctx)
+}

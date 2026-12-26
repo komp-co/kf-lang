@@ -80,8 +80,8 @@ pub fun Expr.subst_expr(subst: &Substitution): Expr {
             return self.rebuild_expr(ExprKind.Variable(nm), subst)
         }
         Binary(lp, op, rp) => {
-            val nl = clone_expr_ptr(lp, subst)
-            val nr = clone_expr_ptr(rp, subst)
+            val nl = (*lp).subst_operand(subst)
+            val nr = (*rp).subst_operand(subst)
             return self.rebuild_expr(ExprKind.Binary(nl, op, nr), subst)
         }
         Unary(op, ip) => return self.rebuild_expr(ExprKind.Unary(op, clone_expr_ptr(ip, subst)), subst)
@@ -97,7 +97,11 @@ pub fun Expr.subst_expr(subst: &Substitution): Expr {
             return self.rebuild_expr(ExprKind.Intrinsic(intrinsic, subst_expr_list(args, subst)), subst)
         }
         MethodCall(recv_ptr, m, args) => {
-            val nr = clone_expr_ptr(recv_ptr, subst)
+            val nr = if self.is_static_call {
+                clone_expr_ptr(recv_ptr, subst)
+            } else {
+                (*recv_ptr).subst_receiver(subst)
+            }
             var nargs = subst_expr_list(args, subst)
             // CONSTRAINT: only here are receiver and argument still both
             // spelled with the same type parameter. When it stands for a
@@ -108,7 +112,13 @@ pub fun Expr.subst_expr(subst: &Substitution): Expr {
             // `T.method(...)` carries the placeholder callee `T_method`;
             // substituting `T` gives the real static.
             if self.is_static_call || self.mangled_callee.as_str() != "" {
-                mc.mangled_callee = intern(subst_static_callee(self.mangled_callee.as_str(), subst).as_str())
+                val callee = self.mangled_callee.as_str()
+                val reaches = !self.is_static_call && m.as_str() != "clone" && m.as_str() != "drop"
+                mc.mangled_callee = intern(if reaches {
+                    subst_boxed_callee(callee, subst)
+                } else {
+                    subst_static_callee(callee, subst)
+                })
             }
             return mc
         }

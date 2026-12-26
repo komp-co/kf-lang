@@ -84,6 +84,31 @@ impl Substitution {
         }
         return Substitution { names: self.names.clone(), replacements: replacements }
     }
+
+    /// As `through_borrows`, for a box and what it holds.
+    fun through_boxes(): Substitution {
+        return Substitution {
+            names: self.names.clone(),
+            replacements: self.replacements.map(|replacement| through_box(replacement))
+        }
+    }
+
+    fun binds_a_box(name: str): bool {
+        val replacement = self.replacement_of(name) ?: return false
+        return replacement.boxed_type() != null
+    }
+}
+
+fun TypeRef.boxed_type(): TypeRef? {
+    return when (self.kind) {
+        Named(name, args) => if name.as_str() == "Box" && args.size() == 1 { args.at(0).clone() } else { null }
+        _ => null
+    }
+}
+
+fun through_box(written: &TypeRef): TypeRef {
+    val held = written.boxed_type() ?: return written.clone()
+    return through_box(&held)
 }
 
 fun through_borrow(written: TypeRef): TypeRef {

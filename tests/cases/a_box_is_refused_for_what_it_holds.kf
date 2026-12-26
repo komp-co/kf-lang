@@ -1,0 +1,20 @@
+//! build: fail
+//! deps: core
+// `Box<Handle>` has no `Show`, `Handle` having none, so the bound refuses it.
+
+struct Handle { val descriptor: int32 }
+
+trait Show { fun show(): int32 }
+
+struct Wrap<T> { val held: T }
+
+impl<T: Show> Show for Wrap<T> {
+    fun show(): int32 { return self.held.show() }
+}
+
+fun shown<T: Show>(value: &T): int32 { return value.show() }
+
+fun main(): int32 {
+    val boxed = Wrap<Box<Handle>> { held: Box.new(Handle { descriptor: 2 }) }
+    return shown(&boxed)
+}

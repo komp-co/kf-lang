@@ -1,0 +1,56 @@
+// A type parameter's value as an operand or a receiver when a box replaces
+// the parameter: the operator and the method are those of what it holds.
+
+import kf_core.ast.types.Type
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+
+/// Down to what the box holds: `a == b` compares values, not addresses.
+fun Expr.subst_operand(subst: &Substitution): Box<Expr> {
+    val operand = self.subst_expr(subst)
+    if !self.stands_for_a_box(subst) { return Box.new(operand) }
+    return Box.new(operand.reached(false))
+}
+
+/// Down to the innermost box, which is the address a method takes.
+fun Expr.subst_receiver(subst: &Substitution): Box<Expr> {
+    val receiver = self.subst_expr(subst)
+    if !self.stands_for_a_box(subst) { return Box.new(receiver) }
+    return Box.new(receiver.reached(true))
+}
+
+/// A `T` or `&T` whose `T` a box replaces.
+fun Expr.stands_for_a_box(subst: &Substitution): bool {
+    val named = self.ty.held_type() ?: self.ty.clone()
+    return subst.binds_a_box(named.generic_param_name())
+}
+
+/// Dereferenced through its borrow and boxes, stopping at the innermost box
+/// when `boxed`.
+fun Expr.reached(boxed: bool): Expr {
+    var out = self.clone()
+    while true {
+        val held = out.ty.held_type() ?: return out
+        if boxed && out.ty.is_box() && !held.is_box() { return out }
+        val span = out.span
+        out = Expr.new(span, ExprKind.Deref(Box.new(out)))
+        out.ty = held
+    }
+    return out
+}
+
+/// What a borrow or a box is of.
+fun Type.held_type(): Type? {
+    return when (self.kind) {
+        RefTo(_mutable, inner) => unsafe { (*inner).clone() }
+        BoxOf(inner) => unsafe { (*inner).clone() }
+        _ => null
+    }
+}
+
+fun Type.is_box(): bool {
+    return when (self.kind) {
+        BoxOf(_inner) => true
+        _ => false
+    }
+}

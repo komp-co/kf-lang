@@ -1,0 +1,42 @@
+//! run: exit 0
+//! deps: core, alloc
+// A method call reaches through a `Box`, in a generic impl too: a boxed list
+// can derive `Equal` and `Hash`.
+
+@derive(Equal, Hash)
+struct Node { val value: int32, val next: Box<Node>? }
+
+trait Show { fun show(): int32 }
+
+impl Show for Node {
+    fun show(): int32 { return self.value }
+}
+
+struct Wrap<T> { val held: T }
+
+impl<T: Show> Show for Wrap<T> {
+    fun show(): int32 { return self.held.show() }
+}
+
+impl<T: Show> Wrap<T> {
+    fun lent(): &T { return &self.held }
+    fun through_a_borrow(): int32 { return self.lent().show() }
+}
+
+fun chain(last: int32): Node {
+    return Node { value: 1, next: Box.new(Node { value: last, next: null }) }
+}
+
+fun main(): int32 {
+    if !(chain(2) == chain(2)) { return 1 }
+    if chain(2) == chain(3) { return 2 }
+    if chain(2).hash() != chain(2).hash() { return 3 }
+    val boxed = Wrap<Box<Node>> { held: Box.new(chain(4)) }
+    if boxed.show() != 1 { return 4 }
+    if boxed.through_a_borrow() != 1 { return 5 }
+    val twice = Wrap<Box<Box<Node>>> { held: Box.new(Box.new(chain(5))) }
+    if twice.through_a_borrow() != 1 || twice.show() != 1 { return 6 }
+    val nested: Box<Box<Node>>? = Box.new(Box.new(chain(2)))
+    val same: Box<Box<Node>>? = Box.new(Box.new(chain(2)))
+    return if nested == same { 0 } else { 7 }
+}

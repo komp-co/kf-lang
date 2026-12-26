@@ -188,6 +188,10 @@ $ komp check .
 src/main.kf:7:13: error: type `Unique?` does not implement trait `Clone` (required by bound `T: Clone` on `dup`)
 ```
 
+A `Box<X>` meets a bound when `X` does, as a method call on the box reaches
+what it holds: `Option<Box<Node>>` is `Equal` when `Node` is. A trait with a
+static method, or one giving a `Self` back, is not met that way.
+
 `.equals()` under a `T: Equal` bound works whether `T` is a primitive or a
 struct, as does `==` on the same bound. Primitives satisfy `Equal`, `Compare`
 and `Display` intrinsically, with no `impl` to find.

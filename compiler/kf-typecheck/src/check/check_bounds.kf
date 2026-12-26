@@ -287,6 +287,13 @@ fun check_generic_bounds_env(owner: String, param: String, bound_ty: &Type, gnam
                         ctx.emit(Diagnostic.new(Severity.Error, lab))
                     }
                 } else if unjudged && !b.trait_name.as_str().equals(copy_name.as_str()) {
+                    if !bound_ty.boxed_meets_bound(b.trait_name, span, ctx) {
+                        val shown = bound_ty.display_type(ctx)
+                        val callee = ctx.sig_table().surface_name(owner).as_callee()
+                        val needs = "(required by bound `${param}: ${b.trait_name}` on `${callee}`)"
+                        val message = "type `${shown}` does not implement trait `${b.trait_name}` ${needs}"
+                        ctx.emit(Diagnostic.new(Severity.Error, Label.new(span, message)))
+                    }
                 } else if !bound_type_implements_here(bound_ty, b.trait_name, subst_trait_args(b.trait_args, gnames, bound_tys, false), gnames, span, ctx) {
                     // A nonexistent trait is reported at the declaration, not
                     // at every call.

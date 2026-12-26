@@ -1,0 +1,20 @@
+//! asan: clean
+// Comparing and hashing through a box in a generic lends what the
+// box holds, and frees it once.
+
+@derive(Equal, Hash)
+struct Node { val name: String, val next: Box<Node>? }
+
+fun chain(last: String): Node {
+    return Node { name: String.from("first"), next: Box.new(Node { name: last, next: null }) }
+}
+
+fun main(): int32 {
+    val one = chain(String.from("a"))
+    val _same = one == chain(String.from("a"))
+    val _hash = one.hash()
+    var boxes = List.new<Box<Node>>()
+    boxes.push(Box.new(one))
+    println(boxes.at(0).hash())
+    return 0
+}

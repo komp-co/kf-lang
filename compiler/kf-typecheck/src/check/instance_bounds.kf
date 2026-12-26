@@ -44,7 +44,7 @@ fun Type.meets_bound(trait_name: str, span: Span, ctx: &var TypeCtx): bool {
     }
     if trait_name.equals(ctx.lang_trait_name(LangItem.Copy).as_str()) { return self.type_is_copy(ctx) }
     val base = self.ty_base_name()
-    if base.byte_len() == 0 { return true }
+    if base.byte_len() == 0 { return self.boxed_meets_bound(trait_name, span, ctx) }
     if ty_satisfies_intrinsically(base, trait_name, ctx) { return true }
     return bound_type_implements_here(self, trait_name, String.from(""), &List.new<String>(), span, ctx)
 }

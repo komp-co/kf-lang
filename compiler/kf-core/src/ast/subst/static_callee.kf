@@ -42,6 +42,14 @@ pub fun subst_static_callee(callee: str, subst: &Substitution): String {
     return result
 }
 
+/// A method on a parameter standing for a box is the pointee's.
+fun subst_boxed_callee(callee: str, subst: &Substitution): String {
+    val owner = callee.index_of("_") ?: return subst_static_callee(callee, subst)
+    val param = callee.substring(0, owner)
+    if !subst.binds_a_box(param) { return subst_static_callee(callee, subst) }
+    return subst_static_callee(callee, &subst.through_boxes())
+}
+
 /// `show__Show__T`: the trait and its arguments are rewritten, the method
 /// name is not, though a type or an annotation may be spelled the same.
 fun subst_method_tail(tail: str, subst: &Substitution): String {

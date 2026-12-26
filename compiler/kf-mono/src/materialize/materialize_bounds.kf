@@ -103,6 +103,13 @@ fun TypeRef.arg_meets_bounds(
     while b in &tp.bounds {
         when (b.kind) {
             Named(trait_sym, targs) => {
+                val pointee = self.boxed_pointee(trait_sym, module)
+                if pointee != null {
+                    val only = TypeParam { span: tp.span, name: tp.name, bounds: [b.clone()] }
+                    val held = pointee ?: return false
+                    if !held.arg_meets_bounds(&only, module, templates, sigs, copy_name, subst) { return false }
+                    continue
+                }
                 // Substitute the bound's own arguments first: for
                 // `Rev<I: Iterator<T>, T>` the registry holds `Iterator<int32>`,
                 // never `Iterator<T>`.
@@ -115,6 +122,46 @@ fun TypeRef.arg_meets_bounds(
         }
     }
     return true
+}
+
+/// What a `Box` holds, when a method call on the box answers every method of
+/// `trait_name`: one with a receiver, giving no `Self` back.
+fun TypeRef.boxed_pointee(trait_name: Sym, module: &Module): TypeRef? {
+    when (self.kind) {
+        Named(name, args) => {
+            if name.as_str() != "Box" || args.size() != 1 { return null }
+            while td in &module.decls {
+                if td.name.id == trait_name.id && td.is_reached_through_box() { return args.at(0).clone() }
+            }
+            return null
+        }
+        _ => return null
+    }
+}
+
+fun TopDecl.is_reached_through_box(): bool {
+    return when (self.kind) {
+        TraitDecl(methods, _pub, _supers) => {
+            methods.any(|method| method.answers_for_a_box()) && !methods.any(|method| method.needs_the_box())
+        }
+        _ => false
+    }
+}
+
+fun TopDecl.answers_for_a_box(): bool {
+    return when (self.kind) {
+        Function(_params, _ret, _body, _pub, _unsafe, _mutating, _static) => !self.needs_the_box()
+        _ => false
+    }
+}
+
+fun TopDecl.needs_the_box(): bool {
+    return when (self.kind) {
+        Function(_params, ret, _body, _pub, _unsafe, _mutating, is_static) => {
+            is_static || (*ret).tyref_base_name() == "Self"
+        }
+        _ => false
+    }
 }
 
 /// `Wrap<Plain>` has the `Show` of `impl<T: Show> Show for Wrap<T>` only if
