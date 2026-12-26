@@ -52,3 +52,39 @@ reason it is disabled, or `null`:
 ```json
 {"name":"adds","shown":"one and one make two","module":"app","file":"src/lib_test.kf","line":4,"panics":"","disabled":null}
 ```
+
+## Assertions
+
+`core`'s `assert` and `assert_eq` are functions, so a failure can only print
+the label it was given. The assertions here are
+[templates](../lang/templates.md#templates-you-call): a failure also says where
+it is, how it is written and what the values were.
+
+```kflat
+import testing.*
+
+@test
+fun counts_the_words(): void {
+    val words = "a b c".split(" ")
+    assert_eq!(words.size(), 4)
+}
+```
+
+```console
+src/lib_test.kf:6: assert_eq!(words.size(), 4) failed
+  expected: 4
+  actual: 3
+```
+
+| Assertion | Fails unless |
+|---|---|
+| `assert!(condition)` | it is true |
+| `assert_eq!(actual, expected)` | the two are equal |
+| `assert_ne!(actual, unexpected)` | they differ |
+| `assert_lt!(actual, limit)`, `assert_le!`, `assert_gt!`, `assert_ge!` | `<`, `<=`, `>`, `>=` holds |
+| `assert_contains!(text, part)` | the `str` holds the other |
+| `assert_near!(actual, expected, tolerance)` | two `float64` are at most `tolerance` apart |
+
+Each takes a `message: str` last, printed under the values. The values are
+borrowed, and printed through `Debug`. A failure ends the test with
+`Fault.AssertionFailed`.

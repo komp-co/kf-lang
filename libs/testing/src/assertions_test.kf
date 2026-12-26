@@ -1,0 +1,50 @@
+import testing.*
+
+@test
+fun assertions_that_hold_go_on(): void {
+    val three: uint64 = 3
+    val some: int32? = 3
+    assert!(three > 2)
+    assert_eq!(three, 3)
+    assert_eq!(some, 3, "a literal takes the other's type")
+    assert_ne!(some, null)
+    assert_lt!(three, 4)
+    assert_le!(three, 3)
+    assert_gt!(three, 2)
+    assert_ge!(three, 3)
+    assert_contains!("three", "hre")
+    assert_near!(1.0, 1.05, 0.1)
+}
+
+@test(panics = FaultKind.AssertionFailed)
+fun a_false_condition_fails(): void { assert!(1 > 2) }
+
+@test(panics = FaultKind.AssertionFailed)
+fun different_values_are_not_equal(): void { assert_eq!("a", "b") }
+
+@test(panics = FaultKind.AssertionFailed)
+fun equal_values_do_not_differ(): void { assert_ne!("a", "a") }
+
+@test(panics = FaultKind.AssertionFailed)
+fun a_value_is_not_less_than_itself(): void { assert_lt!(3, 3) }
+
+@test(panics = FaultKind.AssertionFailed)
+fun a_value_past_the_limit_is_not_at_most_it(): void { assert_le!(4, 3) }
+
+@test(panics = FaultKind.AssertionFailed)
+fun a_value_is_not_more_than_itself(): void { assert_gt!(3, 3) }
+
+@test(panics = FaultKind.AssertionFailed)
+fun a_value_short_of_the_limit_is_not_at_least_it(): void { assert_ge!(2, 3) }
+
+@test(panics = FaultKind.AssertionFailed)
+fun a_missing_part_is_not_contained(): void { assert_contains!("three", "four") }
+
+@test(panics = FaultKind.AssertionFailed)
+fun values_past_the_tolerance_are_not_near(): void { assert_near!(1.0, 1.5, 0.1) }
+
+@test(panics = FaultKind.AssertionFailed)
+fun nothing_is_near_what_is_not_a_number(): void {
+    val zero = 0.0
+    assert_near!(zero / zero, 1.0, 5.0)
+}

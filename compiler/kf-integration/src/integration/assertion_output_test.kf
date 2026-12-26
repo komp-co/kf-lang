@@ -1,0 +1,44 @@
+// What a failed `assert_eq!` prints: its place and source in the test, and
+// both values.
+
+import kf_integration.harness.komp_build
+import testing.assert_eq!
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+fun output_of_failed_assertion(): String {
+    val root = Dir.scratch_path("kf_assertion_output")
+    val _made = unsafe { system("rm -rf ${root} && mkdir -p ${root}/app/src && cp -r libs ${root}/libs") }
+    File.write("${root}/app/kf.toml".as_str(), """[project]
+name = "app"
+kind = "bin"
+
+[dependencies]
+core = { path = "../libs/core" }
+alloc = { path = "../libs/alloc" }
+testing = { path = "../libs/testing" }
+""").unwrap()
+    File.write("${root}/app/src/main.kf".as_str(), """import testing.assert_eq!
+
+fun main(): int32 {
+    val name = String.from("ab")
+    assert_eq!(name, "abc", "the name")
+    return 0
+}
+""").unwrap()
+    if komp_build("${root}/app".as_str(), "") != 0 { return "not built" }
+    val _ran = unsafe { system("${root}/app/target/kflat/app > ${root}/out 2> /dev/null") }
+    return File.read("${root}/out".as_str()).unwrap()
+}
+
+@test
+fun a_failed_assertion_prints_its_place_and_both_values(): void {
+    val expected = """src/main.kf:5: assert_eq!(name, "abc") failed
+  expected: "abc"
+  actual: "ab"
+  the name
+panic[assertion_failed]: assertion failed
+"""
+    assert_eq!(output_of_failed_assertion(), expected)
+}

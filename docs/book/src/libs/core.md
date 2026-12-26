@@ -1272,6 +1272,7 @@ Running out of memory stops the same way, from the runtime's C:
 `assert`, `assert_eq` and `fail` are provided for tests (see
 [Writing tests](https://github.com/komp-co/komp/blob/main/docs/book/src/tools/testing.md)). On failure they print the label and
 then stop with `Fault.AssertionFailed`, which ends the current test. Import
-`core.assert.*`.
+`core.assert.*`. A crate that tests with [`testing`](testing.md#assertions) has
+assertions that print the values too.
 
 [#480]: https://github.com/komp-co/komp/issues/480

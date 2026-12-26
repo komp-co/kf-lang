@@ -1,0 +1,122 @@
+// Assertions for tests. A failure says where the assertion is, how it is
+// written and what its values were, and ends the test.
+
+/// Fails when `condition` is false.
+pub template assert!(condition: bool, message: str = "") {
+    if !condition {
+        print_failed(site.file, site.line, "assert!", condition.text, "")
+        fail_with(message)
+    }
+}
+
+/// Fails when the values differ.
+pub template assert_eq!<T: Equal + Debug>(actual: &T, expected: &T, message: str = "") {
+    if actual != expected {
+        print_failed(site.file, site.line, "assert_eq!", actual.text, expected.text)
+        print_values("expected: ", expected, actual)
+        fail_with(message)
+    }
+}
+
+/// Fails when the values are equal.
+pub template assert_ne!<T: Equal + Debug>(actual: &T, unexpected: &T, message: str = "") {
+    if actual == unexpected {
+        print_failed(site.file, site.line, "assert_ne!", actual.text, unexpected.text)
+        print_values("anything but: ", unexpected, actual)
+        fail_with(message)
+    }
+}
+
+/// Fails unless `actual < limit`.
+pub template assert_lt!<T: Compare + Debug>(actual: &T, limit: &T, message: str = "") {
+    if !(actual < limit) {
+        print_failed(site.file, site.line, "assert_lt!", actual.text, limit.text)
+        print_values("less than: ", limit, actual)
+        fail_with(message)
+    }
+}
+
+/// Fails unless `actual <= limit`.
+pub template assert_le!<T: Compare + Debug>(actual: &T, limit: &T, message: str = "") {
+    if !(actual <= limit) {
+        print_failed(site.file, site.line, "assert_le!", actual.text, limit.text)
+        print_values("at most: ", limit, actual)
+        fail_with(message)
+    }
+}
+
+/// Fails unless `actual > limit`.
+pub template assert_gt!<T: Compare + Debug>(actual: &T, limit: &T, message: str = "") {
+    if !(actual > limit) {
+        print_failed(site.file, site.line, "assert_gt!", actual.text, limit.text)
+        print_values("more than: ", limit, actual)
+        fail_with(message)
+    }
+}
+
+/// Fails unless `actual >= limit`.
+pub template assert_ge!<T: Compare + Debug>(actual: &T, limit: &T, message: str = "") {
+    if !(actual >= limit) {
+        print_failed(site.file, site.line, "assert_ge!", actual.text, limit.text)
+        print_values("at least: ", limit, actual)
+        fail_with(message)
+    }
+}
+
+/// Fails unless `text` holds `part`.
+pub template assert_contains!(text: str, part: str, message: str = "") {
+    if !text.contains(part) {
+        print_failed(site.file, site.line, "assert_contains!", text.text, part.text)
+        print_values("text holding: ", &part, &text)
+        fail_with(message)
+    }
+}
+
+/// Fails when the values are more than `tolerance` apart, or either is not a
+/// number.
+pub template assert_near!(actual: float64, expected: float64, tolerance: float64, message: str = "") {
+    val distance = if actual > expected { actual - expected } else { expected - actual }
+    if !(distance <= tolerance) {
+        print_failed(site.file, site.line, "assert_near!", actual.text, expected.text)
+        print_values("expected: ", &expected, &actual)
+        print(&"  within: ")
+        println(&tolerance)
+        fail_with(message)
+    }
+}
+
+/// `src/a_test.kf:12: assert_eq!(xs.size(), 3) failed`; `second` is "" for an
+/// assertion of one value.
+fun print_failed(file: str, line: int32, name: str, first: str, second: str): void {
+    print(&file)
+    print(&":")
+    print(&line)
+    print(&": ")
+    print(&name)
+    print(&"(")
+    print(&first)
+    if second.byte_len() > 0 {
+        print(&", ")
+        print(&second)
+    }
+    println(&") failed")
+}
+
+fun print_values<T: Debug>(wanted: str, value: &T, actual: &T): void {
+    var out = Stdout { }
+    print(&"  ")
+    print(&wanted)
+    value.debug(&var out)
+    println(&"")
+    print(&"  actual: ")
+    actual.debug(&var out)
+    println(&"")
+}
+
+fun fail_with(message: str): Never {
+    if message.byte_len() > 0 {
+        print(&"  ")
+        println(&message)
+    }
+    panic_with(Fault.AssertionFailed)
+}
