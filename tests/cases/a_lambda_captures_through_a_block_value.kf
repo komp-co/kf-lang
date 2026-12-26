@@ -1,0 +1,13 @@
+//! run: exit 0
+//! deps: core, alloc
+
+fun apply<F: Call1<int32>>(change: F): int32 { return change.call(2) }
+
+fun main(): int32 {
+    val doubles = true
+    val offset = 3
+    return apply(|n: int32| if doubles {
+        val moved = n + offset
+        moved * 2
+    } else { n }) - 10
+}

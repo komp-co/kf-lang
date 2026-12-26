@@ -1,0 +1,9 @@
+//! run: exit 0
+//! deps: core, alloc
+
+fun shown<F: Call0>(text: F): String { return text.call() }
+
+fun main(): int32 {
+    val count = 3
+    return if shown(|| "found ${count}") == "found 3" { 0 } else { 1 }
+}

@@ -1,0 +1,145 @@
+// A lambda's body reads each captured name through its field: `k` becomes
+// `*self.k` for a borrowed capture and `self.k` for an owned one.
+
+import kf_core.span.*
+import kf_core.ast.expression.view
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_core.ast.statement.Stmt
+import kf_core.intern.intern
+
+pub fun rewrite_captures_in_stmts(stmts: &List<Stmt>, captures: &List<LambdaCapture>,
+    span: Span, locals: &var List<String>): void {
+    while stmt in &stmts {
+        (stmt).rewrite_captures_stmt(captures, span, locals)
+    }
+}
+
+/// Shadows as the collection walk does.
+fun Stmt.rewrite_captures_stmt(captures: &List<LambdaCapture>, span: Span, locals: &var List<String>): void {
+    when (self.kind) {
+        LetVal(name, _ty, init_ptr) => {
+            rewrite_captures_to_fields(init_ptr.view(), captures, span, locals)
+            locals.push(name.as_string())
+        }
+        LetVar(name, _ty, init_ptr) => {
+            rewrite_captures_to_fields(init_ptr.view(), captures, span, locals)
+            locals.push(name.as_string())
+        }
+        Assign(_n, expr_ptr) => rewrite_captures_to_fields(expr_ptr, captures, span, locals)
+        AssignTo(place_ptr, expr_ptr) => {
+            rewrite_captures_to_fields(place_ptr, captures, span, locals)
+            rewrite_captures_to_fields(expr_ptr, captures, span, locals)
+        }
+        Return(expr_ptr) => {
+            val ep = expr_ptr ?: return
+            rewrite_captures_to_fields(ep, captures, span, locals)
+        }
+        Expression(expr_ptr) => rewrite_captures_to_fields(expr_ptr, captures, span, locals)
+        If(cond_ptr, then_body, else_body) => {
+            rewrite_captures_to_fields(cond_ptr, captures, span, locals)
+            rewrite_captures_nested(&then_body, captures, span, locals)
+            rewrite_captures_nested(&else_body, captures, span, locals)
+        }
+        While(cond_ptr, body) => {
+            rewrite_captures_to_fields(cond_ptr, captures, span, locals)
+            rewrite_captures_nested(&body, captures, span, locals)
+        }
+        ForEach(binder, subj_ptr, body) => {
+            rewrite_captures_to_fields(subj_ptr, captures, span, locals)
+            var inner = clone_name_list(locals)
+            inner.push(binder.as_string())
+            rewrite_captures_in_stmts(&body, captures, span, &var inner)
+        }
+        When(subj_ptr, arms) => {
+            rewrite_captures_to_fields(subj_ptr, captures, span, locals)
+            while arm in &arms {
+                rewrite_captures_to_fields(arm.guard.view(), captures, span, locals)
+                rewrite_captures_nested(arm.body, captures, span, locals)
+            }
+        }
+        _ => return
+    }
+}
+
+fun rewrite_captures_nested(stmts: &List<Stmt>, captures: &List<LambdaCapture>,
+    span: Span, locals: &var List<String>): void {
+    var inner = clone_name_list(locals)
+    rewrite_captures_in_stmts(stmts, captures, span, &var inner)
+}
+
+fun rewrite_captures_to_fields(p_opt: Ptr<Expr>?, captures: &List<LambdaCapture>,
+    span: Span, locals: &var List<String>): void {
+    val p = p_opt ?: return
+    when (unsafe { p.kind }) {
+        Variable(nm) => {
+            if name_in_list(locals, nm.as_str()) { return }
+            val i = capture_index(captures, nm.as_str())
+            if i >= captures.size() { return }
+            val recv: Ptr<Expr> = unsafe { alloc<Expr>() }
+            unsafe { *recv = Expr.new(span, ExprKind.Variable(intern("self"))) }
+            when (captures.at(i).mode) {
+                Owned => unsafe { p.kind = ExprKind.FieldAccess(recv, nm) }
+                OwnedRead => unsafe { p.kind = ExprKind.FieldAccess(recv, nm) }
+                OwnedMutable => unsafe { p.kind = ExprKind.FieldAccess(recv, nm) }
+                _ => {
+                    val field: Ptr<Expr> = unsafe { alloc<Expr>() }
+                    unsafe { *field = Expr.new(span, ExprKind.FieldAccess(recv, nm)) }
+                    unsafe { p.kind = ExprKind.Deref(field) }
+                }
+            }
+        }
+        Binary(lp, _op, rp) => {
+            rewrite_captures_to_fields(lp, captures, span, locals)
+            rewrite_captures_to_fields(rp, captures, span, locals)
+        }
+        Unary(_op, ip) => rewrite_captures_to_fields(ip, captures, span, locals)
+        Deref(ip) => rewrite_captures_to_fields(ip, captures, span, locals)
+        MethodCall(recv_ptr, _m, args) => {
+            rewrite_captures_to_fields(recv_ptr, captures, span, locals)
+            rewrite_captures_list(&args, captures, span, locals)
+        }
+        Call(nm, args) => {
+            rewrite_captures_list(&args, captures, span, locals)
+            if name_in_list(locals, nm.as_str()) || capture_index(captures, nm.as_str()) >= captures.size() { return }
+            // A captured function value is called through its field.
+            val callee = Box.new(Expr.new(span, ExprKind.Variable(nm)))
+            rewrite_captures_to_fields(callee, captures, span, locals)
+            unsafe { p.kind = ExprKind.CallValue(callee, args) }
+        }
+        Intrinsic(_intrinsic, args) => rewrite_captures_list(&args, captures, span, locals)
+        CallValue(callee, args) => {
+            rewrite_captures_to_fields(callee, captures, span, locals)
+            rewrite_captures_list(&args, captures, span, locals)
+        }
+        FieldAccess(obj_ptr, _f) => rewrite_captures_to_fields(obj_ptr, captures, span, locals)
+        IfExpr(c_ptr, t_ptr, e_ptr) => {
+            rewrite_captures_to_fields(c_ptr, captures, span, locals)
+            rewrite_captures_to_fields(t_ptr, captures, span, locals)
+            rewrite_captures_to_fields(e_ptr, captures, span, locals)
+        }
+        StructLit(_nm, finits) => {
+            while finit in &finits {
+                rewrite_captures_to_fields(finit.value, captures, span, locals)
+            }
+        }
+        Cast(ip, _tref) => rewrite_captures_to_fields(ip, captures, span, locals)
+        DynCoerce(ip, _vtable) => rewrite_captures_to_fields(ip, captures, span, locals)
+        Block(stmts) => rewrite_captures_nested(&stmts, captures, span, locals)
+        WhenExpr(subj_ptr, arms) => {
+            rewrite_captures_to_fields(subj_ptr, captures, span, locals)
+            while arm in &arms {
+                rewrite_captures_to_fields(arm.guard.view(), captures, span, locals)
+                rewrite_captures_nested(arm.body, captures, span, locals)
+            }
+        }
+        _ => return
+    }
+}
+
+fun rewrite_captures_list(args: &List<Expr>, captures: &List<LambdaCapture>,
+    span: Span, locals: &var List<String>): void {
+    while i in 0..args.size() {
+        rewrite_captures_to_fields(unsafe { args.at(i) as Ptr<Expr> }, captures, span, locals)
+    }
+}
