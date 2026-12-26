@@ -29,3 +29,5 @@ impl Hash for bool {
 }
 
 impl Default for bool { static fun default(): bool { return false } }
+
+impl Debug for bool { fun debug(out: &var dyn Write): void { self.display(out) } }

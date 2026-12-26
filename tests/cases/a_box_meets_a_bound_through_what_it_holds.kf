@@ -1,9 +1,9 @@
 //! run: exit 0
 //! deps: core, alloc
 // A method call reaches through a `Box`, in a generic impl too: a boxed list
-// can derive `Equal` and `Hash`.
+// can derive `Equal`, `Hash` and `Debug`.
 
-@derive(Equal, Hash)
+@derive(Equal, Hash, Debug)
 struct Node { val value: int32, val next: Box<Node>? }
 
 trait Show { fun show(): int32 }
@@ -38,5 +38,7 @@ fun main(): int32 {
     if twice.through_a_borrow() != 1 || twice.show() != 1 { return 6 }
     val nested: Box<Box<Node>>? = Box.new(Box.new(chain(2)))
     val same: Box<Box<Node>>? = Box.new(Box.new(chain(2)))
-    return if nested == same { 0 } else { 7 }
+    if nested != same { return 7 }
+    val shown = chain(2).debug()
+    return if shown == "Node { value: 1, next: Some(Node { value: 2, next: None }) }" { 0 } else { 8 }
 }

@@ -52,7 +52,7 @@ label.append(": 3")                  // copies "count", then appends
 ```
 
 `String` implements `Drop` (frees the buffer), `Add` (`s1 + s2` produces a
-new owned `String`), `Equal` (byte-level comparison), `Hash`, `Display`, and
+new owned `String`), `Equal` (byte-level comparison), `Hash`, `Display`, `Debug`, and
 [`Deref`](../lang/traits.md#lending-a-view-deref) to `str`: every `str`
 method, core's, alloc's or your own extension, is a `String` method too, and
 a `String` fills a `str` parameter.

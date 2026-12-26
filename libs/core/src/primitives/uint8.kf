@@ -64,3 +64,5 @@ impl Bounded for uint8 {
 }
 
 impl Default for uint8 { static fun default(): uint8 { return 0 } }
+
+impl Debug for uint8 { fun debug(out: &var dyn Write): void { self.display(out) } }

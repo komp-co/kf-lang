@@ -24,7 +24,7 @@ pub fun dyn_or_extension_call(e: &var Expr, recv_ptr: Ptr<Expr>, recv: &Expr, na
     ctx: &var TypeCtx): bool {
     if e.check_dyn_method_call(recv, name, args, ctx) { return true }
     if !has_extension_named(name.as_str(), ctx) || recv.ty.is_poison() { return false }
-    val renders = renders_through_display(recv.ty.clone(), name.as_str(), args.size(), ctx)
+    val renders = renders_as_text(recv.ty.clone(), name.as_str(), args.size(), ctx)
     if !renders && receiver_has_own_method(recv.ty.clone(), name.as_string(), ctx) { return false }
     val link = chosen_extension(name.as_str(), &recv.ty, e.span, ctx)
     if link.byte_len() == 0 { return e.report_blocked_extension(name.as_str(), &recv.ty, ctx) }
@@ -102,10 +102,12 @@ fun has_extension_named(name: str, ctx: &var TypeCtx): bool {
 }
 
 /// `Display.display` takes a sink, so `v.display()` is alloc's rendering as a
-/// `String`, unless the type declares a `display` of its own.
-fun renders_through_display(recv_ty: Type, name: str, arg_count: uint64, ctx: &var TypeCtx): bool {
-    if name != "display" || arg_count != 0 { return false }
+/// `String`, unless the type declares a `display` of its own; so does
+/// `Debug.debug`, for a type that has it.
+fun renders_as_text(recv_ty: Type, name: str, arg_count: uint64, ctx: &var TypeCtx): bool {
+    if arg_count != 0 || (name != "display" && name != "debug") { return false }
     val recv = autoderef_ty(recv_ty)
+    if name == "debug" && !recv.has_debug(ctx) { return false }
     val tag = recv.kind.kind_tag()
     if tag != TAG_STRUCT() && tag != TAG_ENUM() { return true }
     val sname = recv.kind.nominal_name()
@@ -114,6 +116,14 @@ fun renders_through_display(recv_ty: Type, name: str, arg_count: uint64, ctx: &v
     val on_instance = "${sname}_${name}"
     val on_template = "${base}_${name}"
     return table.find_signature(on_instance).is_none() && table.find_signature(on_template).is_none()
+}
+
+/// Another trait may name a method `debug`, which is then the receiver's own.
+fun Type.has_debug(ctx: &var TypeCtx): bool {
+    if self.kind.kind_tag() == TAG_GENERIC() {
+        return owner_has_bound(ctx.fn_owner.clone(), self.kind.generic_name(), "Debug", ctx)
+    }
+    return self.bound_type_implements("Debug", ctx.sigs)
 }
 
 /// A type or trait method, or one komp supplies; a type parameter has its

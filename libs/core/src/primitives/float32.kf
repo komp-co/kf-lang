@@ -55,3 +55,5 @@ impl Float for float32 {
 }
 
 impl Default for float32 { static fun default(): float32 { return 0.0 } }
+
+impl Debug for float32 { fun debug(out: &var dyn Write): void { self.display(out) } }

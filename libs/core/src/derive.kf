@@ -7,6 +7,8 @@ import core.traits.Clone
 import core.traits.Copy
 import core.traits.Default
 import core.traits.Equal
+import core.debug.Debug
+import core.display.Write
 import core.hash.Hash
 
 /// Derives each listed trait from its `derive` template; a trait without one
@@ -76,6 +78,44 @@ template derive(Hash) on enum T {
                 }
             }
             return h
+        }
+    }
+}
+
+/// `Point { x: 1, y: 2 }`, without the fields marked `@debug(skip = true)`.
+template derive(Debug) on struct T {
+    impl Debug for T where T.fields.filter(|field| !field.has<debug>() || !field.get<debug>().skip): Debug {
+        fun debug(out: &var dyn Write): void {
+            out.write_str(T.name)
+            var written = false
+            while field in T.fields.filter(|field| !field.has<debug>() || !field.get<debug>().skip) {
+                out.write_str(if written { ", " } else { " { " })
+                out.write_str(field.name)
+                out.write_str(": ")
+                field.of(self).debug(out)
+                written = true
+            }
+            if written { out.write_str(" }") }
+        }
+    }
+}
+
+/// `Rect(1, 2)`, or `Empty` without payloads.
+template derive(Debug) on enum T {
+    impl Debug for T where T.variants: Debug {
+        fun debug(out: &var dyn Write): void {
+            when (self) {
+                while variant in T.variants {
+                    ${variant.name}(..a) => {
+                        out.write_str(variant.name)
+                        while payload in variant.payloads {
+                            out.write_str(if payload.index == 0 { "(" } else { ", " })
+                            payload.of(a).debug(out)
+                        }
+                        if variant.payloads.size() > 0 { out.write_str(")") }
+                    }
+                }
+            }
         }
     }
 }

@@ -1,0 +1,22 @@
+//! run: exit 0
+//! deps: core, alloc
+// A skipped field needs no `Debug`, whatever its place, and a parameter only
+// it uses is not bounded.
+
+struct Handle { val descriptor: int32 }
+
+@derive(Debug)
+struct Session<H> {
+    @debug(skip = true)
+    val handle: H
+    val user: String
+    @debug(skip = true)
+    val token: String
+    @debug(skip = false)
+    val visits: int32
+}
+
+fun main(): int32 {
+    val session = Session<Handle> { handle: Handle { descriptor: 3 }, user: "ann", token: "secret", visits: 2 }
+    return if session.debug() == "Session { user: \"ann\", visits: 2 }" { 0 } else { 1 }
+}

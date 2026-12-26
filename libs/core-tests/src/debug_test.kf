@@ -1,0 +1,59 @@
+import core.assert.*
+import core_tests.new_render_digest
+import core_tests.digest_matches
+import testing.test
+
+fun debugs_as(value: &dyn Debug, expected: str): bool {
+    var digest = new_render_digest()
+    value.debug(&var digest)
+    return digest_matches(&digest, expected)
+}
+
+@test fun a_str_is_quoted(): void {
+    assert(debugs_as(&"plain", "\"plain\""), "quoted")
+}
+
+@test fun a_str_escapes_what_a_literal_would(): void {
+    assert(debugs_as(&"a\"b\\c\n\r\t", "\"a\\\"b\\\\c\\n\\r\\t\""), "one line")
+}
+
+@test fun a_control_character_is_a_hex_escape(): void {
+    assert(debugs_as(&"\x1b\x7f", "\"\\x1b\\x7f\""), "two digits")
+}
+
+@test fun a_str_keeps_its_other_characters(): void {
+    assert(debugs_as(&"it's é", "\"it's é\""), "only the delimiter is escaped")
+}
+
+@test fun a_char_is_in_single_quotes(): void {
+    assert(debugs_as(&'\'', "'\\''"), "its delimiter escaped")
+}
+
+@test fun a_number_is_as_displayed(): void {
+    assert(debugs_as(&(-5), "-5"), "no quotes")
+}
+
+@test fun an_option_names_its_variant(): void {
+    val some: str? = "x"
+    assert(debugs_as(&some, "Some(\"x\")"), "Some")
+}
+
+@test fun an_empty_option_is_none(): void {
+    val none: int32? = null
+    assert(debugs_as(&none, "None"), "None")
+}
+
+@test fun a_result_names_its_variant(): void {
+    val failed: Result<int32, bool> = Result.Err(false)
+    assert(debugs_as(&failed, "Err(false)"), "Err")
+}
+
+@test fun an_array_is_a_literal(): void {
+    val numbers: int32[3] = [1, 2, 3]
+    assert(debugs_as(&numbers, "[1, 2, 3]"), "separated")
+}
+
+@test fun a_slice_is_a_literal(): void {
+    val numbers: int32[3] = [1, 2, 3]
+    assert(debugs_as(&numbers.as_slice().slice(1..1), "[]"), "empty")
+}

@@ -183,6 +183,6 @@ in public signatures.
 
 ## What arrays do not do yet
 
-An array implements no traits but `Clone` and `Copy`, so `==`, `Hash` and
+An array implements no traits but `Clone`, `Copy` and `Debug`, so `==`, `Hash` and
 `Display` do not apply to it, and `@derive(Equal)`, `Hash` and `Default` fail
 on a struct holding one. [Limitations](../limitations.md#arrays) tracks it.

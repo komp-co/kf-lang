@@ -25,6 +25,7 @@ Every operator trait lives in `core.traits`, one module per group:
 | `core.traits.index` | `Index`, `IndexMut`, `IndexValue` | `a[i]` |
 | `core.traits.try` | `Try`, `FromResidual`, `residual_as`, `output_as` | postfix `?`, and combinators that pick their result type |
 | `core.display` | `Display` | `println`, string interpolation |
+| `core.debug` | `Debug` | `.debug()` |
 
 You do not import any of them. A trait resolves by name wherever it is
 written, so implementing one takes no import at all:
@@ -926,6 +927,52 @@ A `Slice` is `Copy`, like the shared borrow it stands for; a `SliceMut`
 moves. `Slice.from_raw(ptr, len)` and `SliceMut.from_raw` build one from a
 pointer inside `unsafe`, where the caller vouches that the elements outlive
 it.
+
+## Debug
+
+`Debug` renders a value the way it is written in a program, for a failing test
+or a print while working something out. `Display` is what a program shows its
+user, so a type writes it by hand; `Debug` is derived:
+
+```kflat
+@derive(Debug)
+enum Shape {
+    Circle(float64)
+    Empty
+}
+
+@derive(Debug)
+struct User {
+    val name: String
+    val shapes: List<Shape>
+    val age: int32?
+    @debug(skip = true)
+    val password: String
+}
+
+fun main(): int32 {
+    val user = User { name: "ann", shapes: [Shape.Circle(1.5), Shape.Empty], age: null, password: "hunter2" }
+    println(user.debug())
+    return 0
+}
+```
+
+```console
+User { name: "ann", shapes: [Circle(1.5), Empty], age: None }
+```
+
+Text is quoted and escaped onto one line, so `"1"` and `1` differ, and a
+character is in single quotes. The numbers, `bool`, `char`, `str`, `Option`,
+`Result`, slices and arrays implement it in core, and `String`, `List`, `Deque`
+and `HashMap` in alloc; a map prints as `{"a": 1}`, in no set order. A `Box`
+prints what it holds.
+
+Every field needs `Debug`, and one whose type has none is an error at the
+field. `@debug(skip = true)` leaves a field out, and it then needs none.
+
+`v.debug()` is alloc's rendering as a `String`. The trait's own method,
+`debug(out: &var dyn Write)`, writes into a sink as `Display` does, so a crate
+on core alone can print one: `v.debug(&var out)` with `var out = Stdout { }`.
 
 ## Variant names: `@named`
 

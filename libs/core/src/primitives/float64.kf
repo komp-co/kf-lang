@@ -60,3 +60,5 @@ impl Float for float64 {
 }
 
 impl Default for float64 { static fun default(): float64 { return 0.0 } }
+
+impl Debug for float64 { fun debug(out: &var dyn Write): void { self.display(out) } }

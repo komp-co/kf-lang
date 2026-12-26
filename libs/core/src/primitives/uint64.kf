@@ -64,3 +64,5 @@ impl Bounded for uint64 {
 }
 
 impl Default for uint64 { static fun default(): uint64 { return 0 } }
+
+impl Debug for uint64 { fun debug(out: &var dyn Write): void { self.display(out) } }

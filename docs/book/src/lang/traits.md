@@ -338,6 +338,7 @@ library:
 | `Equal` | `equals(other: Self): bool` | Equality (`==`, `!=`) |
 | `Compare` | `compare(other: Self): int32` | Ordering (`<`, `>`, `<=`, `>=`) |
 | `Display` | `display(out: &var dyn Write): void` | Rendering (`println`, interpolation, `v.display(): String`) |
+| `Debug` | `debug(out: &var dyn Write): void` | Rendering for a programmer (`v.debug(): String`); see [Debug](../libs/core.md#debug) |
 | `From<T>` | `static from(value: T): Self` | Explicit value conversion |
 | `Deref` / `DerefMut` | `deref()`, `mutating deref_mut()` | Lend a view's methods, and fill its slot; see [above](#lending-a-view-deref) |
 | `Default` | `default(): Self` | Default value |

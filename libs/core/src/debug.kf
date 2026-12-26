@@ -1,0 +1,96 @@
+// `Debug`: a value as a programmer would write it, for a failing test or a
+// print while working something out. `Display` is for the reader of a program.
+
+import core.display.Write
+
+/// Renders the value for a programmer: `Point { x: 1, name: "a" }`.
+pub trait Debug {
+    fun debug(out: &var dyn Write): void
+}
+
+/// `skip = true` leaves the field out of a derived `Debug`: a secret, or a
+/// field whose type has none.
+@prelude
+pub annotation debug(skip: bool = false) on field
+
+/// `c` as it is written inside quotes: `quote`, the backslash and control
+/// characters are escaped.
+fun write_escaped(out: &var dyn Write, c: char, quote: char): void {
+    if c == quote || c == '\\' { out.write_str("\\") }
+    when c {
+        '\n' => out.write_str("\\n")
+        '\r' => out.write_str("\\r")
+        '\t' => out.write_str("\\t")
+        _ => if c < ' ' || c == '\x7f' { write_hex_escape(out, c as uint32) } else { c.display(out) }
+    }
+}
+
+/// `\x1b`, for a control character without a letter of its own.
+fun write_hex_escape(out: &var dyn Write, code: uint32): void {
+    val digits: char[16] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f']
+    out.write_str("\\x")
+    digits[(code / 16) as uint64].display(out)
+    digits[(code % 16) as uint64].display(out)
+}
+
+/// Quoted, so `"1"` and `1` differ, and escaped onto one line.
+impl Debug for str {
+    fun debug(out: &var dyn Write): void {
+        out.write_str("\"")
+        while c in self.chars() { write_escaped(out, c, '"') }
+        out.write_str("\"")
+    }
+}
+
+impl Debug for char {
+    fun debug(out: &var dyn Write): void {
+        out.write_str("'")
+        write_escaped(out, self as char, '\'')
+        out.write_str("'")
+    }
+}
+
+impl<T: Debug> Debug for Option<T> {
+    fun debug(out: &var dyn Write): void {
+        when (self) {
+            Some(value) => {
+                out.write_str("Some(")
+                value.debug(out)
+                out.write_str(")")
+            }
+            None => out.write_str("None")
+        }
+    }
+}
+
+impl<T: Debug, E: Debug> Debug for Result<T, E> {
+    fun debug(out: &var dyn Write): void {
+        when (self) {
+            Ok(value) => {
+                out.write_str("Ok(")
+                value.debug(out)
+            }
+            Err(error) => {
+                out.write_str("Err(")
+                error.debug(out)
+            }
+        }
+        out.write_str(")")
+    }
+}
+
+/// `[1, 2]`, as a literal is written.
+impl<T: Debug> Debug for Slice<T> {
+    fun debug(out: &var dyn Write): void {
+        out.write_str("[")
+        while i in 0..self.size() {
+            if i > 0 { out.write_str(", ") }
+            self.at(i).debug(out)
+        }
+        out.write_str("]")
+    }
+}
+
+impl<T: Debug, N: uint64> Debug for Array<T, N> {
+    fun debug(out: &var dyn Write): void { self.as_slice().debug(out) }
+}

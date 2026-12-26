@@ -15,6 +15,7 @@
 
 import core.hash.*
 import core.entry.*
+import core.debug.Debug
 
 pub struct HashMap<K, V> {
     // Entry `i` is `keys[i]` -> `vals[i]`; the three entry arrays move
@@ -204,5 +205,19 @@ impl Iterable<Entry<K, V>> for HashMapEntries<K, V> {
     type Iter = HashMapEntries<K, V>
     fun iter(): HashMapEntries<K, V> {
         return HashMapEntries<K, V> { ks: self.ks, vs: self.vs }
+    }
+}
+
+/// `{"a": 1, "b": 2}`, in the order iterating gives.
+impl<K: Debug + Hash + Equal, V: Debug> Debug for HashMap<K, V> {
+    fun debug(out: &var dyn Write): void {
+        out.write_str("{")
+        while i in 0..self.keys.size() {
+            if i > 0 { out.write_str(", ") }
+            self.keys.at(i).debug(out)
+            out.write_str(": ")
+            self.vals.at(i).debug(out)
+        }
+        out.write_str("}")
     }
 }

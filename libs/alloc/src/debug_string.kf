@@ -1,0 +1,29 @@
+import core.debug.Debug
+
+/// The `Debug` rendering as a `String`: `println(point.debug())`.
+@prelude
+pub fun <T: Debug> T.debug(): String {
+    var out = String.from("")
+    self.debug(&var out)
+    return out
+}
+
+impl Debug for String {
+    fun debug(out: &var dyn Write): void { self.as_str().debug(out) }
+}
+
+impl<T: Debug> Debug for List<T> {
+    fun debug(out: &var dyn Write): void { self.as_slice().debug(out) }
+}
+
+/// `[1, 2]`, front to back.
+impl<T: Debug> Debug for Deque<T> {
+    fun debug(out: &var dyn Write): void {
+        out.write_str("[")
+        while i in 0..self.size() {
+            if i > 0 { out.write_str(", ") }
+            self.at(i).debug(out)
+        }
+        out.write_str("]")
+    }
+}

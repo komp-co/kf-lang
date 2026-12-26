@@ -91,7 +91,7 @@ src/main.kf:3:13: error: lambda parameter `x` needs a type annotation (its type 
 
 ## Arrays
 
-An array implements no traits but `Clone` and `Copy`: `==`, `Hash` and
+An array implements no traits but `Clone`, `Copy` and `Debug`: `==`, `Hash` and
 `Display` do not apply to one, and `@derive(Equal)`, `Hash` and `Default` fail
 on a struct holding one ([#299]). Compare or print the elements instead.
 

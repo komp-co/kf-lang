@@ -520,6 +520,7 @@ has a [keyed template](templates.md#keyed-templates) beside it there:
 | `Default` | yes | yes | Each field's default; on an enum, the first variant without payloads. |
 | `Equal` | yes | yes | Compares every field, or matching enum payloads, with `==`. |
 | `Hash` | yes | yes | Combines every field's hash, or the variant's place and its payloads'. |
+| `Debug` | yes | yes | Renders the value as it is written: `Point { x: 1, y: 2 }`, `Circle(1.5)`. See [Debug](../libs/core.md#debug). |
 | `Clone` | yes | yes | States that copying the value is allowed. |
 | `Copy` | yes | yes | States that the value may be copied bitwise; also derives `Clone`. |
 

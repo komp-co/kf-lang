@@ -1,0 +1,14 @@
+//! run: exit 0
+//! deps: core, alloc
+@derive(Debug)
+enum Shape {
+    Circle(float64)
+    Rect(int32, int32)
+    Empty
+}
+
+fun main(): int32 {
+    if Shape.Circle(1.5).debug() != "Circle(1.5)" { return 1 }
+    if Shape.Rect(1, 2).debug() != "Rect(1, 2)" { return 2 }
+    return if Shape.Empty.debug() == "Empty" { 0 } else { 3 }
+}

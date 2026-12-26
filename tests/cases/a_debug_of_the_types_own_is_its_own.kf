@@ -1,0 +1,28 @@
+//! run: exit 0
+//! deps: core, alloc
+// `debug()` with no argument is the `Debug` rendering only for a type that
+// has the trait and no `debug` of its own.
+
+trait Loggable { fun debug(): int32 }
+
+struct Traced { val x: int32 }
+
+impl Loggable for Traced {
+    fun debug(): int32 { return self.x }
+}
+
+struct Counted { val x: int32 }
+
+impl Counted {
+    fun debug(): int32 { return self.x + 1 }
+}
+
+fun logged<T: Loggable>(value: &T): int32 { return value.debug() }
+
+fun main(): int32 {
+    val traced = Traced { x: 3 }
+    if traced.debug() != 3 { return 1 }
+    val counted = Counted { x: 3 }
+    if counted.debug() != 4 { return 2 }
+    return logged(&traced) - 3
+}

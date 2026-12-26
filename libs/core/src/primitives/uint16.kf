@@ -64,3 +64,5 @@ impl Bounded for uint16 {
 }
 
 impl Default for uint16 { static fun default(): uint16 { return 0 } }
+
+impl Debug for uint16 { fun debug(out: &var dyn Write): void { self.display(out) } }
