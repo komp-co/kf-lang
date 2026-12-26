@@ -35,6 +35,14 @@ pub fun new_lint_config(): LintConfig {
     }
 }
 
+/// Its levels alone, without `--deny-warnings`.
+pub fun LintConfig.levels_only(): LintConfig {
+    var out = new_lint_config()
+    out.names = self.names.clone()
+    out.levels = self.levels.clone()
+    return out
+}
+
 /// Later callers win, so a CLI flag overrides kf.toml.
 pub mutating fun LintConfig.set_lint_level(name: str, level: LintLevel): void {
     var i = 0

@@ -164,6 +164,24 @@ pub mutating fun Module.checked_diagnostics(smap: Ptr<SourceMap>, cfg: &LintConf
     return out
 }
 
+/// The errors the passes after TypeCheck stop a build with, for a crate that
+/// checked clean. `--deny-warnings` does not reach the advice those passes
+/// give. Lowers the module, so it is the last thing asked of it.
+pub mutating fun Module.lowering_errors(smap: Ptr<SourceMap>, cfg: &LintConfig): List<Diagnostic> {
+    val levels = cfg.levels_only()
+    qualify_type_symbols(self)
+    var found = Diagnostics.new()
+    check_generic_copies(
+        self, smap, self.lang_trait_name(LangItem.Clone), self.lang_trait_name(LangItem.Copy), &var found
+    )
+    var errors = apply_lint_levels(found.items, self, &levels)
+    mono_module(self)
+    val lowered = lower_module(self, smap, self.lang_type_name(LangItem.List))
+    while d in &apply_lint_levels(lowered, self, &levels) { errors.push(d.clone()) }
+    errors.retain(|d| d.diag_is_error())
+    return errors
+}
+
 pub fun count_errors(diags: &List<Diagnostic>): int32 {
     var errors = 0
     while d in &diags {

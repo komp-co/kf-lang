@@ -93,6 +93,9 @@ pub fun CompileUnit.check_crate(interfaces: &InterfaceLookup, overlay: &Overlay,
     if count_errors(&diagnostics) == 0 {
         val typed_lints = apply_lint_levels(lint_typed_module(&merged), &merged, cfg)
         while d in &typed_lints { diagnostics.push(d.clone()) }
+        if count_errors(&diagnostics) == 0 {
+            while d in &merged.lowering_errors(smap, cfg) { diagnostics.push(d.clone()) }
+        }
     }
     return CrateCheck { failure: "", diagnostics: diagnostics, smap: smap }
 }

@@ -1,0 +1,62 @@
+// `komp check` reports the errors that lowering would stop a build with, once
+// each and at the build's lint levels.
+
+import core.assert.assert_eq
+import kf_integration.harness.komp_check
+import kf_integration.harness.komp_check_output
+import testing.test
+
+val MOVED_FIELD: str = """struct Job { val name: String }
+
+struct Slot { val job: Job }
+
+fun consume(_j: Job): void { }
+
+fun main(): int32 {
+    val s = Slot { job: Job { name: String.from("a") } }
+    consume(s.job)
+    return 0
+}
+"""
+
+/// A one-file bin holding `source`, written to scratch space.
+fun project(name: str, source: str): String {
+    val dir = Dir.scratch_path(name)
+    val _cleared = Dir.remove_all(dir)
+    val _made = Dir.create_all("${dir}/src")
+    val libs = Dir.current().join("libs").normalized().raw
+    val deps = "[dependencies]\ncore = { path = \"${libs}/core\" }\nalloc = { path = \"${libs}/alloc\" }\n"
+    val _manifest = File.write("${dir}/kf.toml", "[project]\nname = \"${name}\"\nkind = \"bin\"\n${deps}")
+    val _source = File.write("${dir}/src/main.kf", source)
+    return String.from(dir)
+}
+
+@test
+fun a_field_moved_out_of_a_val_is_reported_once(): void {
+    val output = komp_check_output(project("check_moved_field", MOVED_FIELD))
+    val reports = output.split("copying `Job` here to fill arg 0 of `consume`").size()
+    assert_eq(reports, 2, output)
+}
+
+@test
+fun a_copy_the_lint_level_allows_checks_clean(): void {
+    val dir = project("check_allowed_copy", MOVED_FIELD)
+    val _levels = File.write("${dir}/lint.toml", "[lints]\nunauthorized_copy = \"allow\"\n")
+    assert_eq(komp_check(dir), 0, "the build makes the copy without a word")
+}
+
+@test
+fun a_copy_the_build_only_advises_against_is_left_to_it(): void {
+    val source = """struct Job { val name: String }
+
+fun consume(_name: String): void { }
+
+fun main(): int32 {
+    val job = Job { name: String.from("a") }
+    consume(job.name)
+    return 0
+}
+"""
+    val output = komp_check_output(project("check_advised_copy", source))
+    assert_eq(output.contains("copy"), false, output)
+}

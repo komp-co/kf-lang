@@ -84,6 +84,10 @@ Other fields are passed over. `target_dir` is `komp metadata`'s, where the
 dependencies' interfaces are. They must already be there; `komp check` puts
 them there.
 
+A crate that type-checks is lowered too, and the errors that would stop its
+build there, such as a copy its type does not allow, are among the
+diagnostics.
+
 A parse error inside a function leaves the rest of the crate checked: that
 function counts by its signature alone, so its callers are still checked and
 its broken body reports nothing beyond the parse error. A parse error
