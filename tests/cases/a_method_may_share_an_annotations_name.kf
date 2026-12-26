@@ -1,0 +1,21 @@
+//! run: exit 0
+//! deps: core, alloc
+// The annotation `show` and the method `show` are two names: a vtable still
+// finds the method.
+
+annotation show on field
+
+trait Show { fun show(): int32 }
+
+struct Point {
+    @show
+    val x: int32
+}
+
+impl Show for Point {
+    fun show(): int32 { return self.x }
+}
+
+fun total(shown: &dyn Show): int32 { return shown.show() }
+
+fun main(): int32 { return total(&Point { x: 4 }) - 4 }

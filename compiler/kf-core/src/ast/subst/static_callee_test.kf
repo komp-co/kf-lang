@@ -1,0 +1,21 @@
+import core.assert.assert_eq
+
+import testing.test
+
+fun callee_with(name: str, callee: str): String {
+    var subst = Substitution.new()
+    subst.bind(String.from(name), named_tr("app__Point"))
+    return subst_static_callee(callee, &subst)
+}
+
+@test fun a_callee_keeps_a_method_named_as_a_replaced_type(): void {
+    assert_eq(callee_with("show", "int32_show__Show").as_str(), "int32_show__Show", "`show` is the method")
+}
+
+@test fun a_callee_keeps_a_method_without_a_suffix(): void {
+    assert_eq(callee_with("show", "int32_show").as_str(), "int32_show", "`show` is the method")
+}
+
+@test fun a_callee_rewrites_its_traits_arguments(): void {
+    assert_eq(callee_with("T", "int32_from__From__T").as_str(), "int32_from__From__app__Point", "`T` is a type")
+}

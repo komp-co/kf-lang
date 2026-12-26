@@ -180,48 +180,6 @@ fun subst_expr_list(args: &List<Expr>, subst: &Substitution): List<Expr> {
     return out
 }
 
-// Rewrites the type prefix of a static callee `Type_method` when `Type` is a
-// substituted parameter. A concrete prefix is returned unchanged.
-pub fun subst_static_callee(callee: str, subst: &Substitution): String {
-    val s = callee
-    val n = s.byte_len()
-    // The boundary is the first single `_`: `__` is the mangle's compound
-    // delimiter, so `List__T_push` splits as `List__T` + `push`.
-    var us: uint64 = n
-    var i = 0
-    while i < n {
-        if s.byte_at(i) == '_' as uint8 {
-            if i + 1 < n && s.byte_at(i + 1) == '_' as uint8 {
-                i = i + 2
-            } else {
-                us = i
-                i = n
-            }
-        } else {
-            i = i + 1
-        }
-    }
-    if us == n { return String.from(callee) }
-    val prefix = s.substring(0, us)
-    val method = s.substring(us + 1, n)
-    // The owner prefix and the method tail (which may carry trait arguments)
-    // are both rewritten. A bare parameter standing for a borrow contributes
-    // its pointee in owner position: impls are registered on `int32`, not
-    // `&int32`. Only a bare one; `List__T_push` genuinely is
-    // `List__kf__ref__Square`.
-    var result = ""
-    if subst.binds(prefix) {
-        var through = subst.through_borrows()
-        result = subst_mangled_name(prefix, &through).display()
-    } else {
-        result = subst_mangled_name(prefix, subst).display()
-    }
-    result.append("_")
-    val suffix = subst_mangled_name(method, subst)
-    result.append(suffix.as_str())
-    return result
-}
-
 /// See `Expr.derefs_at_call`. Both sides are read before substitution: the
 /// receiver must be the bare parameter `P` and the argument spelled `P` too.
 fun Type.mark_self_shaped_args(args: &List<Expr>, out: &var List<Expr>, subst: &Substitution): void {
