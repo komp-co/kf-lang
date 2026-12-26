@@ -4,6 +4,7 @@
 // `template derive(Trait)` beside the trait.
 
 import core.traits.Clone
+import core.traits.Compare
 import core.traits.Copy
 import core.traits.Default
 import core.traits.Equal
@@ -45,6 +46,59 @@ template derive(Equal) on enum T {
                     }
                 }
             }
+        }
+    }
+}
+
+/// `skip = true` leaves the field out of a derived `Compare`, and
+/// `reverse = true` puts its greater values first.
+@prelude
+pub annotation compare(skip: bool = false, reverse: bool = false) on field
+
+/// By the first field, in order, that differs.
+template derive(Compare) on struct T {
+    impl Compare for T where T.fields.filter(|field| !field.has<compare>() || !field.get<compare>().skip): Compare {
+        fun compare(other: &T): int32 {
+            while field in T.fields.filter(|field| !field.has<compare>() || !field.get<compare>().skip) {
+                val order = if field.has<compare>() && field.get<compare>().reverse {
+                    field.of(other).compare(&field.of(self))
+                } else {
+                    field.of(self).compare(&field.of(other))
+                }
+                if order != 0 { return order }
+            }
+            return 0
+        }
+    }
+}
+
+/// By the variants' places, then by the first payload that differs.
+template derive(Compare) on enum T {
+    impl Compare for T where T.variants: Compare {
+        fun compare(other: &T): int32 {
+            var place = 0
+            when (self) {
+                while variant in T.variants { ${variant.name}(..a) => { place = variant.index } }
+            }
+            var other_place = 0
+            when (other) {
+                while variant in T.variants { ${variant.name}(..b) => { other_place = variant.index } }
+            }
+            if place != other_place { return if place < other_place { -1 } else { 1 } }
+            when (self) {
+                while variant in T.variants {
+                    ${variant.name}(..a) => when (other) {
+                        ${variant.name}(..b) => {
+                            while payload in variant.payloads {
+                                val order = payload.of(a).compare(&payload.of(b))
+                                if order != 0 { return order }
+                            }
+                        }
+                        _ => { }
+                    }
+                }
+            }
+            return 0
         }
     }
 }

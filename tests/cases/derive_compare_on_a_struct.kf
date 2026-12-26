@@ -1,0 +1,33 @@
+//! run: exit 0
+//! deps: core, alloc
+// The first field that differs decides; `skip` leaves one out, which then
+// needs no `Compare`, and `reverse` turns one around.
+
+struct Handle { val descriptor: int32 }
+
+@derive(Compare)
+struct Release {
+    val major: int32
+    val minor: int32
+    @compare(skip = true)
+    val handle: Handle
+    @compare(reverse = true)
+    val age: float64
+}
+
+@derive(Compare)
+struct Pair<A, B> { val first: A, val second: B }
+
+fun release(major: int32, minor: int32, age: float64): Release {
+    return Release { major: major, minor: minor, handle: Handle { descriptor: major }, age: age }
+}
+
+fun main(): int32 {
+    if !(release(1, 9, 0.0) < release(2, 0, 0.0)) { return 1 }
+    if !(release(1, 3, 0.0) > release(1, 2, 0.0)) { return 2 }
+    if !(release(1, 1, 5.0) < release(1, 1, 4.0)) { return 3 }
+    if release(1, 1, 1.0).compare(&release(1, 1, 1.0)) != 0 { return 4 }
+    val left = Pair<int32, String> { first: 1, second: "x" }
+    val right = Pair<int32, String> { first: 1, second: "y" }
+    return if left < right { 0 } else { 5 }
+}

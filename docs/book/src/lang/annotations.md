@@ -519,6 +519,7 @@ has a [keyed template](templates.md#keyed-templates) beside it there:
 | --- | --- | --- | --- |
 | `Default` | yes | yes | Each field's default; on an enum, the first variant without payloads. |
 | `Equal` | yes | yes | Compares every field, or matching enum payloads, with `==`. |
+| `Compare` | yes | yes | Orders by the first field that differs, or by the variants' order and then their payloads. |
 | `Hash` | yes | yes | Combines every field's hash, or the variant's place and its payloads'. |
 | `Debug` | yes | yes | Renders the value as it is written: `Point { x: 1, y: 2 }`, `Circle(1.5)`. See [Debug](../libs/core.md#debug). |
 | `Clone` | yes | yes | States that copying the value is allowed. |
@@ -533,6 +534,29 @@ impl bounds each type parameter a field uses: `@derive(Equal)` on `Pair<A, B>`
 implements `Equal` for `Pair<A, B>` when `A` and `B` do. A field whose type
 lacks the trait is reported at the field, and an enum with no variant without
 payloads cannot derive `Default`.
+
+`@compare(skip = true)` leaves a field out of a derived `Compare`, and it then
+needs none; `@compare(reverse = true)` turns its order around:
+
+```kflat
+@derive(Compare, Debug)
+struct Task {
+    @compare(reverse = true)
+    val priority: int32
+    val name: String
+}
+
+fun main(): int32 {
+    var tasks: List<Task> = [Task { priority: 1, name: "rest" }, Task { priority: 9, name: "ship" },
+        Task { priority: 9, name: "fix" }]
+    tasks.sort()
+    while task in &tasks { println(task.name) }    // fix, ship, rest
+    return 0
+}
+```
+
+`Equal` compares every field, so two values may be equal in order and still
+not `==` when a field is skipped.
 
 `Clone` is the odd one: it generates no copying code, because there is none to
 generate. The compiler already knows how to deep-copy any type — it synthesizes

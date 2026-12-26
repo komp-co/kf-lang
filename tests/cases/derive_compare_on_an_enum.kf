@@ -1,0 +1,18 @@
+//! run: exit 0
+//! deps: core, alloc
+// A variant sorts by its place, then by its payloads in order.
+
+@derive(Compare, Debug)
+enum Level {
+    Low
+    Mid(int32, String)
+    High(bool)
+}
+
+fun main(): int32 {
+    var levels: List<Level> = [Level.High(true), Level.Mid(2, "a"), Level.Low, Level.Mid(1, "c"), Level.High(false),
+        Level.Mid(1, "b")]
+    levels.sort()
+    val sorted = "[Low, Mid(1, \"b\"), Mid(1, \"c\"), Mid(2, \"a\"), High(false), High(true)]"
+    return if levels.debug() == sorted { 0 } else { 1 }
+}
