@@ -105,6 +105,12 @@ fun emit_method_call(recv_p: Ptr<Expr>, mname: String, mangled: String, margs: &
         addr.push(String.from(")"))
         return build_method_call(ecallee, concat_all(addr), margs)
     }
+    // `&[1, 2, 3]`: static storage, so a view of it is valid anywhere. Only
+    // read, as below.
+    if recv.is_static_array() {
+        val storage = "static ${recv.ty.c_type_of_type()} kf_constant = ${recv.emit_static_array()};"
+        return build_method_call(ecallee, "({ ${storage} &kf_constant; })", margs)
+    }
     // An rvalue receiver lives in a compound literal, which lasts to the end
     // of the enclosing block: a borrow or view the method returns stays valid
     // for the whole statement. Mutating methods only take lvalues, so it is

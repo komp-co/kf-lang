@@ -119,14 +119,6 @@ src/main.kf:3:13: error: lambda parameter `x` needs a type annotation (its type 
   ([#53]). Write the receiver as a parameter, `fun <C: Trait> C.name()`, and
   name `C`.
 
-## Templates
-
-- An annotation's [name argument](lang/annotations.md#names-and-the-rest) is
-  checked to name a declaration of its kind, not that the use can see it
-  ([#188]).
-- `annotated<A>()` has no field for a variadic parameter: nothing could keep
-  the list once the query returns ([#187]).
-
 ## Modules
 
 - `pub` is not checked on a struct: naming a dependency's private struct
@@ -211,7 +203,5 @@ not agree with it in every case.
 [kf-lang#53]: https://github.com/komp-co/kf-lang/issues/53
 [#194]: https://github.com/komp-co/komp/issues/194
 [#216]: https://github.com/komp-co/komp/issues/216
-[#187]: https://github.com/komp-co/kf-lang/issues/187
-[#188]: https://github.com/komp-co/kf-lang/issues/188
 [#480]: https://github.com/komp-co/komp/issues/480
 [#226]: https://github.com/komp-co/kf-lang/issues/226

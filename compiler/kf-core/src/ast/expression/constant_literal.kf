@@ -1,0 +1,54 @@
+// Which expressions are values known without running anything.
+
+import kf_core.ast.expression.*
+import kf_core.intern.Sym
+
+impl Expr {
+    /// A number, `char`, `bool` or string literal, a negated number, or an
+    /// array literal of those.
+    pub fun is_constant_literal(): bool {
+        return when (self.kind) {
+            LitInt(_) => true
+            LitFloat(_) => true
+            LitChar(_) => true
+            LitStr(_) => true
+            LitBool(_) => true
+            Unary(op, inner) => when (op) {
+                Neg => inner.is_number_literal()
+                Not => false
+            }
+            Call(name, elements) => {
+                name.as_str() == array_literal_callee() && elements.all(|element| element.is_constant_literal())
+            }
+            _ => false
+        }
+    }
+
+    pub fun is_number_literal(): bool {
+        return when (self.kind) {
+            LitInt(_) => true
+            LitFloat(_) => true
+            _ => false
+        }
+    }
+
+    /// An array literal C can initialize static storage with: each element a
+    /// literal as it stands, a variant with no payload, or such an array.
+    pub fun is_static_array(): bool {
+        return when (self.kind) {
+            Call(name, elements) => {
+                name.as_str() == array_literal_callee() && elements.all(|element| element.is_static())
+            }
+            _ => false
+        }
+    }
+
+    fun is_static(): bool {
+        // A string literal is already the `char*` a `str` slot wants.
+        if self.coerce != Coercion.Identity && self.coerce != Coercion.ToCStr { return false }
+        return when (self.kind) {
+            FieldAccess(_owner, _variant) => self.is_variant_ctor
+            _ => self.is_constant_literal() || self.is_static_array()
+        }
+    }
+}

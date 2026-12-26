@@ -1,0 +1,49 @@
+//! run: exit 0
+//! deps: core, alloc
+// `entry.args` holds the rest as a slice of constants, valid after the
+// query's function returns: names and `String`s as text, any other argument
+// as written.
+
+enum Level { Low, High }
+
+annotation checked(limit: int32, rules: fun..) on struct
+annotation tagged(words: String..) on fun
+annotation leveled(levels: Level..) on struct
+annotation numbered(numbers: int64..) on struct
+
+fun positive(n: int64): bool { return n > 0 }
+fun small(n: int64): bool { return n < 100 }
+
+@checked(3, positive, small)
+@leveled(Level.High, Level.Low)
+@numbered(-1, 2, 3)
+struct Reading { val level: int64 }
+
+@checked(4)
+struct Other { val level: int64 }
+
+@tagged("a", "b")
+fun marked(): void { }
+
+fun checks(): List<AnnotatedItem<checked>> {
+    var out = List.new<AnnotatedItem<checked>>()
+    while item in annotated<checked>() { out.push(item) }
+    return out
+}
+
+fun main(): int32 {
+    val found = checks()
+    if found[0].args.rules.debug() != "[\"positive\", \"small\"]" { return 1 }
+    if found[1].args.rules.size() != 0 || found[1].args.limit != 4 { return 2 }
+    while item in annotated<leveled>() {
+        val first = when (item.args.levels[0]) { Low => 0 High => 1 }
+        if item.args.levels.size() != 2 || first != 1 { return 3 }
+    }
+    while item in annotated<numbered>() {
+        if item.args.numbers.sum() != 4 { return 4 }
+    }
+    while item in annotated<tagged>() {
+        if item.args.words[1] != "b" { return 5 }
+    }
+    return 0
+}

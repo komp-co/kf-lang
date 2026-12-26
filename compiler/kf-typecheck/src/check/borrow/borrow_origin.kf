@@ -118,12 +118,13 @@ fun Expr.returns_a_borrowed_temporary_array(ctx: &var TypeCtx): bool {
 }
 
 /// Where the value, or a field of the struct it builds, lends a temporary
-/// array as a slice.
+/// array as a slice. One of constants is in static storage.
 fun Expr.temporary_array_lent(): Span? {
     when (self.kind) {
         MethodCall(receiver, method, _args) => {
             val lends = method.as_str() == "as_slice" || method.as_str() == "as_slice_mut"
-            if lends && !receiver.is_place() { return receiver.span }
+            val is_constant = method.as_str() == "as_slice" && receiver.is_static_array()
+            if lends && !is_constant && !receiver.is_place() { return receiver.span }
         }
         StructLit(_name, fields) => {
             while field in &fields {

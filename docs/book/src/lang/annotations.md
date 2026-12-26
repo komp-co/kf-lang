@@ -113,13 +113,18 @@ struct Reading {
     val level: int64
 }
 
-fun main(): int32 { return annotated<checked>().size() as int32 - 1 }
+fun main(): int32 {
+    while entry in annotated<checked>() {
+        println("${entry.name}: ${entry.args.rules.debug()}")    // Reading: ["positive", "small"]
+    }
+    return 0
+}
 ```
 
 A [template](templates.md#arguments-as-code) reads both, and uses a name as
-code. `entry.args` has no field for a variadic parameter yet: nothing could
-keep its list once the query returns ([#187](https://github.com/komp-co/kf-lang/issues/187)). A function's parameter is never
-variadic; it takes a list.
+code. `entry.args` holds a variadic parameter's arguments as a slice, `&T[]`:
+of `str` for names, and for `String..` too, since the list is a constant. A
+function's parameter is never variadic; it takes a list.
 
 ### Targets
 

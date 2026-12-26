@@ -748,7 +748,3 @@ fun main(): int32 { return count_all() - 2 }
 that depends on the annotation's crate but never writes `@counted` gets
 nothing. A `per crate` template expands for any kind its annotation marks, and
 an annotation may have one beside its templates per use.
-
-## Limits
-
-[Limitations](../limitations.md#templates) lists each with its issue.

@@ -253,7 +253,7 @@ fun TypeRef.impl_trait_name(): String {
     }
 }
 
-fun TypeRef.names_type(name: Sym): bool {
+pub fun TypeRef.names_type(name: Sym): bool {
     return when (self.kind) {
         Named(written, _args) => written.id == name.id
         _ => false

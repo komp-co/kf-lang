@@ -72,22 +72,12 @@ fun Module.annotation_params(index: uint64): List<Sym> {
                 while field in &fields {
                     names.push(field.name)
                 }
-                if self.annotation_variadic(index) { names.push(declared.last_param_name()) }
                 return names
             }
             _ => {}
         }
     }
     return names
-}
-
-fun TopDecl.last_param_name(): Sym {
-    return when (self.kind) {
-        AnnotationDecl(params, _target, _pub) => if params.size() > 0 { params.at(params.size() - 1).name } else {
-            intern("")
-        }
-        _ => intern("")
-    }
 }
 
 /// Whether the annotation at `index` takes the positional arguments left

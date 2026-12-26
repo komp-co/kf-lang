@@ -2,7 +2,7 @@
 //! deps: core
 // A view may borrow what its function was handed, and a call may borrow a
 // temporary array for its own duration; only a view of an array built in the
-// function it returns from dangles (#187).
+// function it returns from, of values known only there, dangles.
 
 view struct Numbers {
     val values: &int64[]

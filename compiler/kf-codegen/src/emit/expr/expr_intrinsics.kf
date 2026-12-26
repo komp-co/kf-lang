@@ -199,3 +199,19 @@ fun Expr.emit_array_literal(elements: &List<Expr>): String {
     parts.push(String.from(" } })"))
     return concat_all(parts)
 }
+
+/// `{ { 1, 2 } }`: the array's initializer alone, since C initializes static
+/// storage with constants rather than with a compound literal's value.
+fun Expr.emit_static_array(): String {
+    return when (self.kind) {
+        Call(_name, elements) => {
+            if elements.size() == 0 { return "{ }" }
+            var parts = List.new<String>()
+            while element in &elements {
+                parts.push(if element.is_static_array() { element.emit_static_array() } else { element.emit_expr() })
+            }
+            return "{ { ${parts.join(", ")} } }"
+        }
+        _ => self.emit_expr()
+    }
+}

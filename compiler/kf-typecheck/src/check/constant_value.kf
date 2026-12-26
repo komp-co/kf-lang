@@ -1,6 +1,5 @@
 // A top-level `val`: its literal, typed once, stands in for each use.
 
-import kf_core.ast.expression.array_literal_callee
 import kf_core.ast.types.Type
 import kf_core.span.Span
 import kf_core.ast.types.TypeRef
@@ -14,39 +13,6 @@ import kf_typecheck.types.display_type
 import kf_typecheck.types.resolve_type_ref
 import kf_typecheck.traits.validate_dyn_placement
 import kf_typecheck.note_import_use_named
-
-/// A number, `char`, `bool` or string literal, a negated number, or an array
-/// literal of those.
-pub fun Expr.is_constant_literal(): bool {
-    return when (self.kind) {
-        LitInt(_) => true
-        LitFloat(_) => true
-        LitChar(_) => true
-        LitStr(_) => true
-        LitBool(_) => true
-        Unary(op, inner) => when (op) {
-            Neg => inner.is_number_literal()
-            Not => false
-        }
-        Call(name, elements) => name.as_str() == array_literal_callee() && elements.all_constant_literals()
-        _ => false
-    }
-}
-
-fun Expr.is_number_literal(): bool {
-    return when (self.kind) {
-        LitInt(_) => true
-        LitFloat(_) => true
-        _ => false
-    }
-}
-
-fun List<Expr>.all_constant_literals(): bool {
-    while element in &self {
-        if !element.is_constant_literal() { return false }
-    }
-    return true
-}
 
 /// Types the literal against the written type, which takes the literal's
 /// length when it leaves it out. Poison when either is wrong, reported.

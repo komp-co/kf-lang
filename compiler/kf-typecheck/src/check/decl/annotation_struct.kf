@@ -1,17 +1,20 @@
 // `annotation bench(iterations: int32)` also declares `struct bench`, one
 // field per parameter: the type of a use's arguments, and of the `args` an
 // `annotated<bench>()` entry carries. A parameter taking a name holds it as
-// written, a `str`; a variadic one has no field yet, as nothing could keep
-// its list once the query returns (#187).
+// written, a `str`, and a variadic one holds a slice of the rest.
 
 import kf_core.ast.Module
 import kf_core.ast.declaration.*
 import kf_core.ast.types.TypeRef
 import kf_core.ast.types.TypeRefKind
+import kf_core.span.Span
+import kf_core.lang.*
+import kf_core.intern.Sym
 import kf_core.intern.intern
 import kf_core.ast.annotation.*
 import kf_core.diagnostic.*
 import kf_resolve.DeclTable
+import kf_typecheck.template.names_type
 
 /// For every annotation whose struct is not here yet: a dependency's arrives
 /// with its interface, unless the dependency is merged in as source. Each
@@ -20,18 +23,20 @@ import kf_resolve.DeclTable
 /// any other.
 pub mutating fun Module.expand_annotation_structs(table: &var DeclTable, diags: &var List<Diagnostic>): void {
     var synth = List.new<TopDecl>()
+    val owned_text = self.lang_type_name(LangItem.String)
     while td in &self.decls {
         val own = td.crate.raw == self.crate.raw
         when (td.kind) {
             AnnotationDecl(params, _target, is_pub) => {
                 if !own {
-                    if !self.names_another_declaration(&td) { synth.push(td.argument_struct(&params, is_pub)) }
+                    if self.names_another_declaration(&td) { continue }
+                    synth.push(td.argument_struct(&params, is_pub, owned_text))
                 } else if self.names_another_declaration(&td) {
                     val why = "an annotation's name is also the type of its arguments"
                     val message = "`${td.name.as_str()}` is already declared in this crate, and ${why}"
                     diags.push(Diagnostic.new(Severity.Error, Label.new(td.decl_name_span(), message)))
                 } else {
-                    synth.push(td.argument_struct(&params, is_pub))
+                    synth.push(td.argument_struct(&params, is_pub, owned_text))
                 }
             }
             _ => {}
@@ -60,13 +65,12 @@ fun Module.names_another_declaration(annotation: &TopDecl): bool {
     return false
 }
 
-fun TopDecl.argument_struct(params: &List<Param>, is_pub: bool): TopDecl {
+fun TopDecl.argument_struct(params: &List<Param>, is_pub: bool, owned_text: Sym): TopDecl {
     var fields = List.new<Field>()
     var borrows = false
     while param in &params {
-        if (*param.ty).variadic_element() != null { continue }
-        val ty = (*param.ty).field_type()
-        if ty.names_str() { borrows = true }
+        val ty = (*param.ty).field_type(owned_text)
+        if ty.names_str() || (*param.ty).variadic_element() != null { borrows = true }
         fields.push(Field.new(param.span, param.name.as_string(), Box.new(ty), false, is_pub))
     }
     var decl = TopDecl.new(self.span, self.name.as_string(), TopDeclKind.Struct(fields, is_pub))
@@ -77,10 +81,21 @@ fun TopDecl.argument_struct(params: &List<Param>, is_pub: bool): TopDecl {
     return decl
 }
 
-/// A parameter's field type: `str` for a name, the type itself otherwise.
-fun TypeRef.field_type(): TypeRef {
+/// A parameter's field type: `str` for a name, `&T[]` for `T..`, the type
+/// itself otherwise. A slice is of constants, so one of `String` is of `str`.
+fun TypeRef.field_type(owned_text: Sym): TypeRef {
+    val element = self.variadic_element()
+    if element != null {
+        val one = (element ?: self.clone()).field_type(owned_text)
+        val held = if one.names_type(owned_text) { text_type(self.span) } else { one }
+        return TypeRef.new(self.span, TypeRefKind.Named(lang_placeholder(LangItem.Slice), [held]))
+    }
     if self.named_kind() == null { return self.clone() }
-    return TypeRef.new(self.span, TypeRefKind.Named(intern("str"), List.new<TypeRef>()))
+    return text_type(self.span)
+}
+
+fun text_type(span: Span): TypeRef {
+    return TypeRef.new(span, TypeRefKind.Named(intern("str"), List.new<TypeRef>()))
 }
 
 fun TypeRef.names_str(): bool {

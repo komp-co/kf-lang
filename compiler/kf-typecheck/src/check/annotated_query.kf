@@ -24,7 +24,7 @@ import kf_core.intern.Sym
 import kf_core.intern.intern
 import kf_typecheck.note_import_use_named
 import kf_typecheck.find_annotation
-import kf_typecheck.check.decl.name_text
+import kf_typecheck.check.decl.names_as_text
 import kf_core.ast.annotation.*
 import kf_typecheck.types.type_eq
 import kf_typecheck.types.resolve_type_ref
@@ -235,9 +235,9 @@ fun arguments_literal(listed: &AnnotationUse, declared: &DeclaredAnnotation, spa
     var fields = List.new<FieldInit>()
     while i in 0..declared.params.size() {
         val param = declared.params.at(i)
-        if (*param.ty).variadic_element() != null { continue }
         val written = listed.args.at(i)
-        val value = if (*param.ty).named_kind() == null { written.clone() } else { written.name_text() }
+        val takes_names = (*param.ty).argument_type().named_kind() != null
+        val value = if takes_names { written.names_as_text() } else { written.clone() }
         fields.push(FieldInit { span: value.span, name: param.name, value: Box.new(value) })
     }
     return Expr.new(span, ExprKind.StructLit(declared.name, fields))

@@ -110,13 +110,14 @@ fun a_returned_view_of_a_temporary_array_is_an_error(): void {
     val values: &int64[]
 }
 
-fun numbers(): Numbers {
-    return Numbers { values: &[1, 2, 3] }
+fun numbers(last: int64): Numbers {
+    return Numbers { values: &[1, 2, last] }
 }
 
 fun main(): int32 {
-    return numbers().values.size() as int32 - 3
+    return numbers(3).values.size() as int32 - 3
 }
 """)
-    assert_eq(errors.contains("this array is built in the function and freed as it returns"), true, "(#187)")
+    assert_eq(errors.contains("this array is built in the function and freed as it returns"), true,
+        "one holding a value known only as it runs")
 }

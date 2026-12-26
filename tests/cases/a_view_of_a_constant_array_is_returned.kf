@@ -1,0 +1,23 @@
+//! run: exit 0
+//! deps: core
+// An array literal of constants is static storage once it is lent, so a view
+// of it outlives the function that wrote it.
+
+view struct Words {
+    val counts: &int64[]
+    val texts: &str[]
+}
+
+fun words(): Words { return Words { counts: &[1, -2, 4], texts: ["a", "b"] } }
+
+fun overwrite(depth: int32): int32 {
+    val noise: int32[4] = [depth, depth, depth, depth]
+    return if depth == 0 { noise[3] } else { overwrite(depth - 1) + noise[0] }
+}
+
+fun main(): int32 {
+    val held = words()
+    if overwrite(10) != 55 { return 1 }
+    if held.counts.sum() != 3 { return 2 }
+    return if held.texts[1] == "b" { 0 } else { 3 }
+}

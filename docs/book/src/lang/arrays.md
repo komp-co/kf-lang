@@ -106,7 +106,9 @@ fun main(): int32 {
 
 Where a slice is expected, an array or a list, or a borrow of either, lends
 itself as one, and a literal builds an array in place and lends that, with
-no allocation. `&var T[]` writes through to what it views, so its source
+no allocation. A literal of constants is built once, for the whole program, so
+a view of one can be returned; one holding any other value is the function's.
+`&var T[]` writes through to what it views, so its source
 must be a `var` or a `&var` borrow. A slice's element is inferred like any
 other type argument: `fun count<T>(xs: &T[])` takes an `int64[4]` as
 `&int64[]`.
@@ -114,7 +116,7 @@ other type argument: `fun count<T>(xs: &T[])` takes an `int64[4]` as
 `&T[]` is sugar for core's [`Slice<T>`](../libs/core.md#slice) and
 `&var T[]` for `SliceMut<T>`. Each is a [view](memory.md#view-types): it
 follows the rules of the borrow it stands for. It cannot be returned past
-the array it views, cannot be stored in a struct, and while it is still used
+the array it views, cannot be stored in a struct that is not a view, and while it is still used
 its source cannot change:
 
 ```console
