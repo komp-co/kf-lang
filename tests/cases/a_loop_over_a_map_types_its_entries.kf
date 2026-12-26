@@ -1,0 +1,51 @@
+//! run: exit 0
+//! deps: core, alloc
+// `while e in map` types `e.key` and `e.value`, whatever the map holds, in a
+// program that writes the entry's type nowhere.
+
+struct Point { val x: int32 }
+
+struct Pair<A, B> { val first: A, val second: B }
+
+struct Zipped<A, B> { var firsts: ListIter<A>, var seconds: ListIter<B> }
+
+impl<A, B> Iterator<Pair<A, B>> for Zipped<A, B> {
+    mutating fun next(): Pair<A, B>? {
+        val a = self.firsts.next() ?: return null
+        val b = self.seconds.next() ?: return null
+        return Pair<A, B> { first: a, second: b }
+    }
+}
+
+fun main(): int32 {
+    var text = String.from("")
+
+    var counts = HashMap.new<String, int32>()
+    counts.insert(String.from("a"), 1)
+    while e in counts { text.append("${e.key}${e.value} ") }
+
+    var lists = HashMap.new<int32, List<int32>>()
+    lists.insert(2, [7, 8, 9])
+    while e in lists { text.append("${e.key}${e.value.size()} ") }
+
+    var points = HashMap.new<String, Point>()
+    points.insert(String.from("p"), Point { x: 4 })
+    while e in points.entries() { text.append("${e.key}${e.value.x} ") }
+
+    var optionals = HashMap.new<String, int32?>()
+    optionals.insert(String.from("o"), 5)
+    while e in optionals { text.append("${e.key}${e.value ?: 0} ") }
+
+    val numbers: List<int32> = [6]
+    var letters = List.new<String>()
+    letters.push(String.from("z"))
+    var zipped = Zipped<int32, String> { firsts: numbers.iter(), seconds: letters.iter() }
+    val pair = zipped.next() ?: return 1
+    text.append("${pair.first}${pair.second}")
+
+    if text.as_str() != "a1 23 p4 o5 6z" {
+        println(text)
+        return 2
+    }
+    return 0
+}

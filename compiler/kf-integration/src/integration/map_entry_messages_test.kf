@@ -1,0 +1,32 @@
+// An entry a map's loop yields has a type, so a misuse of it is reported by the
+// checker.
+
+import core.assert.assert_eq
+
+import kf_integration.harness.check_messages
+import testing.test
+
+@test
+fun a_map_entry_does_not_fit_another_type(): void {
+    val source = """fun main(): int32 {
+    var ages = HashMap.new<String, int32>()
+    ages.insert(String.from("ada"), 36)
+    while e in ages { val wrong: bool = e.value }
+    return 0
+}
+"""
+    val messages = check_messages("map_entry_value", source)
+    assert_eq(messages, "init type doesn't match declared\n", "the value is an `int32`")
+}
+
+@test
+fun an_unknown_field_of_a_map_entry_is_reported(): void {
+    val source = """fun main(): int32 {
+    var lists = HashMap.new<String, List<int32>>()
+    while e in lists { println(e.valeu.size()) }
+    return 0
+}
+"""
+    val messages = check_messages("map_entry_field", source)
+    assert_eq(messages.contains("valeu"), true, messages)
+}

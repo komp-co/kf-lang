@@ -152,17 +152,16 @@ fun materialize_method_return_instance(ret: Type, binding: &RecvBinding, method_
 // registered for `Branch__T__Option__Never` records `[T, Option<Never>]`;
 // pushing the receiver's bindings through it makes them concrete.
 //
-// A row only: a layout would mean guessing the split and giving the instance
-// glue Mono emits again. `instance_variant_payloads` reads binders through it.
+// A name that does not split gets a row only, since a layout would give the
+// instance glue Mono emits again; `instance_variant_payloads` reads binders
+// through it. One that does gets its layout, and its arguments theirs:
+// `Option<Entry<K, V>>` is where a map's entry type is first named.
 fun Type.register_substituted_return_row(post: &Type, binding: &RecvBinding, span: Span, ctx: &var TypeCtx): void {
     val pre_name = self.instance_name_of()
     val post_name = post.instance_name_of()
     if pre_name.byte_len() == 0 { return }
     if pre_name.as_str().equals(post_name) { return }
     if binding.names.size() == 0 { return }
-    // Only where the name cannot carry the arguments; otherwise
-    // `register_returned_instance` already does better.
-    if !mangled_name_is_ambiguous(post_name, ctx) { return }
     val sp = ctx.sigs
     if unsafe { sp.find_inst(post_name) }.is_some() { return }
     val row = unsafe { sp.find_inst(pre_name) } ?: return
@@ -178,6 +177,10 @@ fun Type.register_substituted_return_row(post: &Type, binding: &RecvBinding, spa
     val args = subst_tref_list(&row.args, &subst)
     // Only when the rebuilt name is exactly the substituted one.
     if !monomorphized_type_name(row.base.clone(), &args).as_str().equals(post_name) { return }
+    if !mangled_name_is_ambiguous(post_name, ctx) {
+        instantiate_generic_layout(row.base, &args, post_name, ctx)
+        return
+    }
     unsafe { sp.insert_inst(GenericInst { mangled: post_name.clone(), base: row.base.clone(), args: args }) }
 }
 

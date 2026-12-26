@@ -1,0 +1,13 @@
+//! asan: clean
+// Each entry a map's loop yields owns its key and value, and is dropped once
+// at the end of its turn.
+
+fun main(): int32 {
+    var names = HashMap.new<String, String>()
+    names.insert(String.from("a key long enough"), String.from("a value long enough"))
+    names.insert(String.from("another long key"), String.from("another long value"))
+    var total: uint64 = 0
+    while e in names { total = total + e.key.byte_len() + e.value.byte_len() }
+    while e in names { println("${e.key} ${e.value}") }
+    return 0
+}

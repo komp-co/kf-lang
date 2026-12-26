@@ -662,6 +662,14 @@ ages.remove(&key)      // true if there was an entry
 ages.size()
 ```
 
+A loop yields each entry, with its `key` and `value`:
+
+```kflat
+while e in ages {
+    println("${e.key} is ${e.value}")    // ada is 36
+}
+```
+
 Written in KFlat with no compiler special-casing — an ordinary generic struct
 over ordinary `List`s.
 
