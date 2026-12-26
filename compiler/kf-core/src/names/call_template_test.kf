@@ -1,0 +1,27 @@
+import core.assert.assert_eq
+import testing.test
+
+@test
+fun a_templates_function_is_written_with_a_bang(): void {
+    assert_eq(CallTemplate.written(CallTemplate.function("log").as_str()), "log!", "back to the name in source")
+}
+
+@test
+fun an_ordinary_function_is_written_as_it_is(): void {
+    assert_eq(CallTemplate.written("log"), "log", "nothing to undo")
+}
+
+@test
+fun a_text_parameter_names_the_one_it_is_for(): void {
+    assert_eq(CallTemplate.text_of(CallTemplate.text("actual").as_str()) ?: "", "actual", "both ways")
+}
+
+@test
+fun a_site_parameter_is_filled(): void {
+    assert_eq(CallTemplate.is_filled(CallTemplate.site("line").as_str()), true, "by the call")
+}
+
+@test
+fun a_lazy_type_has_no_underscore(): void {
+    assert_eq(CallTemplate.lazy_type(12).contains("_"), false, "a callee's type prefix ends at one")
+}

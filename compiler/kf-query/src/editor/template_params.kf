@@ -1,0 +1,24 @@
+// A template called as `log!(...)` is shown as it is written: without the
+// parameters its calls fill, and with `lazy String` for a lazy one's type.
+
+import kf_core.ast.declaration.Param
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.TypeRefKind
+import kf_core.intern.intern
+import kf_core.names.CallTemplate
+import kf_interface.emit.tyref_to_source
+
+/// The parameters a call gives, as their declaration writes them.
+fun List<Param>.written_params(): List<Param> {
+    var out: List<Param> = []
+    while param in &self {
+        if CallTemplate.is_filled(param.name.as_str()) { continue }
+        val lazy = param.lazy.clone() ?: {
+            out.push(param.clone())
+            continue
+        }
+        val written = intern("lazy ${(*lazy).tyref_to_source()}")
+        out.push(param.retyped(Box.new(TypeRef.new(param.span, TypeRefKind.Named(written, [])))))
+    }
+    return out
+}

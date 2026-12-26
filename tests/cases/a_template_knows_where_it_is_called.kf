@@ -1,0 +1,14 @@
+//! run: exit 0
+//! deps: core, alloc
+
+template line!(): int32 { return site.line }
+
+template through!(): int32 { return line!() * 100 + site.column }
+
+fun main(): int32 {
+    if line!() != 9 { return 1 }
+    if through!() != 1008 { return 2 }
+    return if site_file!().ends_with(".kf") { 0 } else { 3 }
+}
+
+template site_file!(): str { return site.file }

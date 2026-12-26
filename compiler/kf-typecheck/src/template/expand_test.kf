@@ -225,7 +225,7 @@ fun member_loop(body: List<Stmt>): List<Stmt> {
 
 fun build_call(binder: str, value: Expr): Expr {
     var params = List.new<Param>()
-    params.push(Param { span: Span.none(), name: intern(binder), ty: Box.new(named("_")), default: null })
+    params.push(Param.new(Span.none(), String.from(binder), Box.new(named("_"))))
     var body = List.new<Stmt>()
     body.push(Stmt.new(Span.none(), StmtKind.Expression(Box.new(value))))
     val lambda = Expr.new(Span.none(), ExprKind.Lambda(params, body))

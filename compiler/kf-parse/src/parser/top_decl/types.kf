@@ -214,7 +214,9 @@ impl Parser {
         unsafe { self.advance() }
         if is_op(self.peek(), Operator.Colon) {
             unsafe { self.advance() }
+            val lazy = self.take_lazy()
             var param = Param.new(name_tok_span, name, self.parse_type_ref_ptr())
+            if lazy { param.lazy = Box.new((*param.ty).clone()) }
             self.reject_variadic()
             if is_op(self.peek(), Operator.Eq) {
                 unsafe { self.advance() }

@@ -6,17 +6,21 @@ import kf_core.ast.declaration.Field
 import kf_core.ast.declaration.Param
 import kf_core.ast.declaration.TopDecl
 import kf_core.diagnostic.*
+import kf_core.names.CallTemplate
 
-/// `too_many_parameters`: more than `max`, `self` aside.
+/// `too_many_parameters`: more than `max`, `self` and what a template's calls
+/// fill aside.
 pub fun check_parameter_count(name: str, at: Span, params: &List<Param>, walk: &var LintWalk): void {
     val max = walk.options.get("too_many_parameters", "max")
     var count: int64 = 0
     while param in &params {
-        if param.name.as_str() != "self" { count = count + 1 }
+        val given = param.name.as_str() != "self" && !CallTemplate.is_filled(param.name.as_str())
+        if given { count = count + 1 }
     }
     if count <= max { return }
+    val shown = CallTemplate.written(name)
     walk.found.push(
-        Diagnostic.lint_at("too_many_parameters", at, "`${name}` takes ${count} parameters; the most is ${max}")
+        Diagnostic.lint_at("too_many_parameters", at, "`${shown}` takes ${count} parameters; the most is ${max}")
     )
 }
 
@@ -29,7 +33,8 @@ pub fun check_function_length(name: str, at: Span, decl: &TopDecl, smap: &Source
     val lines = (last - first + 1) as int64
     val max = walk.options.get("long_function", "max_lines")
     if lines <= max { return }
-    walk.found.push(Diagnostic.lint_at("long_function", at, "`${name}` is ${lines} lines long; the most is ${max}"))
+    val shown = CallTemplate.written(name)
+    walk.found.push(Diagnostic.lint_at("long_function", at, "`${shown}` is ${lines} lines long; the most is ${max}"))
 }
 
 /// `too_many_fields`: a struct holding more than `max`.

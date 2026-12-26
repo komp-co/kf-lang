@@ -11,16 +11,21 @@ pub struct Param {
     pub val ty: Box<TypeRef>
     /// `= value` after the type: a constant a call may leave the argument to.
     pub var default: Box<Expr>?
+    /// `T` of a template's `name: lazy T`, whose argument is passed as a
+    /// lambda; `ty` is that lambda's type parameter.
+    pub var lazy: Box<TypeRef>?
 }
 
 impl Param {
     pub static fun new(span: Span, name: String, ty: Ptr<TypeRef>): Param {
-        return Param { span: span, name: intern(name), ty: ty, default: null }
+        return Param { span: span, name: intern(name), ty: ty, default: null, lazy: null }
     }
 
     /// The same parameter, default included, at another type.
     pub fun retyped(ty: Ptr<TypeRef>): Param {
-        return Param { span: self.span, name: self.name, ty: ty, default: self.default.clone() }
+        return Param {
+            span: self.span, name: self.name, ty: ty, default: self.default.clone(), lazy: self.lazy.clone()
+        }
     }
 
     /// False for a lambda's parameter written without a type, whose `ty` is

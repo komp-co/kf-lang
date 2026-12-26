@@ -24,6 +24,7 @@ impl Parser {
             Identifier(_) => {
                 if self.at_annotation_decl() { return self.parse_annotation_decl(span, false) }
                 if self.at_template_decl() { return self.parse_template_decl(span) }
+                if self.at_call_template_decl() { return self.parse_call_template_decl(span, false) }
                 if self.at_sealed_trait() { return self.parse_sealed_trait(span, false) }
                 if self.at_view_type() { return self.parse_view_type(span, false) }
                 if self.at_consuming() { return self.parse_top_consuming(span, false) }
@@ -194,6 +195,7 @@ impl Parser {
         if self.at_annotation_decl() {
             return self.parse_annotation_decl(span, is_pub)
         }
+        if self.at_call_template_decl() { return self.parse_call_template_decl(span, is_pub) }
         if self.at_template_decl() {
             val written = if is_pub { "pub" } else { "internal" }
             self.parse_err(span, "a template takes its visibility from its annotation: drop the `${written}`")

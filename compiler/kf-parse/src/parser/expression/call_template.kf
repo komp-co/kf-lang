@@ -1,0 +1,111 @@
+// `log!(level, message)`, a template called as an expression, and what a
+// template's body reads about its call: `site.line`, `actual.text`, and a
+// lazy parameter's value.
+
+import kf_core.span.*
+import kf_core.ast.types.*
+import kf_core.ast.expression.*
+import kf_core.intern.*
+import kf_core.names.CallTemplate
+import kf_parse.parser.*
+
+val SITE_FACTS: str[] = ["file", "line", "column"]
+
+impl Parser {
+    /// `!` then `(` or `<`, with nothing between: a template's call, after
+    /// its name.
+    fun at_template_bang(): bool {
+        val bang = self.peek()
+        val next = self.peek_at(1)
+        if !is_op(bang, Operator.Bang) || bang.span.start != self.last_consumed_end() { return false }
+        if next.span.start != bang.span.end { return false }
+        return is_op(next, Operator.LParen) || is_op(next, Operator.Lt)
+    }
+
+    /// `(args)` or `<T>(args)` after `name!`. A call inside a template
+    /// passes on the site it was called from.
+    mutating fun parse_template_call(name: str, span: Span): Expr {
+        self.advance() // consume `!`
+        var type_args = List.new<TypeRef>()
+        val typed = is_op(self.peek(), Operator.Lt)
+        if typed && !self.parse_type_argument_list(&var type_args, false) { return Expr.new_poison(span) }
+        val args = self.parse_template_args(name)
+        var call = Expr.new(self.span_through_last(span), ExprKind.Call(intern(CallTemplate.function(name)), args))
+        call.name_span = span
+        call.type_args = type_args
+        call.type_args_written = typed
+        return call
+    }
+
+    /// What is written, then the source of each argument, named by the
+    /// argument's position.
+    mutating fun parse_template_args(name: str): List<Expr> {
+        var args = self.parse_arg_list()
+        var spans = self.argument_spans.clone()
+        val first = self.peek().span
+        val trailing = self.parse_trailing_lambda("${name}!")
+        if trailing != null {
+            args.push(trailing!!)
+            spans.push(self.span_through_last(first))
+        }
+        while i in 0..spans.size() {
+            var text = Expr.new(*spans.at(i), ExprKind.LitStr(""))
+            text.arg_name = intern(CallTemplate.text("${i}"))
+            args.push(text)
+        }
+        if self.call_template != null {
+            while fact in SITE_FACTS {
+                val param = intern(CallTemplate.site(fact))
+                var passed = Expr.new(Span.none(), ExprKind.Variable(param))
+                passed.arg_name = param
+                args.push(passed)
+            }
+        }
+        return args
+    }
+
+    /// What `name` reads in a template's body beyond a variable, or null.
+    mutating fun parse_template_fact(name: Sym, span: Span): Expr? {
+        val template = self.call_template ?: return null
+        val param = template.param_named(name)
+        if self.at_fact_read() {
+            val fact = self.peek_at(1)
+            if name.as_str() == "site" && param == null {
+                val said = fact.tok_str()
+                val found = SITE_FACTS.position(|known| fact.is_word(*known))
+                self.advance()
+                self.advance()
+                val whole = self.span_through_last(span)
+                if found != null {
+                    return Expr.new(whole, ExprKind.Variable(intern(CallTemplate.site(SITE_FACTS[found!!]))))
+                }
+                self.parse_err(whole, "a call's `site` has no fact ${said}: it has `file`, `line` and `column`")
+                return Expr.new_poison(whole)
+            }
+            if fact.is_word("text") && param != null {
+                self.advance()
+                self.advance()
+                val whole = self.span_through_last(span)
+                return Expr.new(whole, ExprKind.Variable(intern(CallTemplate.text(name.as_str()))))
+            }
+        }
+        val found = param ?: return null
+        val ty = found.lazy ?: return null
+        return lazy_read(name, ty, span)
+    }
+
+    /// `.` then a name that is not called.
+    fun at_fact_read(): bool {
+        if !is_op(self.peek(), Operator.Dot) || !is_identifier(self.peek_at(1)) { return false }
+        return !is_op(self.peek_at(2), Operator.LParen)
+    }
+}
+
+/// `name.kf_lazy_read() as T`: the argument, evaluated here, at the type the
+/// parameter was written with. A local that took the name since is only known
+/// to the checker.
+fun lazy_read(name: Sym, ty: TypeRef, span: Span): Expr {
+    val receiver = Box.new(Expr.new(span, ExprKind.Variable(name)))
+    val call = Box.new(Expr.new(span, ExprKind.MethodCall(receiver, intern(CallTemplate.lazy_read()), [])))
+    return Expr.new(span, ExprKind.Cast(call, Box.new(ty)))
+}

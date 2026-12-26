@@ -336,7 +336,9 @@ fun expanded_params(params: &List<Param>, x: &var Expansion): List<Param> {
             continue
         }
         val ty = Box.new(param.ty.expanded_type(x))
-        out.push(Param { span: param.span, name: name, ty: ty, default: param.default.clone() })
+        out.push(Param {
+            span: param.span, name: name, ty: ty, default: param.default.clone(), lazy: param.lazy.clone()
+        })
     }
     return out
 }

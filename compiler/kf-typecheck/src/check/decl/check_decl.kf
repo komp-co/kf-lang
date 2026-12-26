@@ -12,6 +12,7 @@ import kf_typecheck.*
 import kf_core.span.SourceMap
 import kf_core.span.Span
 import kf_core.intern.*
+import kf_typecheck.check.borrow_sources
 import kf_typecheck.check.borrow.infer_borrow_origin
 import kf_typecheck.check.borrow.reject_unsayable_origin
 
@@ -353,8 +354,8 @@ fun register_fn_sig(metadata_owner: Ptr<TopDecl>, fn_name: String, params: &List
         ptys.push(pty)
     }
     val sp = sig_ptr
-    reject_unsayable_origin(&ptys, &ret_ty, false, ret_tr.span, &var ctx0)
-    val borrows = infer_borrow_origin(&ptys, &ret_ty, false, sp)
+    reject_unsayable_origin(&params.borrow_sources(&ptys), &ret_ty, false, ret_tr.span, &var ctx0)
+    val borrows = infer_borrow_origin(&params.borrow_sources(&ptys), &ret_ty, false, sp)
     val owner = unsafe { &*metadata_owner }
     unsafe { (*sp).record_params(fn_name, &params) }
     insert_fn_sig(sp, metadata_owner, FnSignature { name: fn_name, params: ptys, ret: ret_ty, generics: generics, is_static: false, is_mutating: false, is_consuming: false, owner_module: owner_module, owner_crate: owner_crate, is_pub: is_pub, borrows: borrows, is_prelude: owner.has_annotation("prelude"),

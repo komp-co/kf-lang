@@ -113,7 +113,7 @@ fun List<Param>.with_defaults_of(written: &List<Param>): List<Param> {
             if other.name.id != param.name.id { continue }
             copied.default = other.default.clone()
             if (*other.ty).named_kind() == null && (*other.ty).variadic_element() == null { continue }
-            copied = Param { span: param.span, name: param.name, ty: Box.new((*other.ty).clone()), default: null }
+            copied = Param.new(param.span, param.name.as_string(), Box.new((*other.ty).clone()))
         }
         out.push(copied)
     }

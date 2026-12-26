@@ -1,0 +1,122 @@
+// `template log!<T>(level: Level, message: lazy String): R { ... }`, a
+// template called as an expression. It is a function that also takes what its
+// call has to say: where it is and how its arguments are written.
+
+import kf_core.span.*
+import kf_core.ast.declaration.*
+import kf_core.ast.types.*
+import kf_core.intern.*
+import kf_core.names.CallTemplate
+import kf_parse.parser.*
+
+/// The template whose body is being parsed, by its parameters.
+@derive(Clone)
+pub struct TemplateScope {
+    pub val params: List<TemplateParam>
+}
+
+@derive(Clone)
+pub struct TemplateParam {
+    pub val name: Sym
+    /// The type of the value a lazy parameter gives.
+    pub val lazy: TypeRef?
+}
+
+impl TemplateScope {
+    pub fun param_named(name: Sym): TemplateParam? {
+        while param in &self.params {
+            if param.name.id == name.id { return param.clone() }
+        }
+        return null
+    }
+}
+
+impl Parser {
+    /// `template NAME!`, which no other declaration starts with.
+    fun at_call_template_decl(): bool {
+        return self.at_word("template") && self.peek_at(1).is_identifier() && is_op(self.peek_at(2), Operator.Bang)
+    }
+
+    mutating fun parse_call_template_decl(span: Span, is_pub: bool): TopDecl {
+        self.advance() // consume `template`
+        val name_at = self.peek().span
+        val name = self.expect_name("template")
+        self.advance()
+        self.advance() // consume `!`
+        var generics = self.parse_type_params()
+        self.call_template = TemplateScope { params: [] }
+        val written = self.parse_param_list()
+        var params: List<Param> = []
+        var scope: List<TemplateParam> = []
+        var texts: List<Param> = []
+        while param in &written {
+            texts.push(filled_param(CallTemplate.text(param.name.as_str()), "str"))
+            val lazy = param.lazy.clone() ?: {
+                scope.push(TemplateParam { name: param.name, lazy: null })
+                params.push(param.clone())
+                continue
+            }
+            val lambda = CallTemplate.lazy_type(params.size())
+            if param.default != null { self.parse_err(param.span, "a `lazy` parameter takes no default") }
+            generics.push(self.lazy_type_param(param.span, &*lazy, lambda, &generics))
+            scope.push(TemplateParam { name: param.name, lazy: (*lazy).clone() })
+            var taken = param.retyped(Box.new(plain_type(lambda, param.span)))
+            taken.default = null
+            params.push(taken)
+        }
+        params.push(filled_param(CallTemplate.site("file"), "str"))
+        params.push(filled_param(CallTemplate.site("line"), "int32"))
+        params.push(filled_param(CallTemplate.site("column"), "int32"))
+        params.extend(texts)
+        val ret = self.parse_fun_ret(span)
+        self.call_template = TemplateScope { params: scope }
+        val body = self.parse_fun_body(ret)
+        self.call_template = null
+        val kind = TopDeclKind.Function(params, ret, body, is_pub, false, false, false)
+        var td = TopDecl.new(span, CallTemplate.function(name), kind)
+        td.name_span = name_at
+        td.generics = generics
+        return td
+    }
+
+    /// The type parameter `name`, standing for the lambda that gives `ty`.
+    mutating fun lazy_type_param(span: Span, ty: &TypeRef, name: str, generics: &List<TypeParam>): TypeParam {
+        while declared in generics {
+            if !ty.names(declared.name) { continue }
+            val why = "a `lazy` parameter's type cannot name the template's type parameter `${declared.name.as_str()}`"
+            self.parse_err(span, why)
+        }
+        var out = TypeParam.new(span, String.from(name))
+        out.bounds = [plain_type("Call0", span)]
+        return out
+    }
+
+    /// Consumes the `lazy` of `message: lazy String`; a type may be named so.
+    mutating fun take_lazy(): bool {
+        if self.call_template == null || !self.at_word("lazy") { return false }
+        val next = self.peek_at(1)
+        if is_op(next, Operator.Comma) || is_op(next, Operator.RParen) || is_op(next, Operator.Eq) { return false }
+        self.advance()
+        return true
+    }
+}
+
+fun filled_param(name: String, type_name: str): Param {
+    return Param.new(Span.none(), name, Box.new(plain_type(type_name, Span.none())))
+}
+
+fun plain_type(name: str, span: Span): TypeRef {
+    return TypeRef.new(span, TypeRefKind.Named(intern(name), []))
+}
+
+fun TypeRef.names(name: Sym): bool {
+    return when (self.kind) {
+        Named(written, args) => written.id == name.id || args.any(|arg| arg.names(name))
+        DynTrait(_trait_name, args) => args.any(|arg| arg.names(name))
+        Function(params, ret) => params.any(|param| param.names(name)) || ret.names(name)
+        Reference(_is_mut, inner) => inner.names(name)
+        Array(inner, _count) => inner.names(name)
+        Projection(owner, _member) => owner.names(name)
+        _ => false
+    }
+}

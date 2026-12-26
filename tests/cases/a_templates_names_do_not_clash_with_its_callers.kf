@@ -1,0 +1,14 @@
+//! run: exit 0
+//! deps: core, alloc
+
+fun log(): int32 { return 1 }
+
+template log!(first: lazy int32): int32 {
+    val x = 10
+    return first + x
+}
+
+fun main(): int32 {
+    val x = 2
+    return log!(x + log()) - 13
+}

@@ -1,0 +1,20 @@
+//! asan: clean
+// A template's owned and lazy arguments, read never, once and twice, and a
+// value it gives back.
+
+template keep!(value: String): String { return value }
+
+template said!(times: int32, message: lazy String): String {
+    var out = String.from(message.text)
+    while i in 0..times { out.append(message) }
+    return out
+}
+
+fun main(): int32 {
+    val name = String.from("name")
+    println(said!(0, "never ${name}"))
+    println(said!(2, "twice ${name}"))
+    println(said!(1, name.clone()))
+    println(keep!("kept ${name}"))
+    return 0
+}

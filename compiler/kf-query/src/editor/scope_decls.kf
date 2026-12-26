@@ -4,6 +4,7 @@
 import kf_core.ast.types.TypeRef
 import kf_core.ast.declaration.Param
 import kf_core.ast.declaration.TopDecl
+import kf_core.names.CallTemplate
 import kf_core.intern.Sym
 import kf_typecheck.*
 
@@ -16,7 +17,8 @@ fun collect_crate_decls(decls: &List<TopDecl>, crate: &TypedCrate, out: &var Lis
         when (td.kind) {
             Function(params, ret, _body, is_pub, _u, _mut, _st) => {
                 if !td.is_a_test() && td.function_is_callable_here(is_pub, own, crate) {
-                    add_item(out, seen, td.name.as_str(), "function", fn_detail(&params, ret).as_str())
+                    val name = CallTemplate.written(td.name.as_str())
+                    add_item(out, seen, name, "function", fn_detail(&params.written_params(), ret).as_str())
                 }
             }
             Struct(_fields, _pub) => add_item(out, seen, td.name.as_str(), "struct", "")
@@ -63,7 +65,7 @@ fun TypedCrate.collect_imported_sigs(out: &var List<ScopeItem>, seen: &var List<
     var i = 0
     while i < sigs.sigs.size() {
         val sig = sigs.sigs.at(i)
-        if sig.is_pub && !sig.is_static {
+        if sig.is_pub && !sig.is_static && !CallTemplate.is_function(sig.name) {
             if !is_method_name(sig.name, sigs) {
                 if unsafe { self.sigs.file_admits(self.file_id, sig.owner_module, sig.name) } {
                     add_item(out, seen, sig.name, "function", sig.sig_detail(self).as_str())

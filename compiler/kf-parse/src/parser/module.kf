@@ -1,6 +1,7 @@
 import kf_core.span.*
 import kf_core.ast.*
 import kf_core.ast.declaration.TopDecl
+import kf_core.names.CallTemplate
 import kf_core.intern.*
 import kf_parse.lexer.*
 
@@ -181,8 +182,10 @@ impl Parser {
                 val next = self.peek()
                 when (next.kind) {
                     Identifier(s) => {
-                        path.push(s.as_string())
-                        unsafe { self.advance() }
+                        self.advance()
+                        // `import log.log!`: a template, by the name its calls use.
+                        val of_template = self.take_op(Operator.Bang)
+                        path.push(if of_template { CallTemplate.function(s.as_str()) } else { s.as_string() })
                     }
                     KeywordTok(_) => break
                     Op(_) => break

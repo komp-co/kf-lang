@@ -1,0 +1,9 @@
+//! run: exit 0
+//! deps: core, alloc
+
+template twice!(message: lazy String): String {
+    val message = message
+    return "${message}${message}"
+}
+
+fun main(): int32 { return if twice!("ab") == "abab" { 0 } else { 1 } }

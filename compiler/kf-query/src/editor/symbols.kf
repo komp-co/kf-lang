@@ -4,6 +4,7 @@
 import kf_core.ast.Module
 import kf_core.ast.types.TypeRef
 import kf_core.ast.declaration.*
+import kf_core.names.CallTemplate
 import kf_interface.emit.tyref_to_source
 import json.writer.*
 
@@ -139,11 +140,11 @@ fun render_variant_list(variants: &List<Variant>): String {
 /// An extension as `Point.area`.
 fun TopDecl.symbol_name_of(): String {
     if self.is_extension() { return self.extension_display_name() }
-    return self.name.as_string()
+    return CallTemplate.written(self.name.as_str())
 }
 
 /// Without an extension's `self`.
 fun TopDecl.callable_params(params: &List<Param>): List<Param> {
     if self.is_extension() { return extension_written_params(params) }
-    return params.clone()
+    return params.written_params()
 }

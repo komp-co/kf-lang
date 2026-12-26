@@ -19,6 +19,7 @@ import kf_typecheck.traits.register_assoc_bindings_decl
 import kf_typecheck.traits.register_struct
 import kf_typecheck.*
 import kf_core.intern.intern
+import kf_core.names.CName
 import kf_typecheck.check.decl.register_type_identity
 import kf_typecheck.check.decl.register_sigs
 
@@ -92,7 +93,7 @@ fun lambda_struct_ty(name: String, span: Span): Type {
 /// Per lambda, carrying the enclosing function's name for readable C.
 /// CONSTRAINT: single underscores only; `__` would read as a generic instance.
 mutating fun TypeCtx.fresh_lambda_name(): String {
-    var out = "Lambda_${self.fn_owner.as_str()}_"
+    var out = "${CName.lambda_prefix()}${self.fn_owner.as_str()}_"
     val n = unsafe { (*self.sigs).synth_decls.size() }
     out.append("${n}".as_str())
     return out
@@ -161,8 +162,11 @@ fun List<LambdaCapture>.names_a_type_parameter(span: Span, ctx: &var TypeCtx): b
     while capture in &self {
         val ty = ctx.lookup(capture.name)
         if !ty.mentions_any(&ctx.generics) { continue }
-        val shown = ty.display_type(ctx)
-        val why = "its type `${shown}` names a type parameter of the function the lambda is in"
+        val why = if ty.is_lazy_lambda() {
+            "it is a `lazy` parameter; read it into a `val` before the lambda"
+        } else {
+            "its type `${ty.display_type(ctx)}` names a type parameter of the function the lambda is in"
+        }
         emit_lambda_err(span, "a lambda cannot capture `${capture.name}`: ${why}", ctx)
         return true
     }

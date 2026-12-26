@@ -1,0 +1,9 @@
+//! run: exit 0
+//! deps: core, alloc
+
+template larger!<T: Compare + Clone>(a: T, b: T): T {
+    if a > b { return a }
+    return b
+}
+
+fun main(): int32 { return larger!(larger!(1, 3), 2) - 3 }

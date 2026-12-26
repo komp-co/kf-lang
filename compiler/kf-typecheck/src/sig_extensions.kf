@@ -1,5 +1,6 @@
 // Which registered names are extensions, and what each is called.
 
+import kf_core.names.CallTemplate
 import kf_core.intern.Sym
 
 impl SigTable {
@@ -25,7 +26,7 @@ impl SigTable {
 
     /// An extension's own name for its hidden one; others unchanged.
     pub fun surface_name(name: str): String {
-        val at = self.ext_by_link.first(name) ?: return String.from(name)
+        val at = self.ext_by_link.first(name) ?: return CallTemplate.written(name)
         return self.ext_names.get(at).as_string()
     }
 

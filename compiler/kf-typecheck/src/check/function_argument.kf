@@ -30,7 +30,7 @@ mutating fun Expr.wrap_function_in_lambda(): bool {
         val written = parts.params.at(i).type_to_type_ref(self.span)
         if written.type_ref_is_poison() { return false }
         val name = intern("argument_${i}")
-        params.push(Param { span: self.span, name: name, ty: Box.new(written), default: null })
+        params.push(Param.new(self.span, name.as_string(), Box.new(written)))
         forwarded.push(Expr.new(self.span, ExprKind.Variable(name)))
     }
     val call = Expr.new(self.span, ExprKind.CallValue(Box.new(self.clone()), forwarded))

@@ -1,0 +1,9 @@
+//! build: fail
+//! deps: core, alloc
+
+template log!(message: lazy String) { println(message) }
+
+fun main(): int32 {
+    log!(5)
+    return 0
+}

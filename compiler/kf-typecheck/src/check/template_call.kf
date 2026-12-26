@@ -1,0 +1,163 @@
+// A call of a template, `log!(level, message)`: its lazy arguments become
+// lambdas, and what the template reads about the call is filled in.
+
+import kf_core.ast.declaration.*
+import kf_core.ast.expression.*
+import kf_core.ast.statement.*
+import kf_core.ast.types.*
+import kf_core.intern.*
+import kf_core.names.CallTemplate
+import kf_core.span.*
+import kf_typecheck.place_in
+import kf_typecheck.types.*
+
+/// Readies the arguments of a call of `name` when it is a template: what each
+/// is for, and the lambda of a lazy one.
+pub mutating fun List<Expr>.bind_template_call(name: str, through: Sym, written: DeclId?, span: Span,
+    ctx: &var TypeCtx): void {
+    if !CallTemplate.is_function(name) { return }
+    val template = ctx.sig_table().lookup_callee(name, through, written, ctx.owner_file, ctx.owner_crate,
+        ctx.owner_module) ?: return
+    self.bind_template_arguments(template, ctx)
+    ctx.rename_arguments(span, self)
+}
+
+/// Of `types`, those of the parameters a returned borrow can come from. What a
+/// template's call fills is a literal, never an origin.
+pub fun List<Param>.borrow_sources(types: &List<Type>): List<Type> {
+    var out: List<Type> = []
+    while i in 0..types.size() {
+        if !CallTemplate.is_filled(self.at(i).name.as_str()) { out.push(types.at(i).clone()) }
+    }
+    return out
+}
+
+/// Wraps each argument of a lazy parameter in the lambda that evaluates it,
+/// and names each argument's source after the parameter it is for. The parser
+/// passes the source of argument 0 as `kf_text_0`.
+/// CONSTRAINT: runs before the arguments are typed, as a lambda's body is
+/// typed in a scope of its own.
+mutating fun List<Expr>.bind_template_arguments(template: &FnSignature, ctx: &TypeCtx): void {
+    val listed = ctx.sig_table().param_lists.get(&template.name) ?: return
+    val params = listed.clone()
+    val given = self.filter(|argument| !CallTemplate.is_filled(argument.arg_name.as_str()))
+    var passed = self.filter(|argument| argument.arg_name.as_str().starts_with(CallTemplate.site("")))
+    var bound: List<Expr> = []
+    while i in 0..given.size() {
+        var argument = given.at(i).clone()
+        val name = argument.arg_name
+        val at = if name.as_str().byte_len() == 0 { i } else { params.index_named(name) ?: params.size() }
+        if at < params.size() && !CallTemplate.is_filled(params.at(at).name.as_str()) {
+            passed.extend(self.source_of(i, params.at(at).name, ctx))
+            argument = argument.as_passed_to(params.at(at), ctx)
+        }
+        bound.push(argument)
+    }
+    bound.extend(passed)
+    *self = bound
+}
+
+/// The argument, or for a lazy `param` the lambda that evaluates it.
+fun Expr.as_passed_to(param: &Param, ctx: &TypeCtx): Expr {
+    val lazy = param.lazy.clone() ?: return self.clone()
+    var out = self.lazy_lambda(&*lazy, ctx)
+    out.arg_name = self.arg_name
+    return out
+}
+
+/// The argument giving `param` the source of the argument at `position`; none
+/// for a call no source holds.
+fun List<Expr>.source_of(position: uint64, param: Sym, ctx: &TypeCtx): List<Expr> {
+    val at = intern(CallTemplate.text("${position}"))
+    val parsed = self.find(|argument| argument.arg_name.id == at.id)?.clone() ?: return []
+    val smap = ctx.sig_table().smap
+    var text = Expr.new(parsed.span, ExprKind.LitStr(smap.source_text(parsed.span)))
+    text.arg_name = intern(CallTemplate.text(param.as_str()))
+    return [text]
+}
+
+/// `|| { val kf_value: T = self  kf_value }`. A template's own lazy parameter
+/// is already such a lambda, and is passed on as it is.
+fun Expr.lazy_lambda(ty: &TypeRef, ctx: &TypeCtx): Expr {
+    val passed = self.lazy_source(ctx)
+    if passed != null { return passed!! }
+    val value = intern("kf_value")
+    var argument = self.clone()
+    argument.arg_name = intern("")
+    val read = Box.new(Expr.new(self.span, ExprKind.Variable(value)))
+    return Expr.new(self.span, ExprKind.Lambda([], [
+        Stmt.new(self.span, StmtKind.LetVal(value, Option.Some(Box.new(ty.clone())), Box.new(argument))),
+        Stmt.new(self.span, StmtKind.Expression(read))
+    ]))
+}
+
+/// `message`, where this is a template's read of a parameter still lazy here.
+fun Expr.lazy_source(ctx: &TypeCtx): Expr? {
+    val source = self.read_source() ?: return null
+    val name = when (source.kind) {
+        Variable(written) => written.as_string()
+        _ => ""
+    }
+    return if ctx.lookup(name).is_lazy_lambda() { source } else { null }
+}
+
+/// The variable a parsed `message.kf_lazy_read() as T` reads.
+fun Expr.read_source(): Expr? {
+    return when (self.kind) {
+        Cast(call, _ty) => when (call.kind) {
+            MethodCall(receiver, method, _args) => {
+                if method.as_str() == CallTemplate.lazy_read() { (*receiver).clone() } else { null }
+            }
+            _ => null
+        }
+        _ => null
+    }
+}
+
+pub fun Type.is_lazy_lambda(): bool {
+    return self.kind.kind_tag() == TAG_GENERIC() && CallTemplate.is_lazy_type(self.kind.generic_name())
+}
+
+/// A lazy parameter's read becomes its lambda's call, at the type written:
+/// the lambda gives a value of that type and no other. Where a local has taken
+/// the name, it is a plain read. False for any other cast.
+pub mutating fun Expr.check_lazy_read(ctx: &var TypeCtx): bool {
+    val source = self.read_source() ?: return false
+    val lazy = self.lazy_source(ctx).is_some()
+    when (self.kind) {
+        Cast(_call, written) => {
+            val kind = if lazy { ExprKind.MethodCall(Box.new(source), intern("call"), []) } else { source.kind }
+            var read = Expr.new(self.span, kind)
+            read.arg_name = self.arg_name
+            check_expr(&var read, ctx)
+            if lazy { read.ty = (*written).resolve_type_ref(ctx) }
+            *self = read
+        }
+        _ => {}
+    }
+    return true
+}
+
+/// What `param` holds of a call at `span`, whose arguments so far are
+/// `arguments`: its file, line or column, or how the default left for an argument is written.
+pub fun Param.filled_by_call(params: &List<Param>, arguments: &List<Expr>, span: Span, ctx: &var TypeCtx): Expr {
+    val name = self.name.as_str()
+    val written = CallTemplate.text_of(name)
+    var out = Expr.new(span, ExprKind.LitInt(0))
+    if written != null {
+        // Left out, so the default is what it holds.
+        val at = params.index_named(intern(written!!)) ?: return out
+        out.kind = ExprKind.LitStr(arguments.at(at).argument_source())
+    } else {
+        val place = place_in(ctx.sig_table().smap, span, ctx.owner_module)
+        out.kind = if CallTemplate.site("line").as_str() == name {
+            ExprKind.LitInt(place.line as int64)
+        } else if CallTemplate.site("column").as_str() == name {
+            ExprKind.LitInt(place.col as int64)
+        } else {
+            ExprKind.LitStr(place.file_path)
+        }
+    }
+    check_expr(&var out, ctx)
+    return out
+}

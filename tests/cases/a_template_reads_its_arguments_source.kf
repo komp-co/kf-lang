@@ -1,0 +1,18 @@
+//! run: exit 0
+//! deps: core, alloc
+
+template text!<T>(value: T): str { return value.text }
+
+template default_text!(n: int32 = -2): str { return n.text }
+
+fun main(): int32 {
+    val xs = [1, 2]
+    val name = "x"
+    if text!((1 + 2) * 3) != "(1 + 2) * 3" { return 1 }
+    if text!(xs[1]) != "xs[1]" { return 2 }
+    if text!( value = xs.size() as int32 ) != "xs.size() as int32" { return 3 }
+    if text!("a ${name}") != "\"a \${name}\"" { return 4 }
+    if text!(-xs[0]) != "-xs[0]" { return 5 }
+    if default_text!() != "-2" { return 6 }
+    return 0
+}

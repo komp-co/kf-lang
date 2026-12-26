@@ -1,6 +1,7 @@
 // Named arguments and defaults: a call's written arguments become one per
 // parameter, in the parameters' order, before its arity is checked.
 
+import kf_core.names.CallTemplate
 import kf_core.span.Span
 import kf_core.intern.Sym
 import kf_core.intern.intern
@@ -44,7 +45,16 @@ pub fun arrange_arguments(args: &var List<Expr>, types: &var List<Type>, target:
     if args.size() < target.arity - params.size() { return true }
     val receivers = target.arity - params.size()
     val written = args.size() - receivers
-    if !named && (written >= params.size() || !params.defaults_cover(written)) { return true }
+    val in_template = CallTemplate.is_function(target.callee)
+    if !named && !in_template && (written >= params.size() || !params.defaults_cover(written)) { return true }
+    if in_template {
+        val taken = params.count(|param| !CallTemplate.is_filled(param.name.as_str()))
+        val given = args.count(|argument| !CallTemplate.is_filled(argument.arg_name.as_str()))
+        if given > taken {
+            val counted = if taken == 1 { "1 argument" } else { "${taken} arguments" }
+            return call_argument_error(span, "`${target.shown}` takes ${counted}, found ${given}", ctx)
+        }
+    }
     var slots = List.new<int64>()
     while _p in &params { slots.push(-1) }
     var next: uint64 = 0
@@ -84,6 +94,13 @@ pub fun arrange_arguments(args: &var List<Expr>, types: &var List<Type>, target:
             arranged.push(moved)
             arranged_types.push(types.at(slot as uint64).clone())
         } else {
+            if CallTemplate.is_filled(params.at(j).name.as_str()) {
+                if missing.size() > 0 { continue }
+                val filled = params.at(j).filled_by_call(&params, &arranged, span, ctx)
+                arranged_types.push(filled.ty.clone())
+                arranged.push(filled)
+                continue
+            }
             val default = params.at(j).default_value(target, receivers + j, ctx)
             if default == null {
                 missing.push(params.at(j).name.as_string())
@@ -252,6 +269,12 @@ pub mutating fun TypeCtx.take_argument_names(span: Span): List<Sym> {
     }
     self.named_calls = kept
     return names
+}
+
+/// Records the names `args` now carry for the call at `span`.
+pub mutating fun TypeCtx.rename_arguments(span: Span, args: &List<Expr>): void {
+    val _written = self.take_argument_names(span)
+    self.named_calls.push(NamedCall { span: span, names: names_of_arguments(args) })
 }
 
 /// Whether the call at `span` names an argument.

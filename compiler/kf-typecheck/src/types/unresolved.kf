@@ -2,6 +2,7 @@
 // a cc error on the mangled name. Poison is still returned, so nothing
 // reports the name twice.
 
+import kf_core.names.CallTemplate
 import kf_core.ast.types.TypeRef
 import kf_core.ast.types.TypeRefKind
 import kf_core.span.*
@@ -28,15 +29,16 @@ pub fun report_unknown_callee(name: str, span: Span, ctx: &var TypeCtx): void {
         return
     }
     val home = sole_declaring_module(name, true, ctx)
+    val shown = CallTemplate.written(name)
     if home.as_str() == "" || span.is_none() {
         val private_home = sole_declaring_module(name, false, ctx)
         val why = if private_home.as_str() == "" { "" } else { ": it is private to `${private_home.as_str()}`" }
-        ctx.emit(Diagnostic.error_at(span, "cannot find function `${name}` in this scope${why}"))
+        ctx.emit(Diagnostic.error_at(span, "cannot find function `${shown}` in this scope${why}"))
         return
     }
-    val path = "${home.as_str()}.${name}"
+    val path = "${home.as_str()}.${shown}"
     val why = "`${home.as_str()}` declares it, and this file does not import it"
-    val diag = Diagnostic.error_at(span, "cannot find function `${name}` in this scope: ${why.as_str()}")
+    val diag = Diagnostic.error_at(span, "cannot find function `${shown}` in this scope: ${why.as_str()}")
     val fix_span = import_insert_span(span.file_id, ctx)
     ctx.emit(with_fix(diag, fix_span, import_text(path, span.file_id, ctx), import_title(path)))
 }

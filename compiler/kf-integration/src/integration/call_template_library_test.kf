@@ -1,0 +1,51 @@
+// A template called from another crate, by name and through a module alias.
+// Needs two crates, so not a tests/cases file.
+
+import core.assert.assert_eq
+import testing.test
+
+fun logging_library(): void {
+    write_body_crate("ct_logs", "lib", "")
+    write_body_file("ct_logs", "logs.kf", """fun shown(text: String): String { return "<\${text}>" }
+
+pub template log!(on: bool, message: lazy String): String {
+    if !on { return "" }
+    return "\${shown(message)} \${message.text} \${site.file} \${site.line}"
+}
+
+pub fun logged<T>(value: T): String {
+    return log!(true, "in")
+}
+""")
+}
+
+/// 1 when `call` in an app gives `expected`.
+fun logs_as(app: str, imported: str, call: str, expected: str): int32 {
+    logging_library()
+    return run_against("ct_logs", app, """import ${imported}
+
+fun main(): int32 {
+    val said = ${call}
+    return if said == "${expected}" { 1 } else { 2 }
+}
+""".as_str())
+}
+
+@test
+fun a_template_is_imported_by_its_name(): void {
+    val said = logs_as("ct_named", "ct_logs.log!", "log!(true, String.from(\"a\"))",
+        "<a> String.from(\\\"a\\\") src/main.kf 4")
+    assert_eq(said, 1, "the app's site and source, the library's private helper")
+}
+
+@test
+fun a_template_is_called_through_a_module(): void {
+    val said = logs_as("ct_alias", "ct_logs as logs", "logs.log!(false, \"a\")", "")
+    assert_eq(said, 1, "`logs.log!(...)`")
+}
+
+@test
+fun a_call_in_a_librarys_generic_body_keeps_its_place(): void {
+    val said = logs_as("ct_generic", "ct_logs.logged", "logged(3)", "<in> \\\"in\\\" src/logs.kf 9")
+    assert_eq(said, 1, "the library's file and line, not the interface's")
+}

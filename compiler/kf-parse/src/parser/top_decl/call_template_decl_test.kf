@@ -1,0 +1,68 @@
+import core.assert.assert_eq
+import kf_core.ast.declaration.*
+import kf_parse.parser.parser_for
+import testing.test
+
+/// The parameters' names, spaced.
+fun param_names(source: str): String {
+    var p = parser_for(source)
+    return when (p.parse_top_decl().kind) {
+        Function(params, _ret, _body, _pub, _unsafe, _mut, _static) => {
+            params.map(|param| param.name.as_string()).join(" ")
+        }
+        _ => "none"
+    }
+}
+
+fun module_error(source: str): String {
+    var p = parser_for(source)
+    val _module = p.parse_module(List.new<String>())
+    return if p.diags.size() == 0 { "" } else { p.diags.at(0).primary.message.clone() }
+}
+
+@test fun a_call_template_takes_its_site_and_the_text_of_each_argument(): void {
+    val names = param_names("template log!(on: bool) { }")
+    assert_eq(names, "on kf_site_file kf_site_line kf_site_column kf_text_on", "the call fills the rest")
+}
+
+@test fun a_lazy_parameter_adds_the_lambda_it_takes_as_a_type_parameter(): void {
+    var p = parser_for("template log!<T>(value: T, message: lazy String) { }")
+    val td = p.parse_top_decl()
+    assert_eq(td.generics.at(1).name.as_str(), "KfLazy1", "named by its position")
+}
+
+@test fun lazy_may_be_a_types_own_name(): void {
+    var p = parser_for("template log!(value: lazy) { }")
+    assert_eq(p.parse_top_decl().generics.size(), 0, "`lazy` before `)` is the type")
+}
+
+@test fun an_ordinary_function_has_no_lazy_parameters(): void {
+    assert_eq(module_error("fun f(value: lazy String) { }").byte_len() > 0, true, "`lazy` is a template's")
+}
+
+@test fun a_call_template_may_be_pub(): void {
+    assert_eq(module_error("pub template log!(on: bool) { }"), "", "its own visibility")
+}
+
+@test fun a_lazy_parameter_cannot_name_a_type_parameter(): void {
+    val said = module_error("template log!<T>(value: lazy List<T>) { }")
+    assert_eq(said, "a `lazy` parameter's type cannot name the template's type parameter `T`", "said at the parameter")
+}
+
+@test fun a_lazy_parameter_takes_no_default(): void {
+    assert_eq(module_error("template log!(value: lazy int32 = 3) { }"), "a `lazy` parameter takes no default", "said")
+}
+
+@test fun a_site_has_only_its_facts(): void {
+    val said = module_error("template log!() { println(site.width) }")
+    assert_eq(said, "a call's `site` has no fact `width`: it has `file`, `line` and `column`", "the facts are listed")
+}
+
+@test fun a_spaced_bang_is_not_a_template_call(): void {
+    assert_eq(module_error("fun f(): void { log !(3) }").byte_len() > 0, true, "`log !(3)` stays an error")
+}
+
+@test fun an_import_may_name_a_template(): void {
+    var p = parser_for("import logs.log!")
+    assert_eq(p.parse_import().path.at(1).as_str(), "kf_template_log", "by its function's name")
+}

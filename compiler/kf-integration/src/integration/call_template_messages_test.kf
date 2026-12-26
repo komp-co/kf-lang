@@ -1,0 +1,56 @@
+// What a wrong call of a template says: the template by the name it was
+// written with, at the call.
+
+import core.assert.assert_eq
+import kf_integration.harness.check_messages
+import testing.test
+
+fun log_call_messages(name: str, call: str): String {
+    return check_messages(name, """template log!(on: bool, message: lazy String) {
+    if on { println(message) }
+}
+
+fun main(): int32 {
+    ${call}
+    return 0
+}
+""".as_str())
+}
+
+@test
+fun a_template_call_leaving_an_argument_out_names_it(): void {
+    val said = log_call_messages("messages_template_missing", "log!(true)")
+    assert_eq(said.contains("`log!` needs `message`"), true, "by the name it is called")
+}
+
+@test
+fun a_template_call_with_too_many_arguments_counts_those_written(): void {
+    val said = log_call_messages("messages_template_extra", "log!(true, \"a\", \"b\")")
+    assert_eq(said.contains("`log!` takes 2 arguments, found 3"), true, "not what the call fills")
+}
+
+@test
+fun an_unknown_template_is_named_as_called(): void {
+    val said = log_call_messages("messages_template_unknown", "nope!(3)")
+    assert_eq(said.contains("cannot find function `nope!`"), true, "with its `!`")
+}
+
+@test
+fun a_template_called_without_its_bang_is_not_found(): void {
+    val said = log_call_messages("messages_template_plain", "log(true, \"a\")")
+    assert_eq(said.contains("cannot find function `log`"), true, "a template is no function")
+}
+
+@test
+fun a_lambda_capturing_a_lazy_parameter_says_what_to_do(): void {
+    val said = check_messages("messages_template_lambda", """fun run<F: Call0>(f: F): void { f.call() }
+
+template later!(message: lazy String) { run(|| { println(message) }) }
+
+fun main(): int32 {
+    later!("a")
+    return 0
+}
+""")
+    assert_eq(said.contains("cannot capture `message`: it is a `lazy` parameter; read it into a `val`"), true, "said")
+}

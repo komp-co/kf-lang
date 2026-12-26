@@ -49,6 +49,11 @@ pub struct Parser {
     /// What a member loop walks there: `fields` of a struct, `variants` of
     /// an enum.
     pub var template_members: Sym
+    /// The `template NAME!` whose body is being parsed, null outside one: what
+    /// its parameters and `site` read there.
+    pub var call_template: TemplateScope?
+    /// Each argument of the list last parsed, first token to last.
+    pub var argument_spans: List<Span>
     /// The member loop the next declaration or field is written in.
     pub var member_loop: MemberLoop?
     /// Numbers each member loop, so two side by side stay apart.
@@ -67,7 +72,7 @@ pub struct PendingTry {
 }
 
 pub fun new_parser(toks: List<Token>): Parser {
-    return Parser { toks: toks, pos: 0, no_struct_lit: false, cast_after_prefix: false, diags: List.new<Diagnostic>(), speculative: false, block_done: false, used_range: false, pending_try: List.new<PendingTry>(), try_ctr: 0, elv_ctr: 0, elvis_bail_open: false, sc_ctr: 0, fn_ret: List.new<TypeRef>(), template_param: intern(""), template_members: intern(""), member_loop: null, loop_ctr: 0, eof: new_token(TokenKind.Eof, Span.none()) }
+    return Parser { toks: toks, pos: 0, no_struct_lit: false, cast_after_prefix: false, diags: List.new<Diagnostic>(), speculative: false, block_done: false, used_range: false, pending_try: List.new<PendingTry>(), try_ctr: 0, elv_ctr: 0, elvis_bail_open: false, sc_ctr: 0, fn_ret: List.new<TypeRef>(), template_param: intern(""), template_members: intern(""), call_template: null, argument_spans: List.new<Span>(), member_loop: null, loop_ctr: 0, eof: new_token(TokenKind.Eof, Span.none()) }
 }
 
 /// For "found X" messages.

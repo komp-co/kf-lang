@@ -9,19 +9,19 @@ impl Parser {
     /// trailing lambda.
     mutating fun parse_call_arguments(callee: str): List<Expr> {
         var args = if is_op(self.peek(), Operator.LParen) { self.parse_arg_list() } else { List.new<Expr>() }
-        if self.at_trailing_lambda() {
-            if self.no_struct_lit {
-                self.parse_err(self.peek().span, trailing_lambda_in_header_message(callee))
-            }
-            val span = self.peek().span
-            val lambda = if is_op(self.peek(), Operator.PipePipe) {
-                self.parse_lambda_no_params(span)
-            } else {
-                self.parse_lambda(span)
-            }
-            args.push(lambda)
-        }
+        val trailing = self.parse_trailing_lambda(callee)
+        if trailing != null { args.push(trailing!!) }
         return args
+    }
+
+    mutating fun parse_trailing_lambda(callee: str): Expr? {
+        if !self.at_trailing_lambda() { return null }
+        if self.no_struct_lit {
+            self.parse_err(self.peek().span, trailing_lambda_in_header_message(callee))
+        }
+        val span = self.peek().span
+        if is_op(self.peek(), Operator.PipePipe) { return self.parse_lambda_no_params(span) }
+        return self.parse_lambda(span)
     }
 
     /// `||` or `|params|`, then `{`, before the line ends. A block is no

@@ -195,6 +195,7 @@ fun check_expr_kind(e: &var Expr, ctx: &var TypeCtx): void {
             e.reject_split_view_origin(ctx)
         }
         Cast(inner_ptr, ty_ptr) => {
+            if e.check_lazy_read(ctx) { return }
             val operand = unsafe { &var *inner_ptr }
             val borrowed = operand.coerce == Coercion.WrittenAmp || operand.coerce == Coercion.WrittenAmpVar
             // The operand is typed so a nested receiver can be mangled.
@@ -203,8 +204,7 @@ fun check_expr_kind(e: &var Expr, ctx: &var TypeCtx): void {
             // already.
             val tag = operand.ty.kind.kind_tag()
             if borrowed && tag != TAG_REF() && tag != TAG_PTR() { operand.coerce = Coercion.AddrOf }
-            val tr = unsafe { *ty_ptr }
-            e.ty = tr.resolve_type_ref(ctx)
+            e.ty = (*ty_ptr).resolve_type_ref(ctx)
             if e.ty.is_scalar() { operand.read_borrowed_scalar() }
             // The cast converts a literal of any width.
             if is_integer_literal(operand) { note_literal_sized(operand.span, ctx) }

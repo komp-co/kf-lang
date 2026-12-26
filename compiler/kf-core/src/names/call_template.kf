@@ -1,0 +1,48 @@
+val FUNCTION_PREFIX: str = "kf_template_"
+val TEXT_PREFIX: str = "kf_text_"
+val LAZY_PREFIX: str = "KfLazy"
+
+/// The names behind `template log!(...)`: the template is a function, and
+/// what it reads about a call arrives in parameters the call fills.
+///
+///     template log!(message: lazy String) { ... site.line ... }
+///     fun kf_template_log<KfLazy0: Call0>(message: KfLazy0,
+///         kf_site_file: str, kf_site_line: int32, kf_site_column: int32)
+pub struct CallTemplate {}
+
+impl CallTemplate {
+    pub static fun function(name: str): String { return "${FUNCTION_PREFIX}${name}" }
+
+    pub static fun is_function(name: str): bool { return name.starts_with(FUNCTION_PREFIX) }
+
+    /// `name` as source writes it: `log!` for a template's function.
+    pub static fun written(name: str): String {
+        if !CallTemplate.is_function(name) { return String.from(name) }
+        return "${name.substring(FUNCTION_PREFIX.byte_len(), name.byte_len())}!"
+    }
+
+    /// The parameter holding `site.file`, `site.line` or `site.column`.
+    pub static fun site(fact: str): String { return "kf_site_${fact}" }
+
+    /// The parameter holding the source of the argument for `param`.
+    pub static fun text(param: str): String { return "${TEXT_PREFIX}${param}" }
+
+    /// The parameter whose argument's source `name` holds, or null.
+    pub static fun text_of(name: str): String? {
+        if !name.starts_with(TEXT_PREFIX) { return null }
+        return name.substring(TEXT_PREFIX.byte_len(), name.byte_len())
+    }
+
+    pub static fun is_filled(name: str): bool {
+        return name.starts_with("kf_site_") || name.starts_with(TEXT_PREFIX)
+    }
+
+    /// The type parameter the lambda of the lazy parameter at `index` is.
+    /// CONSTRAINT: no underscore, where a callee's type prefix would end.
+    pub static fun lazy_type(index: uint64): String { return "${LAZY_PREFIX}${index}" }
+
+    /// The method a lazy parameter's read is parsed as calling.
+    pub static fun lazy_read(): str { return "kf_lazy_read" }
+
+    pub static fun is_lazy_type(name: str): bool { return name.starts_with(LAZY_PREFIX) }
+}

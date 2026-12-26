@@ -64,3 +64,10 @@ fun symbols_answer_on_a_file_with_no_declarations(): void {
     val json = symbols_of("")
     assert_eq(json.as_str(), "{\"schema_version\":1,\"file\":\"t.kf\",\"symbols\":[]}", "an empty file answers with an empty list")
 }
+
+@test
+fun symbols_show_a_call_template_as_it_is_written(): void {
+    val json = symbols_of("template log!(on: bool, message: lazy String) { }")
+    val shown = "\"name\":\"log!\",\"kind\":\"function\",\"detail\":\"(on: bool, message: lazy String): void\""
+    assert_eq(json.contains(shown), true, "its name and the parameters a call gives")
+}

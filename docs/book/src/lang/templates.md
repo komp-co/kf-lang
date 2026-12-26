@@ -748,3 +748,94 @@ fun main(): int32 { return count_all() - 2 }
 that depends on the annotation's crate but never writes `@counted` gets
 nothing. A `per crate` template expands for any kind its annotation marks, and
 an annotation may have one beside its templates per use.
+
+## Templates you call
+
+A template named with a `!` belongs to no annotation. It is called like a
+function, and it can do three things a function cannot: leave an argument
+unevaluated, read how an argument is written, and know where it is called:
+
+```kflat
+template check!<T: Equal + Debug>(actual: &T, expected: &T): bool {
+    if actual == expected { return true }
+    println("${site.file}:${site.line}: ${actual.text} is ${actual.debug()}, not ${expected.debug()}")
+    return false
+}
+
+template log!(on: bool, message: lazy String) {
+    if on { println("${site.line}: ${message}") }
+}
+
+fun main(): int32 {
+    val count = 2
+    check!(count + 1, 4)
+    log!(false, "never built: ${count}")
+    log!(true, "count is ${count}")
+    return 0
+}
+```
+
+```console
+src/main.kf:13: count + 1 is 3, not 4
+15: count is 2
+```
+
+Everything else is a function's: type parameters and bounds, defaults, named
+arguments, `pub`, a return type, and `return`, which gives the template's
+value and never leaves the caller. Its names are looked up where it is
+declared, so a private helper of its module works in every call and nothing in
+the caller's code can clash with it.
+
+Inside its body:
+
+| Written | Is |
+|---|---|
+| `site.file`, `site.line`, `site.column` | where the call is, a `str` and two `int32` |
+| `actual.text` | the source of the argument for `actual`, a `str` |
+| `message`, declared `lazy String` | the argument, evaluated by this read |
+
+A template that calls another passes its own site on, so the inner one reports
+the place in the code that called the outer one.
+
+### Lazy arguments
+
+An ordinary argument is evaluated once, before the template runs. One for a
+`lazy` parameter is evaluated each time the body reads the parameter, and never
+if it does not. To read it several times and evaluate it once, bind it:
+
+```kflat
+template twice!(message: lazy String) {
+    val message = message
+    println(message)
+    println(message)
+}
+
+fun main(): int32 {
+    twice!("hello")
+    return 0
+}
+```
+
+The argument becomes a [lambda](lambdas.md), and has a lambda's limits: it reads
+the caller's variables but cannot change them, and in a generic function it
+cannot use a value whose type names a type parameter. A `lazy` parameter's type
+cannot name the template's own type parameters, and takes no default.
+
+### Importing one
+
+The `!` is part of the name in an import. Through a module's alias it
+goes after the member:
+
+```kflat
+import logging.log!
+import logging as logs
+
+fun main(): int32 {
+    log!(true, "by name")
+    logs.log!(true, "through the module")
+    return 0
+}
+```
+
+A call without the `!`, `log(...)`, looks for a function, so a module can
+declare both.

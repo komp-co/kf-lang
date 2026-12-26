@@ -8,6 +8,7 @@ import kf_core.ast.types.TypeRef
 import kf_core.ast.types.type_identity_display
 import kf_core.ast.declaration.Param
 import kf_core.ast.declaration.TopDecl
+import kf_core.names.CallTemplate
 import kf_core.intern.Sym
 import kf_core.intern.intern
 import kf_interface.emit.tyref_to_source
@@ -134,7 +135,8 @@ pub fun TopDecl.signature_of(): SignatureText {
                 val written = extension_written_params(&params)
                 return rendered_signature(self.extension_display_name().as_str(), &written, unsafe { *ret })
             }
-            return rendered_signature(self.name.as_str(), &params, unsafe { *ret })
+            val written = params.written_params()
+            return rendered_signature(CallTemplate.written(self.name.as_str()), &written, unsafe { *ret })
         }
         Extern(params, ret, _pub, _u) => return rendered_signature(self.name.as_str(), &params, unsafe { *ret })
         _ => return no_signature()
