@@ -203,7 +203,11 @@ fun classify_binding(init: &Expr, ctx: &var RcCtx): BindingMode {
     }
     if is_deref_init(init) { return BindingMode.Borrowed }
     val msrc = move_source_name(init)
-    if !msrc.as_str().equals("") { return BindingMode.Moved }
+    if !msrc.as_str().equals("") {
+        // `val r: &T = &x` lends `x`.
+        if init.coerce == Coercion.AddrOf { return BindingMode.Borrowed }
+        return BindingMode.Moved
+    }
     // Retaining a clone would copy twice.
     if init.coerce == Coercion.Clone { return BindingMode.OwnedFresh }
     if init.expr_is_clone_call() { return BindingMode.OwnedFresh }

@@ -1,0 +1,14 @@
+//! asan: clean
+// `val r: &T = &x` and `r = &y` lend `x` and `y`, which still drop them.
+
+struct Text { var s: String }
+
+fun main(): int32 {
+    val a = Text { s: String.from("the first text, on the heap") }
+    val b = Text { s: String.from("the second text, on the heap") }
+    var r: &Text = &a
+    println(r.s)
+    r = &b
+    println(r.s)
+    return 0
+}

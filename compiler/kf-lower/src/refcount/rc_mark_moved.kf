@@ -19,8 +19,10 @@ pub mutating fun RcCtx.rc_mark_moved(name: String): void {
 
 // `x = y` with `y` a bare move-only variable moves it, so `y` is not dropped
 // at scope exit. Loop-carried sources clone instead (see consume_var_site).
+// `x = &y` only lends it.
 fun mark_assign_rhs_moved(rhs_ptr: Ptr<Expr>, ctx: &var RcCtx): void {
     val rhs = unsafe { *rhs_ptr }
+    if rhs.coerce == Coercion.AddrOf { return }
     if rhs.ty.is_move_only(ctx) {
         val src = move_source_name(rhs)
         if !src.as_str().equals("") {
