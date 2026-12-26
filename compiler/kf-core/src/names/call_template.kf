@@ -15,6 +15,10 @@ impl CallTemplate {
 
     pub static fun is_function(name: str): bool { return name.starts_with(FUNCTION_PREFIX) }
 
+    /// Whether `symbol` is emitted for a template, whatever its crate and its
+    /// type arguments.
+    pub static fun is_symbol(symbol: str): bool { return symbol.contains(FUNCTION_PREFIX) }
+
     /// `name` as source writes it: `log!` for a template's function.
     pub static fun written(name: str): String {
         if !CallTemplate.is_function(name) { return String.from(name) }

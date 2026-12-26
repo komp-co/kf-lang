@@ -90,7 +90,10 @@ static bool kf_panic_expected(const char* message) {
     return strncmp(message, "panic[", 6) == 0 && strncmp(message + 6, code, n) == 0 && message[6 + n] == ']';
 }
 
+const char* kf_panic_place(void);
+
 void panic(const char* message) {
+    if (*kf_panic_place()) printf("%s: ", kf_panic_place());
     puts(message);
     fflush(stdout);
     exit(kf_panic_expected(message) ? 0 : 1);

@@ -294,7 +294,7 @@ val b = find(2)!!           // aborts
 
 ```console
 $ komp run .
-panic[unwrap_none]: unwrap on a None
+src/main.kf:10:13: panic[unwrap_none]: unwrap on a None
 $ echo $?
 1
 ```

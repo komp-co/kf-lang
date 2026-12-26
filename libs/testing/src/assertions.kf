@@ -113,6 +113,7 @@ fun print_values<T: Debug>(wanted: str, value: &T, actual: &T): void {
     println(&"")
 }
 
+@track_caller
 fun fail_with(message: str): Never {
     if message.byte_len() > 0 {
         print(&"  ")

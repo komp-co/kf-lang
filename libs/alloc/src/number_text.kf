@@ -21,6 +21,7 @@ pub fun float64.to_exponential(decimals: uint32): String {
 
 /// `self` in `radix`, 2 to 36: `(255 as uint64).to_radix(16)` is `"ff"`.
 @prelude
+@track_caller
 pub fun uint64.to_radix(radix: uint32): String {
     var out = String.from("")
     self.write_radix(&var out, radix, 0)
@@ -29,6 +30,7 @@ pub fun uint64.to_radix(radix: uint32): String {
 
 /// `self` in `radix`, 2 to 36, with a `-` when negative.
 @prelude
+@track_caller
 pub fun int64.to_radix(radix: uint32): String {
     var out = String.from("")
     self.write_radix(&var out, radix, 0)

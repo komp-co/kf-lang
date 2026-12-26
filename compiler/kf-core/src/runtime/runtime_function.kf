@@ -150,6 +150,10 @@ fun runtime_function_at(index: uint64): RuntimeFunction? {
             name: "read_file", prototype: "",
             returns: "String", reserved: false
         }
+        33 => RuntimeFunction {
+            name: "kf_panic_at", prototype: "void kf_panic_at(const char* s, const char* place);",
+            returns: "never", reserved: true
+        }
         _ => null
     }
 }

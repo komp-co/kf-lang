@@ -204,6 +204,8 @@ fun clone_subst_method(meth: &TopDecl, subst: &Substitution): TopDecl {
             var result = new_owned_top_decl(meth.crate, meth.span, meth.name.as_str(), TopDeclKind.Function(nparams, nret, nbody, is_pub, is_unsafe, is_mut, is_static))
             result.generics = retained_generics(&meth.generics, subst)
             result.is_consuming = meth.is_consuming
+            result.module_path = meth.module_path
+            result.annotations = meth.annotations.clone()
             val attached = meth.attach_subst_dyn_metadata(result, subst)
             return attached
         }

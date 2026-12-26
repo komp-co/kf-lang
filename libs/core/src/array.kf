@@ -14,11 +14,13 @@ impl<T, N: uint64> Array<T, N> {
     pub fun size(): uint64 { return N }
 
     /// A shared borrow of element `i`; out of range panics.
+    @track_caller
     pub fun at(i: uint64): &T {
         return unsafe { &*(self.items() + checked_index(i, N)) }
     }
 
     /// A mutable borrow of element `i`; out of range panics.
+    @track_caller
     pub mutating fun at_mut(i: uint64): &var T {
         return unsafe { &var *(self.items() + checked_index(i, N)) }
     }
@@ -115,12 +117,14 @@ impl<T: Display, N: uint64> Display for Array<T, N> {
 
 impl<T, N: uint64> Index<uint64> for Array<T, N> {
     type Out = T
+    @track_caller
     fun index(k: uint64): &Self.Out {
         return self.at(k)
     }
 }
 
 impl<T, N: uint64> IndexMut<uint64> for Array<T, N> {
+    @track_caller
     mutating fun index_mut(k: uint64): &var Self.Out {
         return self.at_mut(k)
     }

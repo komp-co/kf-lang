@@ -1,0 +1,269 @@
+// Tells a panic where the program went wrong: a call to a `@track_caller`
+// function goes to its twin, which takes the call's place as one more
+// argument, and a `panic` prints the place it was given.
+//
+//     xs.at(5)            List_at_kf_at(&xs, 5, "src/main.kf:12:9")
+//     self.at(i)          the same in a tracked function, passing its own
+//     panic("no")         kf_panic_at("no", "src/main.kf:14:5")
+//
+// CONSTRAINT: after the function symbols are final, which calls are matched
+// by, and before unreachable code is dropped, which reads the calls.
+
+import kf_core.ast.Module
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.TypeRefKind
+import kf_core.ast.expression.*
+import kf_core.ast.declaration.*
+import kf_core.ast.statement.Stmt
+import kf_core.ast.statement.StmtKind
+import kf_core.intern.*
+import kf_core.names.CallTemplate
+import kf_core.names.TrackedCaller
+import kf_core.span.Span
+import kf_core.span.SourceMap
+import kf_typecheck.place_in
+
+struct CallerPlaces {
+    /// The symbols calls name tracked functions by.
+    var tracked: HashMap<String, bool>
+    val smap: Ptr<SourceMap>
+    /// The module and crate of the body being walked.
+    var module: Sym
+    var crate: CrateId
+    /// Whether the body has a caller's place to pass on.
+    var in_twin: bool
+}
+
+pub mutating fun Module.pass_caller_places(smap: Ptr<SourceMap>): void {
+    var places = CallerPlaces {
+        tracked: HashMap.new<String, bool>(), smap: smap, module: intern(""), crate: CrateId.new_poison(),
+        in_twin: false
+    }
+    while td in &self.decls { places.note_tracked(td) }
+    while i in 0..self.decls.size() { places.pass_in_decl(self.decls.at_mut(i)) }
+    while i in 0..self.decls.size() {
+        val td = self.decls.at_mut(i)
+        when (td.kind) {
+            ImplBlock(methods) => places.split_tracked(&var methods, td.name)
+            _ => { }
+        }
+    }
+    places.split_tracked(&var self.decls, null)
+}
+
+/// A template is, marked or not: its body stands for the call.
+fun TopDecl.is_tracked(): bool {
+    return self.has_annotation(TrackedCaller.annotation()) || CallTemplate.is_symbol(self.name.as_str())
+}
+
+/// Takes the body into the twin, and leaves a call of it behind that gives
+/// `place`.
+mutating fun TopDecl.split_twin(owner: Sym?, place: String): TopDecl {
+    var twin = self.clone()
+    twin.name = intern(TrackedCaller.twin(self.name.as_str()))
+    if self.link_name.as_str() != "" { twin.link_name = intern(TrackedCaller.twin(self.link_name.as_str())) }
+    when (twin.kind) {
+        Function(params, _r, _b, _pub, _u, _m, _s) => {
+            val text = TypeRef.new(Span.none(), TypeRefKind.Named(intern("str"), List.new<TypeRef>()))
+            params.push(Param.new(Span.none(), String.from(TrackedCaller.parameter()), Box.new(text)))
+        }
+        _ => { }
+    }
+    when (self.kind) {
+        Function(params, ret, _body, is_pub, is_unsafe, is_mutating, is_static) => {
+            if self.linkage.is_imported() { return twin }
+            val call = self.twin_call(&params, owner, is_static, place)
+            val forward = [Stmt.new(self.span, StmtKind.Return(Option.Some(Box.new(call))))]
+            self.kind = TopDeclKind.Function(take<List<Param>>(params), take<Box<TypeRef>>(ret), forward, is_pub,
+                is_unsafe, is_mutating, is_static)
+        }
+        _ => { }
+    }
+    return twin
+}
+
+fun TopDecl.twin_call(params: &List<Param>, owner: Sym?, is_static: bool, place: String): Expr {
+    val name = intern(TrackedCaller.twin(self.name.as_str()))
+    var args = List.new<Expr>()
+    while p in &params { args.push(Expr.new(self.span, ExprKind.Variable(p.name))) }
+    args.push(Expr.new(self.span, ExprKind.LitStr(place)))
+    val type_name = owner ?: return Expr.new(self.span, ExprKind.Call(name, args))
+    val receiver = Expr.new(self.span, ExprKind.Variable(intern("self")))
+    val kind = if is_static { ExprKind.Call(name, args) } else { ExprKind.MethodCall(Box.new(receiver), name, args) }
+    var call = Expr.new(self.span, kind)
+    call.mangled_callee = intern("${type_name.as_str()}_${name.as_str()}")
+    return call
+}
+
+impl CallerPlaces {
+    mutating fun note_tracked(td: &TopDecl): void {
+        when (td.kind) {
+            ImplBlock(methods) => {
+                while m in &methods {
+                    if m.is_tracked() { self.tracked.insert("${td.name.as_str()}_${m.name.as_str()}", true) }
+                }
+            }
+            Function(_p, _r, _b, _pub, _u, _m, _s) => {
+                if td.is_tracked() { self.tracked.insert(td.name.as_string(), true) }
+            }
+            _ => { }
+        }
+    }
+
+    /// Adds the twin of each tracked function; `owner` is the type of
+    /// methods. A call that knows no place gives the function's own.
+    mutating fun split_tracked(decls: &var List<TopDecl>, owner: Sym?): void {
+        val count = decls.size()
+        while i in 0..count {
+            if !decls.at(i).decl_is_function() || !decls.at(i).is_tracked() { continue }
+            self.enter(decls.at(i))
+            val place = self.place_text(decls.at(i).span)
+            val twin = decls.at_mut(i).split_twin(owner, place)
+            decls.push(twin)
+        }
+    }
+
+    mutating fun enter(td: &TopDecl): void {
+        self.module = td.module_path
+        self.crate = td.crate
+        self.in_twin = td.is_tracked()
+    }
+
+    mutating fun pass_in_decl(td: &var TopDecl): void {
+        when (td.kind) {
+            ImplBlock(methods) => {
+                while i in 0..methods.size() { self.pass_in_decl(methods.at_mut(i)) }
+            }
+            Function(_p, _r, body, _pub, _u, _m, _s) => {
+                self.enter(td)
+                self.pass_in_stmts(&var body)
+            }
+            _ => { }
+        }
+    }
+
+    /// The argument saying where `span` is: the caller's own place in a
+    /// tracked function.
+    fun place(span: Span): Expr {
+        if self.in_twin { return Expr.new(span, ExprKind.Variable(intern(TrackedCaller.parameter()))) }
+        return Expr.new(span, ExprKind.LitStr(self.place_text(span)))
+    }
+
+    /// `src/main.kf:12:9`, led by the crate's name in a body another crate
+    /// ships; "" when synthesized.
+    fun place_text(span: Span): String {
+        val at = place_in(self.smap, span, self.module)
+        if at.line == 0 { return "" }
+        val place = "${at.file_path}:${at.line}:${at.col}"
+        if !self.smap.is_shipped(span.file_id) { return place }
+        return "${Sym { id: self.crate.raw }.as_str()}/${place}"
+    }
+
+    mutating fun pass_in_stmts(stmts: &var List<Stmt>): void {
+        while i in 0..stmts.size() { self.pass_in_stmt(stmts.at_mut(i)) }
+    }
+
+    mutating fun pass_in_stmt(s: &var Stmt): void {
+        when (s.kind) {
+            LetVal(_n, _t, init) => self.pass_in_optional(&var init)
+            LetVar(_n, _t, init) => self.pass_in_optional(&var init)
+            Assign(_n, value) => self.pass_in_expr(&var *value)
+            AssignTo(place, value) => {
+                self.pass_in_expr(&var *place)
+                self.pass_in_expr(&var *value)
+            }
+            Return(value) => self.pass_in_optional(&var value)
+            If(cond, then_body, else_body) => {
+                self.pass_in_expr(&var *cond)
+                self.pass_in_stmts(&var then_body)
+                self.pass_in_stmts(&var else_body)
+            }
+            While(cond, body) => {
+                self.pass_in_expr(&var *cond)
+                self.pass_in_stmts(&var body)
+            }
+            ForEach(_binder, subject, body) => {
+                self.pass_in_expr(&var *subject)
+                self.pass_in_stmts(&var body)
+            }
+            When(subject, arms) => {
+                self.pass_in_expr(&var *subject)
+                while i in 0..arms.size() {
+                    val arm = arms.at_mut(i)
+                    self.pass_in_optional(&var arm.guard)
+                    self.pass_in_stmts(&var arm.body)
+                }
+            }
+            Switch(subject, arms) => {
+                self.pass_in_expr(&var *subject)
+                while i in 0..arms.size() {
+                    val arm = arms.at_mut(i)
+                    self.pass_in_optional(&var arm.guard)
+                    self.pass_in_stmts(&var arm.guard_prelude)
+                    self.pass_in_stmts(&var arm.body)
+                }
+            }
+            Expression(value) => self.pass_in_expr(&var *value)
+            _ => { }
+        }
+    }
+
+    mutating fun pass_in_optional(e: &var Box<Expr>?): void {
+        when (*e) {
+            Some(present) => self.pass_in_expr(&var *present)
+            None => { }
+        }
+    }
+
+    mutating fun pass_in_args(args: &var List<Expr>): void {
+        while i in 0..args.size() { self.pass_in_expr(args.at_mut(i)) }
+    }
+
+    mutating fun pass_in_expr(e: &var Expr): void {
+        when (e.kind) {
+            Binary(left, _op, right) => {
+                self.pass_in_expr(&var *left)
+                self.pass_in_expr(&var *right)
+            }
+            Unary(_op, inner) => self.pass_in_expr(&var *inner)
+            Deref(inner) => self.pass_in_expr(&var *inner)
+            Call(name, args) => {
+                self.pass_in_args(&var args)
+                if name.as_str() == "panic" {
+                    args.push(self.place(e.span))
+                    e.mangled_callee = intern(TrackedCaller.panic())
+                    return
+                }
+                val symbol = if e.mangled_callee.as_str() == "" { name } else { e.mangled_callee }
+                if !self.tracked.contains(&symbol.as_string()) { return }
+                args.push(self.place(e.span))
+                e.mangled_callee = intern(TrackedCaller.twin(symbol.as_str()))
+            }
+            Intrinsic(_which, args) => self.pass_in_args(&var args)
+            CallValue(callee, args) => {
+                self.pass_in_expr(&var *callee)
+                self.pass_in_args(&var args)
+            }
+            MethodCall(receiver, _method, args) => {
+                self.pass_in_expr(&var *receiver)
+                self.pass_in_args(&var args)
+                if e.is_dynamic_call || !self.tracked.contains(&e.mangled_callee.as_string()) { return }
+                args.push(self.place(e.span))
+                e.mangled_callee = intern(TrackedCaller.twin(e.mangled_callee.as_str()))
+            }
+            FieldAccess(object, _f) => self.pass_in_expr(&var *object)
+            IfExpr(cond, then_value, else_value) => {
+                self.pass_in_expr(&var *cond)
+                self.pass_in_expr(&var *then_value)
+                self.pass_in_expr(&var *else_value)
+            }
+            StructLit(_n, fields) => {
+                while i in 0..fields.size() { self.pass_in_expr(&var *fields.at_mut(i).value) }
+            }
+            Cast(inner, _t) => self.pass_in_expr(&var *inner)
+            DynCoerce(inner, _vtable) => self.pass_in_expr(&var *inner)
+            Retain(inner) => self.pass_in_expr(&var *inner)
+            _ => { }
+        }
+    }
+}

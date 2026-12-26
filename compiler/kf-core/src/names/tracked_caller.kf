@@ -1,0 +1,21 @@
+val TWIN_SUFFIX: str = "_kf_at"
+
+/// The names behind `@track_caller`: a marked function `at` is emitted twice,
+/// and a call that knows its place goes to the twin.
+///
+///     at(self, i)                      a function value, a vtable
+///     at_kf_at(self, i, kf_caller)     every direct call
+pub struct TrackedCaller {}
+
+impl TrackedCaller {
+    pub static fun annotation(): str { return "track_caller" }
+
+    /// CONSTRAINT: no double underscore, which would read as a trait's name.
+    pub static fun twin(name: str): String { return "${name}${TWIN_SUFFIX}" }
+
+    /// The twin's last parameter: `src/main.kf:12:9`, or "" when unknown.
+    pub static fun parameter(): str { return "kf_caller" }
+
+    /// The runtime's `panic` that is told where it happened.
+    pub static fun panic(): str { return "kf_panic_at" }
+}

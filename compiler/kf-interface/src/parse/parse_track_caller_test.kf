@@ -1,0 +1,69 @@
+// `@track_caller` crosses the crate boundary, on a function and on a method:
+// a consumer's call goes to the twin the mark stands for.
+
+import core.assert.assert_eq
+
+import kf_core.ast.Module
+import kf_core.ast.annotation.Annotation
+import kf_core.ast.declaration.*
+import kf_core.names.TrackedCaller
+import kf_core.span.Span
+import kf_interface.emit.interface_test_module
+import kf_interface.emit.emit_interface
+import testing.test
+
+/// How many functions and trait impls' methods carry the mark.
+fun Module.count_tracked(): int32 {
+    var n = 0
+    while td in &self.decls {
+        if td.has_annotation(TrackedCaller.annotation()) { n = n + 1 }
+        when (td.kind) {
+            TraitImpl(_trait_ref, methods) => {
+                while m in &methods { if m.has_annotation(TrackedCaller.annotation()) { n = n + 1 } }
+            }
+            _ => { }
+        }
+    }
+    return n
+}
+
+mutating fun TopDecl.mark_for_test(): void {
+    self.annotations.push(Annotation.new(Span.none(), TrackedCaller.annotation(), List.new<String>()))
+}
+
+fun Module.read_back(): Module {
+    val text = self.emit_interface(String.from("sample"), &List.new<String>())
+    return parse_interface(text.as_str()).modules.at(0).clone()
+}
+
+@test
+fun a_marked_function_crosses_marked(): void {
+    var m = interface_test_module()
+    while i in 0..m.decls.size() {
+        when (m.decls.at(i).kind) {
+            Function(_p, _r, _b, _pub, _u, _m, _s) => {
+                m.decls.at_mut(i).mark_for_test()
+                break
+            }
+            _ => { }
+        }
+    }
+    assert_eq(m.read_back().count_tracked(), 1, "the function")
+}
+
+@test
+fun a_marked_method_crosses_marked(): void {
+    var m = interface_test_module()
+    while i in 0..m.decls.size() {
+        when (m.decls.at_mut(i).kind) {
+            TraitImpl(_trait_ref, methods) => methods.at_mut(0).mark_for_test()
+            _ => { }
+        }
+    }
+    assert_eq(m.read_back().count_tracked(), 1, "the method")
+}
+
+@test
+fun an_unmarked_function_crosses_unmarked(): void {
+    assert_eq(interface_test_module().read_back().count_tracked(), 0, "no mark is invented")
+}

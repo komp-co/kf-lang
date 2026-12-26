@@ -41,6 +41,7 @@ impl Date {
     }
 
     /// `month` is 1 to 12; any other panics.
+    @track_caller
     pub static fun days_in_month(year: int64, month: int64): int64 {
         if month == 2 && Date.is_leap_year(year) { return 29 }
         return DAYS_IN_MONTH[(month - 1) as uint64] as int64

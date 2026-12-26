@@ -85,6 +85,7 @@ pub mutating fun Module.run_middle_passes(mode: MiddlePasses, errors: &var Diagn
     mono_module(self)
     report_lower_diags(lower_module(self, smap, list_name), self, errors, smap)
     if mode.qualify { qualify_function_symbols(self) }
+    self.pass_caller_places(smap)
     trim_variant_binders(self)
     if mode.closed_world { drop_unreachable(self) }
     return !errors.has_errors()

@@ -25,6 +25,7 @@ impl Result<T, E> {
 
     /// The success payload, or a controlled abort on an `Err`, whose message
     /// omits the error.
+    @track_caller
     pub consuming fun unwrap(): T {
         when (self) {
             Ok(v) => { return v }
@@ -34,6 +35,7 @@ impl Result<T, E> {
     }
 
     /// The error, or a controlled abort.
+    @track_caller
     pub consuming fun unwrap_err(): E {
         when (self) {
             Ok(_v) => {}

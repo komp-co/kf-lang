@@ -1,0 +1,78 @@
+// Where a panic says it happened: the program's own call, however deep in
+// the library it was noticed.
+
+import kf_integration.harness.komp_build
+import testing.assert_eq!
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+/// The last line a program printing `body`'s panic leaves, with
+/// `declarations` above `main`; `body` stands on line 7, column 5.
+fun panic_line(name: str, declarations: str, body: str): String {
+    val root = Dir.scratch_path("kf_panic_place_${name}")
+    val _made = unsafe { system("rm -rf ${root} && mkdir -p ${root}/app/src && cp -r libs ${root}/libs") }
+    File.write("${root}/app/kf.toml".as_str(), """[project]
+name = "app"
+kind = "bin"
+
+[dependencies]
+core = { path = "../libs/core" }
+alloc = { path = "../libs/alloc" }
+""").unwrap()
+    File.write("${root}/app/src/main.kf".as_str(), """${declarations}
+fun main(): int32 {
+    var xs = List.new<int32>()
+    xs.push(1)
+    val none: int32? = if xs.size() > 9 { 1 } else { null }
+    println(none ?: 0)
+    ${body}
+    return 0
+}
+""").unwrap()
+    if komp_build("${root}/app".as_str(), "") != 0 { return "not built" }
+    val _ran = unsafe { system("${root}/app/target/kflat/app | tail -n 1 > ${root}/out 2> /dev/null") }
+    return File.read("${root}/out".as_str()).unwrap()
+}
+
+@test
+fun an_index_past_the_end_is_placed_at_the_brackets(): void {
+    assert_eq!(panic_line("index", "", "xs[5] = 2"),
+        "src/main.kf:7:5: panic[index_out_of_bounds]: index 5 out of bounds for length 1\n")
+}
+
+@test
+fun a_null_taken_for_a_value_is_placed_at_the_operator(): void {
+    assert_eq!(panic_line("bang", "", "println(none!!)"), "src/main.kf:7:13: panic[unwrap_none]: unwrap on a None\n")
+}
+
+@test
+fun a_panic_is_placed_where_it_is_written(): void {
+    assert_eq!(panic_line("own", "", "panic(\"stop\")"), "src/main.kf:7:5: stop\n")
+}
+
+@test
+fun an_unmarked_function_is_the_place_of_what_it_calls(): void {
+    val first = "fun first(xs: &List<int32>): int32 { return xs[9] }"
+    assert_eq!(panic_line("unmarked", first, "println(first(&xs))"),
+        "src/main.kf:1:45: panic[index_out_of_bounds]: index 9 out of bounds for length 1\n")
+}
+
+@test
+fun a_marked_function_passes_its_callers_place_on(): void {
+    val first = "@track_caller fun first(xs: &List<int32>): int32 { return xs[9] }"
+    assert_eq!(panic_line("marked", first, "println(first(&xs))"),
+        "src/main.kf:7:13: panic[index_out_of_bounds]: index 9 out of bounds for length 1\n")
+}
+
+@test
+fun a_marked_function_used_as_a_value_gives_its_own_place(): void {
+    val stop = "@track_caller fun stop(): void { panic(\"stop\") }"
+    assert_eq!(panic_line("value", stop, "val f: () -> void = stop; f()"), "src/main.kf:1:15: stop\n")
+}
+
+@test
+fun a_template_is_the_place_of_its_call(): void {
+    val must = "template must!(on: bool) { if !on { panic(on.text) } }"
+    assert_eq!(panic_line("template", must, "must!(1 > 2)"), "src/main.kf:7:5: 1 > 2\n")
+}

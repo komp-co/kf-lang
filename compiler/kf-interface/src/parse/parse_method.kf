@@ -23,6 +23,8 @@ mutating fun JsonReader.load_method(crate: CrateId, path: str, requires_link_nam
     val is_mutating = self.read_bool()
     if !self.expect_key("consuming") { return poison_decl() }
     val is_consuming = self.read_bool()
+    if !self.expect_key("track_caller") { return poison_decl() }
+    val is_tracked = self.read_bool()
     if !self.expect_key("params") { return poison_decl() }
     val params = self.load_params()
     if !self.expect_key("ret") { return poison_decl() }
@@ -34,5 +36,6 @@ mutating fun JsonReader.load_method(crate: CrateId, path: str, requires_link_nam
     val kind = TopDeclKind.Function(params, ret, List.new<Stmt>(), is_pub, false, is_mutating, is_static)
     var method = TopDecl.new(Span.none(), name, kind)
     method.is_consuming = is_consuming
+    if is_tracked { method.mark_tracked() }
     return stamp_imported(method, crate, path, link_name, hidden)
 }

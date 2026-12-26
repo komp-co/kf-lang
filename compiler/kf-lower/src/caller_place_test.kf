@@ -1,0 +1,97 @@
+import core.assert.assert_eq
+
+import kf_core.ast.Module
+import kf_core.ast.annotation.Annotation
+import kf_core.ast.types.TypeRef
+import kf_core.ast.types.TypeRefKind
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_core.ast.declaration.*
+import kf_core.ast.statement.Stmt
+import kf_core.ast.statement.StmtKind
+import kf_core.intern.*
+import kf_core.span.*
+import testing.test
+
+/// `fun <name>(): void { <callee>() }`, marked `@track_caller` or not.
+fun place_test_function(name: str, callee: str, marked: bool): TopDecl {
+    val call = Expr.new(Span.none(), ExprKind.Call(intern(callee), List.new<Expr>()))
+    var body = List.new<Stmt>()
+    body.push(Stmt.new(Span.none(), StmtKind.Expression(Box.new(call))))
+    val ret = Box.new(TypeRef.new(Span.none(), TypeRefKind.Named(intern("void"), List.new<TypeRef>())))
+    val kind = TopDeclKind.Function(List.new<Param>(), ret, body, false, false, false, false)
+    var td = TopDecl.new(Span.none(), String.from(name), kind)
+    if marked { td.annotations.push(Annotation.new(Span.none(), "track_caller", List.new<String>())) }
+    return td
+}
+
+fun place_test_module(first: TopDecl, second: TopDecl): Module {
+    var decls = List.new<TopDecl>()
+    decls.push(first)
+    decls.push(second)
+    var smap = SourceMap.new()
+    var m = Module {
+        crate: CrateId.new_poison(), path: List.new<String>(), decls: decls, imports: List.new<Import>()
+    }
+    m.pass_caller_places(&var smap as Ptr<SourceMap>)
+    return m
+}
+
+/// What the first statement of declaration `index` calls, and with how many
+/// arguments.
+fun Module.place_test_call(index: uint64): String {
+    when (self.decls.at(index).kind) {
+        Function(_p, _r, body, _pub, _u, _m, _s) => {
+            when (body.at(0).kind) {
+                Expression(e) => return e.place_test_shown()
+                Return(value) => return value?.place_test_shown() ?: "nothing"
+                _ => return "nothing"
+            }
+        }
+        _ => return "nothing"
+    }
+}
+
+fun Expr.place_test_shown(): String {
+    return when (self.kind) {
+        Call(name, args) => {
+            val callee = if self.mangled_callee.as_str() == "" { name.as_str() } else { self.mangled_callee.as_str() }
+            "${callee}/${args.size()}"
+        }
+        _ => "nothing"
+    }
+}
+
+@test
+fun a_call_of_a_marked_function_goes_to_its_twin(): void {
+    val m = place_test_module(
+        place_test_function("caller", "marked", false), place_test_function("marked", "other", true)
+    )
+    assert_eq(m.place_test_call(0).as_str(), "marked_kf_at/1", "with the place as an argument")
+}
+
+@test
+fun a_call_of_an_unmarked_function_is_left_alone(): void {
+    val m = place_test_module(
+        place_test_function("caller", "plain", false), place_test_function("plain", "other", false)
+    )
+    assert_eq(m.place_test_call(0).as_str(), "plain/0", "there is no twin")
+}
+
+@test
+fun a_marked_function_forwards_to_its_twin(): void {
+    val m = place_test_module(place_test_function("marked", "other", true), place_test_function("other", "x", false))
+    assert_eq(m.place_test_call(0).as_str(), "marked_kf_at/1", "for a function value or a vtable")
+}
+
+@test
+fun a_twin_has_the_body(): void {
+    val m = place_test_module(place_test_function("marked", "other", true), place_test_function("other", "x", false))
+    assert_eq(m.place_test_call(2).as_str(), "other/0", "after the declarations")
+}
+
+@test
+fun a_panic_is_told_its_place(): void {
+    val m = place_test_module(place_test_function("caller", "panic", false), place_test_function("other", "x", false))
+    assert_eq(m.place_test_call(0).as_str(), "kf_panic_at/1", "whatever stands around it")
+}

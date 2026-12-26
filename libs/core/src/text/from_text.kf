@@ -43,6 +43,7 @@ pub fun str.parse<T: FromText>(): Result<T, ParseError> {
 
 /// The digits of `radix` from `start` on, as one value no larger than
 /// `limit`.
+@track_caller
 fun str.digits_up_to(start: uint64, radix: uint32, limit: uint64): Result<uint64, ParseError> {
     if radix < 2 || radix > 36 { panic("a radix is 2 to 36") }
     val n = self.byte_len()

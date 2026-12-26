@@ -56,11 +56,13 @@ impl Deque<T> {
 
     /// A shared borrow of element `i`, counted from the front; out of range
     /// panics.
+    @track_caller
     pub fun at(i: uint64): &T {
         return unsafe { &*(self.data + self.slot(checked_index(i, self.len))) }
     }
 
     /// A mutable borrow of element `i`; out of range panics.
+    @track_caller
     pub mutating fun at_mut(i: uint64): &var T {
         return unsafe { &var *(self.data + self.slot(checked_index(i, self.len))) }
     }
@@ -131,12 +133,14 @@ impl Drop for Deque<T> {
 
 impl Index<uint64> for Deque<T> {
     type Out = T
+    @track_caller
     fun index(k: uint64): &Self.Out {
         return self.at(k)
     }
 }
 
 impl IndexMut<uint64> for Deque<T> {
+    @track_caller
     mutating fun index_mut(k: uint64): &var Self.Out {
         return self.at_mut(k)
     }

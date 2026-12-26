@@ -84,7 +84,7 @@ fun emit_call(name: String, mangled: String, args: &List<Expr>): String {
     val nstr = name.as_str()
     // Builtins dispatch on the raw name.
     when nstr {
-        "panic" => return emit_runtime_cstr_call(name, args)
+        "panic" => return emit_runtime_cstr_call(pick_callee(name, mangled), args)
         "take" => {
             val arg0 = *args.at(0)
             return arg0.emit_expr()
@@ -122,7 +122,10 @@ fun emit_runtime_cstr_call(name: String, args: &List<Expr>): String {
     var parts = List.new<String>()
     parts.push(name)
     parts.push(String.from("("))
-    if args.size() > 0 { parts.push(emit_cstr(args.at(0))) }
+    while i in 0..args.size() {
+        if i > 0 { parts.push(", ") }
+        parts.push(args.at(i).emit_cstr())
+    }
     parts.push(String.from(")"))
     return concat_all(parts)
 }

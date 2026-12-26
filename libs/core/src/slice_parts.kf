@@ -24,6 +24,7 @@ pub view struct Windows<T> {
 
 impl Slice<T> {
     /// `[0, at)` and `[at, size)`; `at` past the length panics.
+    @track_caller
     pub fun split_at(at: uint64): SliceSplit<T> {
         if at > self.len { panic_with(Fault.PositionOutOfBounds(at, self.len)) }
         val left = unsafe { Slice.from_raw<T>(self.data, at) }
@@ -32,12 +33,14 @@ impl Slice<T> {
     }
 
     /// A width of zero panics.
+    @track_caller
     pub fun chunks(width: uint64): Chunks<T> {
         if width == 0 { panic_with(Fault.ZeroWidth) }
         return Chunks<T> { data: self.data, left: self.len, width: width }
     }
 
     /// A width of zero panics.
+    @track_caller
     pub fun windows(width: uint64): Windows<T> {
         if width == 0 { panic_with(Fault.ZeroWidth) }
         return Windows<T> { data: self.data, left: self.len, width: width }

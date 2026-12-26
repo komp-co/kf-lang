@@ -5,6 +5,7 @@ import kf_core.ast.types.type_identity_display
 import kf_core.ast.annotation.Annotation
 import kf_core.ast.declaration.Param
 import kf_core.ast.declaration.TopDecl
+import kf_core.names.TrackedCaller
 import json.writer.*
 import kf_core.ast.subst.mangle_tyref
 
@@ -27,6 +28,7 @@ fun emit_decl(td: &TopDecl, hidden: bool, unmangled: bool, m: &Module): String {
             o.field_string("ret", ret_tr.tyref_to_source().as_str())
             o.field_int64("borrows", borrow_origin_of(&params, &ret_tr, false, &views) as int64)
             o.field_bool("prelude", (&td).has_annotation("prelude"))
+            o.field_bool("track_caller", td.has_annotation(TrackedCaller.annotation()))
             if !td.ext_name.as_str().equals("") { o.field_string("ext", td.ext_name.as_str()) }
             return o.finish()
         }
@@ -208,6 +210,7 @@ fun emit_interface_methods(owner: &TopDecl, methods: &List<TopDecl>, callable: b
                     object.field_bool("static", is_static)
                     object.field_bool("mutating", is_mutating)
                     object.field_bool("consuming", method.is_consuming)
+                    object.field_bool("track_caller", method.has_annotation(TrackedCaller.annotation()))
                     object.field_raw("params", emit_interface_params(params).as_str())
                     val return_type: TypeRef = unsafe { *ret }
                     object.field_string("ret", return_type.tyref_to_source().as_str())

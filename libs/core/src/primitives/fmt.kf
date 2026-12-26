@@ -11,6 +11,7 @@ pub fun write_uint64(out: &var dyn Write, v: uint64): void {
 /// `self` in `radix`, 2 to 36, with lowercase letters past 9, and zeros in
 /// front up to `width` digits, in one write after the zeros.
 @prelude
+@track_caller
 pub fun uint64.write_radix(out: &var dyn Write, radix: uint32, width: uint64): void {
     if radix < 2 || radix > 36 { panic("a radix is 2 to 36") }
     val base = radix as uint64
@@ -33,6 +34,7 @@ pub fun uint64.write_radix(out: &var dyn Write, radix: uint32, width: uint64): v
 
 /// As `uint64.write_radix`, with a `-` before the zeros when negative.
 @prelude
+@track_caller
 pub fun int64.write_radix(out: &var dyn Write, radix: uint32, width: uint64): void {
     if self >= 0 {
         (self as uint64).write_radix(out, radix, width)

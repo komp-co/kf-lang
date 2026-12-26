@@ -1,0 +1,45 @@
+// One function record, keys in the writer's order.
+
+import kf_core.span.*
+import kf_core.ast.annotation.Annotation
+import kf_core.ast.declaration.*
+import kf_core.ast.statement.Stmt
+import kf_core.intern.*
+import json.reader.*
+
+mutating fun JsonReader.load_fun(crate: CrateId, path: str, hidden: bool): TopDecl {
+    if !self.expect_key("name") { return poison_decl() }
+    val name = self.read_string()
+    if !self.expect_key("pub") { return poison_decl() }
+    val is_pub = self.read_bool()
+    var link_name = ""
+    if self.object_has_next() {
+        val key = self.read_key()
+        if key.as_str() == "link_name" {
+            link_name = self.read_string()
+            if !self.expect_key("params") { return poison_decl() }
+        } else if key.as_str() != "params" {
+            return poison_decl()
+        }
+    } else {
+        return poison_decl()
+    }
+    val params = self.load_params()
+    if !self.expect_key("ret") { return poison_decl() }
+    val ret = parse_type_ptr(self.read_string().as_str())
+    if !self.expect_key("borrows") { return poison_decl() }
+    // Read and ignored: recomputed from the signature by the rule that wrote it.
+    val _borrows = self.read_int64()
+    if !self.expect_key("prelude") { return poison_decl() }
+    val is_prelude = self.read_bool()
+    if !self.expect_key("track_caller") { return poison_decl() }
+    val is_tracked = self.read_bool()
+    var ext_name = ""
+    if !self.read_ext_name(&var ext_name) { return poison_decl() }
+    val kind = TopDeclKind.Function(params, ret, List.new<Stmt>(), is_pub, false, false, false)
+    var decl = TopDecl.new(Span.none(), name, kind)
+    decl.ext_name = intern(ext_name)
+    if is_prelude { decl.annotations.push(Annotation.new(Span.none(), "prelude", List.new<String>())) }
+    if is_tracked { decl.mark_tracked() }
+    return stamp_imported(decl, crate, path, link_name, hidden)
+}

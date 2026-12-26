@@ -15,12 +15,14 @@ impl<T> Slice<T> {
     pub fun is_empty(): bool { return self.len == 0 }
 
     /// A shared borrow of element `i`; out of range panics.
+    @track_caller
     pub fun at(i: uint64): &T {
         return unsafe { &*(self.data + checked_index(i, self.len)) }
     }
 
     /// The elements in `range`, viewing the same source; a range past the
     /// end, or not ascending by one, panics.
+    @track_caller
     pub fun slice(range: Range<uint64>): Slice<T> {
         val bounds = slice_bounds(range, self.len)
         return Slice<T> { data: self.data + bounds.start, len: bounds.end - bounds.start }
@@ -51,6 +53,7 @@ impl<T> Copy for Slice<T> { }
 
 impl<T> Index<uint64> for Slice<T> {
     type Out = T
+    @track_caller
     fun index(k: uint64): &Self.Out {
         return self.at(k)
     }
@@ -64,6 +67,7 @@ impl<T> Iterable<T> for Slice<T> {
 }
 
 /// `start..end` of a slice, as indices into a source of `len` elements.
+@track_caller
 fun slice_bounds(range: Range<uint64>, len: uint64): Range<uint64> {
     if range.descending || range.step != 1 { panic_with(Fault.RangeNotAscending) }
     val end = if range.inclusive { range.end + 1 } else { range.end }

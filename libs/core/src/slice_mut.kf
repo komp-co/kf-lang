@@ -16,16 +16,19 @@ impl<T> SliceMut<T> {
     pub fun is_empty(): bool { return self.len == 0 }
 
     /// A shared borrow of element `i`; out of range panics.
+    @track_caller
     pub fun at(i: uint64): &T {
         return unsafe { &*(self.data + checked_index(i, self.len)) }
     }
 
     /// A mutable borrow of element `i`; out of range panics.
+    @track_caller
     pub fun at_mut(i: uint64): &var T {
         return unsafe { &var *(self.data + checked_index(i, self.len)) }
     }
 
     /// Drops element `i` and moves `item` in; out of range panics.
+    @track_caller
     pub fun set(i: uint64, item: T): void {
         val p = self.data + checked_index(i, self.len)
         unsafe { drop_in_place<T>(p) }
@@ -33,6 +36,7 @@ impl<T> SliceMut<T> {
     }
 
     /// Exchanges elements `i` and `j`; out of range panics.
+    @track_caller
     pub fun swap(i: uint64, j: uint64): void {
         val a = self.data + checked_index(i, self.len)
         val b = self.data + checked_index(j, self.len)
@@ -43,6 +47,7 @@ impl<T> SliceMut<T> {
 
     /// The elements in `range`, mutably; a range past the end, or not
     /// ascending by one, panics.
+    @track_caller
     pub mutating fun slice_mut(range: Range<uint64>): SliceMut<T> {
         val bounds = slice_bounds(range, self.len)
         return SliceMut<T> { data: self.data + bounds.start, len: bounds.end - bounds.start }
@@ -76,12 +81,14 @@ impl<T> SliceMut<T> {
 
 impl<T> Index<uint64> for SliceMut<T> {
     type Out = T
+    @track_caller
     fun index(k: uint64): &Self.Out {
         return self.at(k)
     }
 }
 
 impl<T> IndexMut<uint64> for SliceMut<T> {
+    @track_caller
     mutating fun index_mut(k: uint64): &var Self.Out {
         return self.at_mut(k)
     }

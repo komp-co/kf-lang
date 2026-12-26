@@ -35,9 +35,23 @@
  * The declarations below are therefore promises, not omissions.
  */
 void panic(const char* message);
+const char* kf_panic_place(void);
 void* kf_try_alloc(size_t size);
 void* kf_try_realloc(void* ptr, size_t size);
 void kf_free(void* ptr);
+
+/* Where the panic under way happened, `src/main.kf:12:9`, or "" when nothing
+ * said. A target's `panic` prints it or leaves it. */
+static const char* kf_place = "";
+
+const char* kf_panic_place(void) {
+    return kf_place;
+}
+
+void kf_panic_at(const char* message, const char* place) {
+    kf_place = place;
+    panic(message);
+}
 
 /*
  * What an INFALLIBLE allocation does when there is no memory.

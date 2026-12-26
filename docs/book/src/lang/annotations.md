@@ -678,3 +678,35 @@ imports, still comes first. Every *other* `pub` function in the standard library
 is no longer ambient — it is reachable only by importing its module. The prelude
 is deliberately small; helpers like `str.last_index_of` or `str.replace` are not
 in it.
+
+## @track_caller
+
+A panic prints where it happened: the file, line and column of the `panic`, or
+of the call that made the library panic. In a function that checks its
+arguments, that is the wrong place, since the mistake is the caller's.
+`@track_caller` marks such a function, and its panics are placed at its call:
+
+```kflat
+@track_caller
+fun percent(n: int32): int32 {
+    if n > 100 { panic("more than 100") }
+    return n
+}
+
+fun main(): int32 {
+    return percent(120)
+}
+```
+
+```console
+src/main.kf:8:12: more than 100
+```
+
+A marked function passes its caller's place on to the marked functions it
+calls, so through a chain of them the first call is reported. `core` marks what
+panics on a bad argument: `[]`, `at`, `!!`, `unwrap`, `slice`, `assert_eq`.
+A [template](templates.md#templates-you-call) is placed at its call without a
+mark.
+
+A method is marked in its impl, not in the trait. A marked function called
+through a function value or a `dyn` trait is placed at its own declaration.

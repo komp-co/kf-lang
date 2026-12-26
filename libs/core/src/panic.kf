@@ -4,3 +4,8 @@
 // still typed `Never`, so a panic satisfies all-paths-return.
 
 pub extern "C" fun panic(m: str): void
+
+/// A panic in the marked function is reported where the function was called,
+/// and through a chain of marked functions where the first one was.
+@prelude
+pub annotation track_caller on fun

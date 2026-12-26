@@ -8,6 +8,7 @@ import kf_core.lang.lang_annotation
 import kf_core.ast.annotation.*
 import kf_parse.lexer.tokenize
 import kf_parse.parser.new_parser
+import kf_core.names.TrackedCaller
 import json.reader.*
 import kf_interface.trait_declares_assoc_type
 import kf_interface.is_constant
@@ -110,6 +111,10 @@ fun stamp_imported(td: TopDecl, crate: CrateId, path: str, link_name: String, hi
     if hidden { stamped.linkage = Linkage.HiddenSupport } else { stamped.linkage = Linkage.ImportedCompiled }
     stamped.link_name = intern(link_name)
     return stamped
+}
+
+mutating fun TopDecl.mark_tracked(): void {
+    self.annotations.push(Annotation.new(Span.none(), TrackedCaller.annotation(), List.new<String>()))
 }
 
 /// `@no_mangle`, and the `@lang(...)` key or "".

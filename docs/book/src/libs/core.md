@@ -1203,19 +1203,20 @@ fallible call costs four lines at each layer.
 |---|---|---|
 | listed under | `c_sources` | `hosted_c_sources` |
 | includes | `<stdint.h>` `<stdbool.h>` `<stddef.h>` | `<stdio.h>` `<stdlib.h>` `<unistd.h>` `<sys/wait.h>` |
-| defines | `kf_alloc`, `kf_realloc`, `kf_alloc_failed`, the primitive operators, the `String` vocabulary, argv storage | `kf_try_alloc`, `kf_try_realloc`, `kf_free`, `panic`, the print pair, number rendering, the test runner |
+| defines | `kf_alloc`, `kf_realloc`, `kf_alloc_failed`, `kf_panic_at`, `kf_panic_place`, the primitive operators, the `String` vocabulary, argv storage | `kf_try_alloc`, `kf_try_realloc`, `kf_free`, `panic`, the print pair, number rendering, the test runner |
 
 So the *derived* half of the allocation ABI is freestanding and the
 *primitive* half is not — which is the right way round, because the
 primitives are the ones a target replaces anyway. A
 [freestanding](https://github.com/komp-co/komp/blob/main/docs/book/src/start/projects.md#the-freestanding-tier) program gets the
-first column and defines the second column's seams itself.
+first column and defines the second column's seams itself. Its `panic` is handed
+the message, and can ask `kf_panic_place()` where it happened, `""` when unknown.
 
 ## Faults
 
 When a library call cannot go on, it stops with a `Fault`: the kind of
-failure, and the numbers that show it. `panic_with(fault)` prints it as
-`panic[<code>]: <message>` and stops, as `panic` does:
+failure, and the numbers that show it. `panic_with(fault)` prints where it
+happened and `panic[<code>]: <message>`, and stops, as `panic` does:
 
 ```kflat
 fun main(): int32 {
@@ -1229,13 +1230,15 @@ fun main(): int32 {
 
 ```console
 $ komp run .
-panic[index_out_of_bounds]: index 5 out of bounds for length 3
+src/main.kf:6:13: panic[index_out_of_bounds]: index 5 out of bounds for length 3
 $ echo $?
 1
 ```
 
-The code is stable, so a script or a test can match on it; the message is for
-people.
+The place is the program's own call, not the line of the library that noticed:
+`at` is marked [`@track_caller`](../lang/annotations.md#track_caller), as is
+every library function a caller can make panic. The code is stable, so a script
+or a test can match on it; the message is for people.
 
 | `Fault` | code | message |
 |---|---|---|

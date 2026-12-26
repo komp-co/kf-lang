@@ -23,6 +23,7 @@ impl Option<T> {
 
     /// The payload, or a controlled abort. `!!` desugars to this; prefer `?:`
     /// where a default will do.
+    @track_caller
     pub consuming fun unwrap(): T {
         when (self) {
             Some(v) => { return v }

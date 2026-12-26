@@ -184,6 +184,7 @@ impl FaultText {
 
 /// Prints `panic[<code>]: <message>` and stops, as `panic` does.
 @prelude
+@track_caller
 pub fun panic_with(fault: Fault): Never {
     var text = new_fault_text()
     text.put("panic[")
@@ -195,6 +196,7 @@ pub fun panic_with(fault: Fault): Never {
 
 /// `i`, when it indexes a run of `len` elements; otherwise a panic.
 @prelude
+@track_caller
 pub fun checked_index(i: uint64, len: uint64): uint64 {
     if i >= len { panic_with(Fault.IndexOutOfBounds(i, len)) }
     return i
