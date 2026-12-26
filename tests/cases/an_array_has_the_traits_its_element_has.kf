@@ -1,0 +1,26 @@
+//! run: exit 0
+//! deps: core, alloc
+// `==`, order, hashes, defaults and rendering go element by element, so a
+// struct holding an array derives them.
+
+@derive(Equal, Hash, Default, Debug, Compare)
+struct Grid { val cells: int32[3], val names: String[2] }
+
+fun main(): int32 {
+    val low: int32[3] = [1, 2, 3]
+    val high: int32[3] = [1, 2, 4]
+    if low == high || !(low < high) { return 1 }
+    if low.hash() == high.hash() { return 2 }
+    if low.display() != "[1, 2, 3]" { return 3 }
+    val left: int32[2][2] = [[1, 2], [3, 4]]
+    val right: int32[2][2] = [[1, 2], [3, 5]]
+    if left == right || right.display() != "[[1, 2], [3, 5]]" { return 4 }
+    var seen = HashMap.new<int32[3], int32>()
+    seen.insert(low, 7)
+    if !seen.contains(&low) || seen.contains(&high) { return 5 }
+    val first = Grid { cells: low, names: ["x", "y"] }
+    val second = Grid { cells: low, names: ["x", "z"] }
+    if first == second || !(first < second) { return 6 }
+    val empty = Grid.default()
+    return if empty.debug() == "Grid { cells: [0, 0, 0], names: [\"\", \"\"] }" { 0 } else { 7 }
+}

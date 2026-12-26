@@ -181,8 +181,18 @@ Arrays go wherever a type does: in struct fields and enum payloads, as
 generic arguments (`List<int32[2]>`, `Option<float64[3]>`), and across crates
 in public signatures.
 
-## What arrays do not do yet
+## Comparing and printing
 
-An array implements no traits but `Clone`, `Copy` and `Debug`, so `==`, `Hash` and
-`Display` do not apply to it, and `@derive(Equal)`, `Hash` and `Default` fail
-on a struct holding one. [Limitations](../limitations.md#arrays) tracks it.
+An array has `Equal`, `Compare`, `Hash`, `Default`, `Display` and `Debug` when
+its element does, so a struct holding one can derive them. Two arrays compare
+only when their lengths are the same type, and the first element that differs
+decides their order:
+
+```kflat
+fun main(): int32 {
+    val low: int32[3] = [1, 2, 3]
+    val high: int32[3] = [1, 2, 4]
+    println(low)                                 // [1, 2, 3]
+    return if low != high && low < high { 0 } else { 1 }
+}
+```

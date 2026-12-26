@@ -1,0 +1,10 @@
+//! asan: clean
+// A default array owns each element it is given, and frees it once.
+
+fun main(): int32 {
+    var names = Array.default<String, 2>()
+    names[0] = String.from("a")
+    val same = Array.default<String, 2>()
+    println(names)
+    return if names == same { 1 } else { 0 }
+}

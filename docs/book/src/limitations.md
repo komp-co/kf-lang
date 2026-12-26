@@ -89,12 +89,6 @@ src/main.kf:3:13: error: lambda parameter `x` needs a type annotation (its type 
   an option back. Check the lambda's result type yourself.
 
 
-## Arrays
-
-An array implements no traits but `Clone`, `Copy` and `Debug`: `==`, `Hash` and
-`Display` do not apply to one, and `@derive(Equal)`, `Hash` and `Default` fail
-on a struct holding one ([#299]). Compare or print the elements instead.
-
 ## Function values
 
 - **A borrowing loop over a list of them fails in cc.** `while f in &handlers`
@@ -219,6 +213,5 @@ not agree with it in every case.
 [#216]: https://github.com/komp-co/komp/issues/216
 [#187]: https://github.com/komp-co/kf-lang/issues/187
 [#188]: https://github.com/komp-co/kf-lang/issues/188
-[#299]: https://github.com/komp-co/komp/issues/299
 [#480]: https://github.com/komp-co/komp/issues/480
 [#226]: https://github.com/komp-co/kf-lang/issues/226

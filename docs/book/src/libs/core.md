@@ -826,7 +826,8 @@ an array is expected it has exactly `N` elements:
 `val rgb: Array<uint8, 3> = [255, 128, 0]`.
 
 `Array<T, N>` is `Copy` when `T` is, and `Clone` when `T` is. Otherwise it
-moves, and dropping it drops each element. `Array<T, N> {}` starts with every
+moves, and dropping it drops each element. `Equal`, `Compare`, `Hash`,
+`Default`, `Display` and `Debug` hold when `T`'s do, element by element. `Array<T, N> {}` starts with every
 element zeroed.
 
 ## Slice

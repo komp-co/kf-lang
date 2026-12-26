@@ -1,5 +1,8 @@
 // `Array<T, N>`, written `T[N]`: N elements held inline, with no allocation.
 
+import core.display.Write
+import core.hash.Hash
+
 /// The compiler lays it out as `T items[N]` and builds it from a literal:
 /// `val xs: int32[3] = [1, 2, 3]`. Copy when `T` is; otherwise it moves, and
 /// dropping it drops each element.
@@ -55,6 +58,60 @@ impl<T: Clone, N: uint64> Clone for Array<T, N> {
 
 /// An array of `Copy` elements copies with them.
 impl<T: Copy, N: uint64> Copy for Array<T, N> { }
+
+/// Element by element.
+impl<T: Equal, N: uint64> Equal for Array<T, N> {
+    fun equals(other: &Array<T, N>): bool {
+        while i in 0..N {
+            if self.at(i) != other.at(i) { return false }
+        }
+        return true
+    }
+}
+
+/// By the first element that differs.
+impl<T: Compare, N: uint64> Compare for Array<T, N> {
+    fun compare(other: &Array<T, N>): int32 {
+        while i in 0..N {
+            val order = self.at(i).compare(other.at(i))
+            if order != 0 { return order }
+        }
+        return 0
+    }
+}
+
+/// The elements' hashes, combined in order.
+impl<T: Hash, N: uint64> Hash for Array<T, N> {
+    fun hash(): uint64 {
+        var h: uint64 = 0
+        while i in 0..N { h = h * 31 + self.at(i).hash() }
+        return h
+    }
+}
+
+/// Every element at its type's default.
+impl<T: Default, N: uint64> Default for Array<T, N> {
+    static fun default(): Array<T, N> {
+        var out = Array<T, N> {}
+        while i in 0..N {
+            // A raw store: the zeroed slot holds nothing to drop.
+            unsafe { *(out.items() + i) = T.default() }
+        }
+        return out
+    }
+}
+
+/// `[1, 2, 3]`, each element by its own `Display`.
+impl<T: Display, N: uint64> Display for Array<T, N> {
+    fun display(out: &var dyn Write): void {
+        out.write_str("[")
+        while i in 0..N {
+            if i > 0 { out.write_str(", ") }
+            self.at(i).display(out)
+        }
+        out.write_str("]")
+    }
+}
 
 impl<T, N: uint64> Index<uint64> for Array<T, N> {
     type Out = T
