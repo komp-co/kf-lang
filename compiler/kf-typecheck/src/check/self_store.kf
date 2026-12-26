@@ -1,0 +1,46 @@
+// `self = value` in a `mutating` method replaces the receiver: a store to the
+// place `self` names, whose old value is dropped, not a rebinding.
+
+import kf_core.ast.expression.Expr
+import kf_core.ast.expression.ExprKind
+import kf_core.ast.types.Type
+import kf_core.ast.types.TypeKind
+import kf_core.ast.types.type_identity_display
+import kf_core.intern.intern
+import kf_core.span.Span
+import kf_typecheck.traits.impl_self_type
+
+/// The place `self = ...` stores to, or null where `self` is not writable. An
+/// extension's `self` is a `&var`, stored through.
+pub fun receiver_place(span: Span, ctx: &var TypeCtx): Box<Expr>? {
+    if !ctx.has_local("self") { return null }
+    val receiver = Expr.new(span, ExprKind.Variable(intern("self")))
+    val borrowed = when (ctx.lookup("self").kind) {
+        RefTo(mutable, _) => mutable
+        _ => false
+    }
+    if borrowed { return Box.new(Expr.new(span, ExprKind.Deref(Box.new(receiver)))) }
+    if !ctx.lookup_is_var("self") { return null }
+    return Box.new(receiver)
+}
+
+/// The type a store to this place takes. A generic impl's `self` is typed by
+/// its bare name, `Bag`, where a value of it is a `Bag<T>`.
+pub fun Expr.stored_type(ctx: &var TypeCtx): Type {
+    val is_self = when (self.kind) {
+        Variable(name) => name.as_str() == "self"
+        _ => false
+    }
+    if !is_self { return self.ty.clone() }
+    val name = when (self.ty.kind) {
+        Struct(identity) => type_identity_display(identity)
+        EnumTy(identity) => type_identity_display(identity)
+        _ => return self.ty.clone()
+    }
+    val info = ctx.sig_table().find_generic_info(name, ctx.owner_crate) ?: return self.ty.clone()
+    // The impl's parameters come first, then the method's own.
+    if ctx.generics.size() < info.type_params.size() { return self.ty.clone() }
+    var params = List.new<String>()
+    while i in 0..info.type_params.size() { params.push(ctx.generics.at(i).clone()) }
+    return impl_self_type(name, &params, self.span, ctx)
+}

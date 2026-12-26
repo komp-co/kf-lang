@@ -5,6 +5,7 @@ import kf_core.ast.types.view
 import kf_core.ast.types.*
 import kf_core.ast.expression.*
 import kf_core.ast.statement.Stmt
+import kf_core.ast.statement.StmtKind
 import kf_core.diagnostic.Label
 import kf_core.diagnostic.Diagnostic
 import kf_core.span.*
@@ -27,6 +28,15 @@ pub mutating fun Stmt.check_stmt(ctx: &var TypeCtx): void {
             check_let(name.as_string(), ty_ref_ptr.view(), ip, true, self.span, ctx)
         }
         Assign(name, expr_ptr) => {
+            if name.as_str() == "self" {
+                val place = receiver_place(self.span, ctx)
+                if place != null {
+                    // A copy: storing the kind drops the old one, value included.
+                    self.kind = StmtKind.AssignTo(place!!, Box.new(expr_ptr.clone()))
+                    self.check_stmt(ctx)
+                    return
+                }
+            }
             check_assign(name.as_string(), expr_ptr, self.span, ctx)
         }
         AssignTo(place_ptr, expr_ptr) => {
@@ -37,7 +47,7 @@ pub mutating fun Stmt.check_stmt(ctx: &var TypeCtx): void {
             reject_stored_lambda_transfer(unsafe { &*expr_ptr }, "an assignment", ctx)
             // A place is a slot: `s.f = 5` against `var f: int32?` becomes
             // `Option.Some(5)`, or codegen stores an int into a tagged union.
-            val want = unsafe { (*place_ptr).ty }
+            val want = (&*place_ptr).stored_type(ctx)
             if !want.is_poison() && !expect_or_reject(unsafe { &var *expr_ptr }, want.clone(), ctx) {
                 emit_assign_mismatch((&*place_ptr).place_text(), want, expr_ptr.ty.clone(), self.span, ctx)
             }

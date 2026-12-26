@@ -197,6 +197,24 @@ impl Counter {
 A non-`mutating` method sees `self` as immutable. Attempting to write
 `self.field` in a plain `fun` method produces a compile error.
 
+Assigning to `self` itself replaces the whole receiver. The caller's value
+becomes the new one, and the old one is dropped:
+
+```kflat
+struct Game { var round: int32 }
+
+impl Game {
+    static fun new(): Game { return Game { round: 0 } }
+    mutating fun restart() { self = Game.new() }
+}
+
+fun main(): int32 {
+    var game = Game { round: 4 }
+    game.restart()
+    return game.round    // 0
+}
+```
+
 Calling a `mutating` method needs a writable receiver: a `var` local or a
 `&var` borrow, not a `val` or a by-value parameter. That holds when the method
 is reached through a bound too, so a by-value `T` is moved into a `var` first:

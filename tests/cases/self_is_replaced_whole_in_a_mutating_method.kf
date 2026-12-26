@@ -1,0 +1,75 @@
+//! run: exit 0
+//! deps: core, alloc
+// `self = value` stores through the receiver, in an impl, a generic impl, an
+// enum's and an extension, a primitive's included.
+
+struct Game { var round: int32 }
+
+impl Game {
+    static fun new(): Game { return Game { round: 0 } }
+    mutating fun restart() { self = Game.new() }
+}
+
+struct Bag<T> { var items: List<T> }
+
+impl<T> Bag<T> {
+    mutating fun clear() { self = Bag<T> { items: [] } }
+    mutating fun put(other: Bag<T>) { self = other }
+}
+
+enum Slot<T> { Full(T), Empty }
+
+impl<T> Slot<T> {
+    mutating fun clear() { self = Slot.Empty }
+}
+
+enum Light { Red, Green }
+
+impl Light {
+    mutating fun flip() {
+        self = when self {
+            Red => Light.Green
+            Green => Light.Red
+        }
+    }
+}
+
+mutating fun Game.skip(rounds: int32) { self = Game { round: self.round + rounds } }
+
+mutating fun int32.bump() { self = self + 1 }
+
+fun main(): int32 {
+    var game = Game { round: 4 }
+    game.restart()
+    if game.round != 0 { return 1 }
+    game.skip(3)
+    if game.round != 3 { return 2 }
+
+    val two: List<int32> = [1, 2]
+    val one: List<int32> = [3]
+    var bag = Bag<int32> { items: two }
+    bag.put(Bag<int32> { items: one })
+    if bag.items.size() != 1 { return 3 }
+    bag.clear()
+    if bag.items.size() != 0 { return 4 }
+
+    var slot: Slot<int32> = Slot.Full(1)
+    slot.clear()
+    val left = when slot {
+        Full(n) => n
+        Empty => 0
+    }
+    if left != 0 { return 5 }
+
+    var light = Light.Red
+    light.flip()
+    val green = when light {
+        Green => true
+        Red => false
+    }
+    if !green { return 6 }
+
+    var n = 1
+    n.bump()
+    return n - 2
+}

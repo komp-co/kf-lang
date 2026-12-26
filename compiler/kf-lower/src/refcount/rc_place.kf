@@ -42,6 +42,11 @@ fun rebuild_overwritten_place(place_ptr: Ptr<Expr>, ctx: &var RcCtx, out: &var L
             old.ty = pe.ty
             return Box.new(old)
         }
+        // `self = rhs`: the receiver, which the caller owns.
+        Variable(name) => {
+            if name.as_str() != "self" { return null }
+            return Box.new(pe.clone())
+        }
         FieldAccess(_basep, _fname) => {
             val copy = pe.place_path_copy() ?: return null
             return Box.new(copy)

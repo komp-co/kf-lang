@@ -1,0 +1,40 @@
+//! asan: clean
+// `self = value` drops the receiver it replaces, once, and a value built from
+// the old one owns its own storage.
+
+struct Text { var s: String }
+
+impl Text {
+    mutating fun reset() { self = Text { s: String.from("a string long enough to allocate") } }
+    mutating fun grow() { self = Text { s: "${self.s}!" } }
+    mutating fun take(other: Text) { self = other }
+    mutating fun reset_early(stop: bool) {
+        if stop {
+            self = Text { s: String.from("left through the early return") }
+            return
+        }
+        self = Text { s: String.from("left through the end of the body") }
+    }
+}
+
+mutating fun Text.replace() { self = Text { s: String.from("through an extension's borrowed receiver") } }
+
+enum Slot { Full(String), Empty }
+
+impl Slot {
+    mutating fun clear() { self = Slot.Empty }
+}
+
+fun main(): int32 {
+    var text = Text { s: String.from("the original, long enough to allocate") }
+    text.reset()
+    text.grow()
+    text.take(Text { s: String.from("moved in, and long enough to allocate") })
+    text.reset_early(true)
+    text.reset_early(false)
+    text.replace()
+
+    var slot = Slot.Full(String.from("a payload long enough to allocate"))
+    slot.clear()
+    return 0
+}
