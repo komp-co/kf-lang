@@ -684,14 +684,3 @@ Iteration order is unspecified and changes on resize.
 **Deriving a key type:** derive `Hash` *and* `Equal` together
 ([see core](core.md#hash)); the bound needs both, and they must agree.
 
-**A note on `get`:** the value comes back as `V?`, and binding a
-non-primitive payload needs a written type, because a generic `T?` loses its
-payload type at the `when` binder:
-
-```kflat
-when (m.get(&key)) {
-    Some(v) => { val got: String = v      // the annotation is required
-                 println(got) }
-    None    => { }
-}
-```
