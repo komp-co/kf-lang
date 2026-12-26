@@ -209,6 +209,19 @@ fun fitting_extensions(name: str, recv: &Type, ctx: &var TypeCtx): List<Extensio
     return out
 }
 
+/// Whether `name` called on this type is an extension that may write to it.
+pub fun Type.extension_is_mutating(name: str, ctx: &var TypeCtx): bool {
+    if !has_extension_named(name, ctx) || receiver_has_own_method(self.clone(), String.from(name), ctx) { return false }
+    while fit in &fitting_extensions(name, self, ctx) {
+        val sig = ctx.sig_table().find_signature(fit.link.as_str()) ?: continue
+        when (sig.params.at(0).kind) {
+            RefTo(mutable, _receiver) => if mutable { return true }
+            _ => { }
+        }
+    }
+    return false
+}
+
 /// For each extension name, the hidden name of the one a call on `recv`
 /// would pick; a name no extension fits, or several tie for, is left out.
 pub fun extensions_callable_on(recv: &Type, ctx: &var TypeCtx): List<String> {

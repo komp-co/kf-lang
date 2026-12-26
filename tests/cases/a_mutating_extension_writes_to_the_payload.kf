@@ -1,0 +1,23 @@
+//! run: exit 0
+//! deps: core, alloc
+
+enum Shelf {
+    Books(List<int32>)
+    Empty
+}
+
+mutating fun List<int32>.fill(count: int32): void {
+    while i in 0..count { self.push(i) }
+}
+
+fun main(): int32 {
+    var shelf = Shelf.Books(List.new<int32>())
+    when (shelf) {
+        Books(titles) => titles.fill(100)
+        Empty => { }
+    }
+    return when (shelf) {
+        Books(titles) => if titles.size() == 100 { 0 } else { 1 }
+        Empty => 2
+    }
+}

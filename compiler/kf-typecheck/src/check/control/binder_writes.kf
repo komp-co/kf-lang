@@ -156,11 +156,13 @@ fun Expr.expr_writes_through(name: str, ty: &Type, ctx: &var TypeCtx): bool {
     }
 }
 
-/// `name.m()` or `name.f.g.m()` with `m` mutating on the receiver's type.
+/// `name.m()` or `name.f.g.m()` with `m` mutating on the receiver's type, a
+/// method or an extension.
 fun Expr.receiver_is_mutated(method: Sym, arity: uint64, name: str, ty: &Type, ctx: &var TypeCtx): bool {
     if !self.rooted_at(name) { return false }
     val recv_ty = self.path_type(name, ty, ctx) ?: return false
-    return recv_ty.method_is_mutating(method.as_string(), arity, ctx)
+    return recv_ty.method_is_mutating(method.as_string(), arity, ctx) ||
+        recv_ty.extension_is_mutating(method.as_str(), ctx)
 }
 
 /// The type at the end of a field path from `name`; None when a step cannot
