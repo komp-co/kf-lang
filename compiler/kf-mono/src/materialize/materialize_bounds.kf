@@ -42,8 +42,15 @@ pub fun Module.trait_impl_registry(sigs: Ptr<SigTable>): void {
 }
 
 /// True for anything that is not an impl, and for an impl whose target
-/// parameters carry no bounds.
-pub fun TopDecl.template_accepts_args(args: &List<TypeRef>, sigs: Ptr<SigTable>, copy_name: Sym): bool {
+/// parameters carry no bounds. `templates` indexes the generic declarations
+/// of `module` by name.
+pub fun TopDecl.template_accepts_args(
+    args: &List<TypeRef>,
+    module: &Module,
+    templates: &NameIndex,
+    sigs: Ptr<SigTable>,
+    copy_name: Sym
+): bool {
     var is_impl = false
     when (self.kind) {
         ImplBlock(_ms) => { is_impl = true }
@@ -63,7 +70,7 @@ pub fun TopDecl.template_accepts_args(args: &List<TypeRef>, sigs: Ptr<SigTable>,
     while i in 0..self.generics.size() {
         val tp = self.generics.at(i)
         if i < args.size() {
-            if !(args.at(i)).arg_meets_bounds(tp, sigs, copy_name, &subst) { return false }
+            if !(args.at(i)).arg_meets_bounds(tp, module, templates, sigs, copy_name, &subst) { return false }
         }
     }
     return true
@@ -71,6 +78,8 @@ pub fun TopDecl.template_accepts_args(args: &List<TypeRef>, sigs: Ptr<SigTable>,
 
 fun TypeRef.arg_meets_bounds(
     tp: &TypeParam,
+    module: &Module,
+    templates: &NameIndex,
     sigs: Ptr<SigTable>,
     copy_name: Sym,
     subst: &Substitution
@@ -100,11 +109,47 @@ fun TypeRef.arg_meets_bounds(
                 val bound_args = subst_tref_list(&targs, subst)
                 val ok = unsafe { sigs.type_implements(base, trait_sym.as_str(), trait_args_key(&bound_args).as_str()) }
                 if !ok { return false }
+                if !self.instance_accepted(trait_sym, module, templates, sigs, copy_name) { return false }
             }
             _ => { }
         }
     }
     return true
+}
+
+/// `Wrap<Plain>` has the `Show` of `impl<T: Show> Show for Wrap<T>` only if
+/// `Plain` does. True where no template implements `trait_name` for the type.
+fun TypeRef.instance_accepted(
+    trait_name: Sym,
+    module: &Module,
+    templates: &NameIndex,
+    sigs: Ptr<SigTable>,
+    copy_name: Sym
+): bool {
+    var refused = false
+    when (self.kind) {
+        Named(base, args) => {
+            if args.size() == 0 { return true }
+            while position in &templates.positions(base.as_str()) {
+                val template = module.decls.at(position)
+                if !template.implements_trait(trait_name) { continue }
+                if template.template_accepts_args(&args, module, templates, sigs, copy_name) { return true }
+                refused = true
+            }
+        }
+        _ => { }
+    }
+    return !refused
+}
+
+fun TopDecl.implements_trait(trait_name: Sym): bool {
+    return when (self.kind) {
+        TraitImpl(implemented, _methods) => when ((*implemented).kind) {
+            Named(name, _args) => name.id == trait_name.id
+            _ => false
+        }
+        _ => false
+    }
 }
 
 /// As typecheck's `type_is_copy` judges a shared borrow.

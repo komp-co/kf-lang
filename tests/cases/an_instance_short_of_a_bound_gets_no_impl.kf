@@ -1,0 +1,24 @@
+//! run: exit 0
+//! deps: core, alloc
+// `Wrap<Plain>` is not `Show`, so neither is `Wrap<Wrap<Plain>>`, and holding
+// one is no error.
+
+struct Plain { val x: int32 }
+
+struct Wrap<T> { val held: T }
+
+trait Show { fun show(): int32 }
+
+impl Show for int32 {
+    fun show(): int32 { return self as int32 }
+}
+
+impl<T: Show> Show for Wrap<T> {
+    fun show(): int32 { return self.held.show() }
+}
+
+fun main(): int32 {
+    val plain = Wrap<Wrap<Plain>> { held: Wrap<Plain> { held: Plain { x: 3 } } }
+    val shown = Wrap<Wrap<int32>> { held: Wrap<int32> { held: 3 } }
+    return shown.show() - plain.held.held.x
+}

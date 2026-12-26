@@ -103,7 +103,7 @@ pub mutating fun Module.materialize_generics(): void {
                 while c in 0..candidates.size() {
                     val tmpl = *self.decls.at(candidates.get(c))
                     if tmpl.answers_to(inst.base) {
-                        if tmpl.template_accepts_args(&inst.args, proj_sigs, copy_name) {
+                        if tmpl.template_accepts_args(&inst.args, self, &templates, proj_sigs, copy_name) {
                             var newdecl = clone_subst_decl(tmpl, inst.args, mangled_name.clone())
                             if tmpl.name.id == array_name.id { newdecl.add_array_storage(&inst.args) }
                             if !is_poison_decl(newdecl) {
