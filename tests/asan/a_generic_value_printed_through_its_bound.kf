@@ -1,0 +1,10 @@
+//! asan: clean
+// Lending a `T` value as a trait object leaves the owner its one drop.
+import alloc.string.*
+
+fun show<T: Display>(value: T): String { return "[${value}]" }
+
+fun main(): int32 {
+    val shown = show(String.from("owned"))
+    return 0
+}

@@ -1,0 +1,67 @@
+//! run: exit 42
+//! deps: core, alloc
+
+// A value of type `T` becomes a `&dyn Trait` its bounds provide, through the
+// vtable of the type the instance has.
+
+struct Point { val x: int32 }
+
+impl Display for Point {
+    fun display(out: &var dyn Write): void { out.write_str("P${self.x}") }
+}
+
+struct Tag<T> { val item: T }
+
+impl<T: Display> Display for Tag<T> {
+    fun display(out: &var dyn Write): void { out.write_str("<${self.item}>") }
+}
+
+fun show<T: Display>(value: T): String { return "[${value}]" }
+
+fun show_borrowed<T: Display>(value: &T): String { return "(${value})" }
+
+fun outer<U: Display>(value: &U): String { return show_borrowed(value) }
+
+fun <T: Display> T.quoted(): String { return "'${self}'" }
+
+trait Named: Display { fun name(): str }
+
+impl Named for Point { fun name(): str { return "point" } }
+
+fun by_supertrait<T: Named>(value: &T): String { return "${value.name()} ${value}" }
+
+trait Sink<T> { fun accept(value: T): int32 }
+
+struct Receiver { val base: int32 }
+
+impl Sink<int32> for Receiver { fun accept(value: int32): int32 { return self.base + value } }
+
+fun hand<V>(sink: &dyn Sink<V>, value: V): int32 { return sink.accept(value) }
+
+fun give<V, S: Sink<V>>(sink: &S, value: V): int32 { return hand(sink, value) }
+
+trait Counter { mutating fun bump(): void }
+
+struct Clicks { var n: int32 }
+
+impl Counter for Clicks { mutating fun bump(): void { self.n = self.n + 1 } }
+
+fun bump_object(counter: &var dyn Counter): void { counter.bump() }
+
+fun bump_twice<C: Counter>(counter: &var C): void {
+    bump_object(counter)
+    bump_object(counter)
+}
+
+fun main(): int32 {
+    if show(3) != "[3]" { return 1 }
+    if show("text") != "[text]" { return 2 }
+    if show(String.from("owned")) != "[owned]" { return 3 }
+    if show(Tag<Point> { item: Point { x: 9 } }) != "[<P9>]" { return 4 }
+    if outer(&Point { x: 2 }) != "(P2)" { return 5 }
+    if 12.quoted() != "'12'" { return 6 }
+    if by_supertrait(&Point { x: 3 }) != "point P3" { return 7 }
+    var clicks = Clicks { n: 0 }
+    bump_twice(&var clicks)
+    return give(&Receiver { base: 30 }, 10) + clicks.n
+}

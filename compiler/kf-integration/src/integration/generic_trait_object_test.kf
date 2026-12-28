@@ -1,0 +1,100 @@
+// A type parameter's value lent as a trait object: in a library's generic
+// code used from another crate, and the message when the bound is missing.
+
+import core.assert.assert_eq
+
+import kf_integration.harness.check_messages
+import kf_integration.harness.komp_build
+import kf_integration.harness.komp_build_unity
+import testing.assert_eq!
+import testing.test
+
+extern "C" fun system(cmd: str): int32
+
+fun prepare_labels(name: str): String {
+    val root = String.from(Dir.scratch_path("kf_generic_object_${name}"))
+    val _made = unsafe { system("rm -rf ${root} && mkdir -p ${root}/app/src ${root}/labels/src") }
+    val _copied = unsafe { system("cp -r libs ${root}/libs") }
+    val deps = "core = { path = \"../libs/core\" }\nalloc = { path = \"../libs/alloc\" }\n"
+    File.write("${root}/labels/kf.toml".as_str(),
+        "[project]\nname = \"labels\"\nkind = \"lib\"\n\n[dependencies]\n${deps}").unwrap()
+    val app_deps = "${deps}labels = { path = \"../labels\" }\n"
+    File.write("${root}/app/kf.toml".as_str(),
+        "[project]\nname = \"app\"\nkind = \"bin\"\n\n[dependencies]\n${app_deps}").unwrap()
+    File.write("${root}/labels/src/lib.kf".as_str(), """pub struct Token { pub val id: int32 }
+
+impl Display for Token {
+    fun display(out: &var dyn Write): void { out.write_str("#\${self.id}") }
+}
+
+pub fun label<T: Display>(value: &T): String { return "[\${value}]" }
+
+pub struct Crate<T> { pub val item: T }
+
+impl<T: Display> Display for Crate<T> {
+    fun display(out: &var dyn Write): void { out.write_str("crate of \${self.item}") }
+}
+""").unwrap()
+    File.write("${root}/app/src/main.kf".as_str(), """import labels.label
+import labels.Crate
+import labels.Token
+
+struct Item { val n: int32 }
+
+impl Display for Item {
+    fun display(out: &var dyn Write): void { out.write_str("item \${self.n}") }
+}
+
+fun main(): int32 {
+    println(label(&7))
+    println(label(&Token { id: 2 }))
+    println(label(&Crate<Item> { item: Item { n: 3 } }))
+    return 0
+}
+""").unwrap()
+    return root
+}
+
+fun printed_by(root: str): String {
+    val _ran = unsafe { system("${root}/app/target/kflat/app > ${root}/out") }
+    return File.read("${root}/out".as_str()).unwrap()
+}
+
+@test
+fun a_librarys_generic_body_prints_its_users_types(): void {
+    val root = prepare_labels("crates")
+    if komp_build("${root}/app".as_str(), "") != 0 { panic("not built") }
+    assert_eq!(printed_by(root), "[7]\n[#2]\n[crate of item 3]\n")
+}
+
+@test
+fun a_librarys_generic_body_prints_its_users_types_in_a_unity_build(): void {
+    val root = prepare_labels("unity")
+    if komp_build_unity("${root}/app".as_str()) != 0 { panic("not built") }
+    val unit = "${root}/app/target/kflat/komp_out.c"
+    val linked = unsafe { system("cc -std=gnu17 -w -o ${root}/app/target/kflat/app ${unit} -lm") }
+    if linked != 0 { panic("not linked") }
+    assert_eq!(printed_by(root), "[7]\n[#2]\n[crate of item 3]\n")
+}
+
+@test
+fun an_unbounded_parameter_is_told_the_bound_it_needs(): void {
+    val said = check_messages("messages_unbounded_print", """fun show<T>(value: T): void { println(value) }
+
+fun main(): int32 { return 0 }
+""")
+    assert_eq(said.contains("the type parameter needs the bound, `T: Display`"), true, "names the bound")
+}
+
+@test
+fun a_bound_with_other_arguments_is_told_the_ones_it_needs(): void {
+    val said = check_messages("messages_other_arguments", """trait Sink<T> { fun accept(value: T): int32 }
+
+fun feed(sink: &dyn Sink<str>): int32 { return sink.accept("") }
+
+fun give<S: Sink<int32>>(sink: &S): int32 { return feed(sink) }
+
+fun main(): int32 { return 0 }
+""")
+    assert_eq(said.contains("the type parameter needs the bound, `S: Sink<str>`"), true, "names the arguments")
+}

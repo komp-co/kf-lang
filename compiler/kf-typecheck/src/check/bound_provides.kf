@@ -31,6 +31,18 @@ fun owner_has_bound(owner: String, param: String, trait_name: String, ctx: &var 
     return false
 }
 
+/// `owner_has_bound` with the trait's arguments: `T: Sink<int32>` does not
+/// answer for `Sink<str>`.
+pub fun SigTable.bounds_provide(owner: str, param: str, trait_name: str, trait_args: str): bool {
+    while bound in &self.bounds {
+        if bound.owner.as_str() != owner || bound.param.as_str() != param { continue }
+        if bound.trait_name.as_str() == trait_name && bound.trait_args.as_str() == trait_args { return true }
+        val required = supertrait_closure_reqs(self, bound.trait_name, bound.trait_args)
+        if required.any(|req| req.name.as_str() == trait_name && req.args.as_str() == trait_args) { return true }
+    }
+    return false
+}
+
 // The trait method `method_name` resolves to on type parameter `gname`, from
 // the enclosing function's bounds; sentinel arity when none provides it. The
 // named trait is searched before its supertraits, so a redeclared name

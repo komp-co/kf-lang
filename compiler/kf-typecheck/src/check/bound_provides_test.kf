@@ -1,0 +1,37 @@
+// What a type parameter's bounds answer for, arguments included.
+
+import core.assert.assert_eq
+
+import kf_core.span.Span
+import kf_typecheck.new_sig_table
+import testing.test
+
+/// `render<T: Sink<int32>>`.
+fun sink_bound_table(): SigTable {
+    var table = new_sig_table()
+    table.insert_bound(BoundInfo {
+        owner: String.from("render"), param: String.from("T"), trait_name: String.from("Sink"),
+        trait_args: String.from("int32"), arg_names: [String.from("int32")], span: Span.none()
+    })
+    return table
+}
+
+@test
+fun a_bound_provides_its_own_trait(): void {
+    assert_eq(sink_bound_table().bounds_provide("render", "T", "Sink", "int32"), true, "as written")
+}
+
+@test
+fun a_bound_does_not_provide_other_arguments(): void {
+    assert_eq(sink_bound_table().bounds_provide("render", "T", "Sink", "str"), false, "Sink<int32> is not Sink<str>")
+}
+
+@test
+fun a_bound_answers_for_its_own_parameter_only(): void {
+    assert_eq(sink_bound_table().bounds_provide("render", "U", "Sink", "int32"), false, "U carries no bound")
+}
+
+@test
+fun a_bound_answers_inside_its_own_function_only(): void {
+    assert_eq(sink_bound_table().bounds_provide("other", "T", "Sink", "int32"), false, "another function's T")
+}

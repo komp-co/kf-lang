@@ -136,6 +136,28 @@ $ komp run .
 src/main.kf:4:30: error: cannot convert `Value` to `&dyn Score`: no exact trait implementation exists
 ```
 
+In a generic function, a value of type `T` converts when `T`'s bounds provide
+the trait, directly or as a supertrait. This is how such a function prints its
+argument, since `println` and `"${...}"` take a `&dyn Display`:
+
+```kflat
+fun show<T: Display>(value: T): void {
+    println("value: ${value}")
+}
+
+fun main(): int32 {
+    show(3)             // value: 3
+    show("three")       // value: three
+    return 0
+}
+```
+
+Without the bound, the error names the one to add:
+
+```console
+src/main.kf:2:23: error: cannot convert `T` to `&dyn Display`: the type parameter needs the bound, `T: Display`
+```
+
 ## Which traits can be objects
 
 Not every trait can. A vtable is a fixed list of function pointers built once
